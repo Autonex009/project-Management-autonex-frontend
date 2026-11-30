@@ -32,7 +32,17 @@ import {
   Award,
 } from "lucide-react";
 import { format, parseISO, differenceInCalendarMonths } from "date-fns";
-import { COVERS, COVER_TABS, COVER_KEY, DEFAULT_COVER_ID } from "../../config/profileCovers";
+import {
+  COVERS,
+  COVER_TABS,
+  COVER_KEY,
+  DEFAULT_COVER_ID,
+  PATTERNS,
+  PATTERN_KEY,
+  PATTERN_INK_KEY,
+  DEFAULT_PATTERN_ID,
+  coverStyle,
+} from "../../config/profileCovers";
 
 /* ── Shared styles ───────────────────────────────────────────────── */
 const inputCls =
@@ -458,14 +468,39 @@ const ProfilePage = () => {
     COVERS.find((c) => c.id === DEFAULT_COVER_ID) ||
     COVERS[0];
 
-  const chooseCover = (id) => {
-    setCoverId(id);
-    setCoverOpen(false);
+  const readPref = (key, fallback) => {
     try {
-      localStorage.setItem(COVER_KEY, id);
+      return localStorage.getItem(key) || fallback;
+    } catch {
+      return fallback;
+    }
+  };
+  const writePref = (key, value) => {
+    try {
+      localStorage.setItem(key, value);
     } catch {
       /* storage unavailable, keep the choice for this session only */
     }
+  };
+
+  const [patternId, setPatternId] = useState(() =>
+    readPref(PATTERN_KEY, DEFAULT_PATTERN_ID)
+  );
+  const [ink, setInk] = useState(() => readPref(PATTERN_INK_KEY, "light"));
+  const activePattern =
+    PATTERNS.find((x) => x.id === patternId) || PATTERNS[0];
+
+  const chooseCover = (id) => {
+    setCoverId(id);
+    writePref(COVER_KEY, id);
+  };
+  const choosePattern = (id) => {
+    setPatternId(id);
+    writePref(PATTERN_KEY, id);
+  };
+  const chooseInk = (value) => {
+    setInk(value);
+    writePref(PATTERN_INK_KEY, value);
   };
 
   useEffect(() => {
@@ -828,12 +863,14 @@ const ProfilePage = () => {
       <section className={`rounded-2xl border ${hairline} bg-white`}>
         <div
           className="relative h-24 rounded-t-2xl"
-          style={{ background: activeCover.css }}
+          style={coverStyle(activeCover, activePattern, ink)}
         >
-          <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-t-2xl">
-            <div className="absolute -left-24 top-8 h-80 w-80 rounded-full bg-white/20" />
-            <div className="absolute -right-10 -top-16 h-56 w-56 rounded-full bg-white/10" />
-          </div>
+          {activePattern.id === "none" && (
+            <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-t-2xl">
+              <div className="absolute -left-24 top-8 h-80 w-80 rounded-full bg-white/20" />
+              <div className="absolute -right-10 -top-16 h-56 w-56 rounded-full bg-white/10" />
+            </div>
+          )}
 
           <div className="absolute bottom-3 right-3" ref={coverMenuRef}>
             <button
@@ -869,7 +906,7 @@ const ProfilePage = () => {
                     {visibleCovers.length}
                   </span>
                 </div>
-                <div className="grid max-h-64 grid-cols-5 gap-2 overflow-y-auto p-0.5">
+                <div className="grid max-h-44 grid-cols-5 gap-2 overflow-y-auto p-0.5">
                   {visibleCovers.map((c) => (
                     <button
                       key={c.id}
@@ -881,7 +918,7 @@ const ProfilePage = () => {
                           ? "ring-2 ring-slate-900 ring-offset-1"
                           : "ring-1 ring-slate-900/10 hover:ring-slate-900/40"
                       }`}
-                      style={{ background: c.css }}
+                      style={coverStyle(c, activePattern, ink)}
                     >
                       {c.id === activeCover.id && (
                         <span className="absolute inset-0 flex items-center justify-center bg-black/10 text-white">
@@ -890,6 +927,68 @@ const ProfilePage = () => {
                       )}
                     </button>
                   ))}
+                </div>
+
+                <div className={`mt-3 border-t pt-3 ${hairline}`}>
+                  <div className="mb-2 flex items-center justify-between">
+                    <span className="text-[13px] font-medium text-slate-700">Pattern</span>
+                    <div className="inline-flex rounded-md bg-slate-100 p-0.5 text-xs">
+                      {[
+                        ["light", "Light ink"],
+                        ["dark", "Dark ink"],
+                      ].map(([id, label]) => (
+                        <button
+                          key={id}
+                          type="button"
+                          onClick={() => chooseInk(id)}
+                          className={`h-6 rounded px-2 transition-colors ${
+                            ink === id
+                              ? "bg-white font-medium text-slate-900 shadow-sm"
+                              : "text-slate-500 hover:text-slate-800"
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-6 gap-2">
+                    {PATTERNS.map((pt) => (
+                      <button
+                        key={pt.id}
+                        type="button"
+                        onClick={() => choosePattern(pt.id)}
+                        title={pt.name}
+                        className={`relative flex h-9 items-center justify-center overflow-hidden rounded-md transition-shadow ${
+                          pt.id === activePattern.id
+                            ? "ring-2 ring-slate-900 ring-offset-1"
+                            : "ring-1 ring-slate-900/10 hover:ring-slate-900/40"
+                        }`}
+                        style={coverStyle(activeCover, pt, ink)}
+                      >
+                        {pt.id === "none" && (
+                          <span className="text-[11px] font-medium text-white/90 mix-blend-difference">
+                            Off
+                          </span>
+                        )}
+                        {pt.id === activePattern.id && pt.id !== "none" && (
+                          <span className="absolute inset-0 flex items-center justify-center bg-black/10 text-white">
+                            <Check className="h-4 w-4" />
+                          </span>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="mt-3 flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setCoverOpen(false)}
+                    className={btnPrimary}
+                  >
+                    Done
+                  </button>
                 </div>
               </div>
             )}
