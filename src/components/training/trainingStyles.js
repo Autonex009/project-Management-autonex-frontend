@@ -98,6 +98,18 @@ export const CLUSTER_SCOPES = [
   { value: "team_leads", label: "Team leads", hint: "Team Lead" },
   { value: "new_joiners", label: "New joiners", hint: "Joined >= cut-off" },
 ];
+// What a cohort may be used for. Mirrors clusters.purpose on the backend.
+export const CLUSTER_PURPOSES = [
+  { value: "training", label: "Training", hint: "Courses only" },
+  { value: "assessment", label: "Assessments", hint: "Tests only" },
+  { value: "both", label: "Both", hint: "Courses and tests" },
+];
+// section is "training" or "assessment"; legacy rows without a purpose behave as "both".
+export const clusterUsableIn = (cluster, section) => {
+  const purpose = cluster?.purpose || "both";
+  return purpose === "both" || purpose === section;
+};
+
 export const AUTO_CLUSTER_SCOPES = CLUSTER_SCOPES.filter((s) => s.value !== "custom");
 export const clusterScopeLabel = (scope) =>
   CLUSTER_SCOPES.find((s) => s.value === scope)?.label || scope || "Manual roster";

@@ -35,7 +35,9 @@ import LoadingSpinner from "../ui/LoadingSpinner";
 import Select from "./Select";
 import {
   AUTO_CLUSTER_SCOPES,
+  CLUSTER_PURPOSES,
   clusterScopeLabel,
+  clusterUsableIn,
   getClusterScopes,
   plural,
   ui,
@@ -414,6 +416,7 @@ export default function ClustersTab({
   isLoading = false,
   assessments = [],
   assignments = [],
+  section = "assessment",
   toolsSlot,
 }) {
   const queryClient = useQueryClient();
@@ -427,6 +430,7 @@ export default function ClustersTab({
   const [clusterForm, setClusterForm] = useState({
     name: "",
     description: "",
+    purpose: section, // "training" | "assessment" | "both"
     mode: "manual", // "manual" | "auto"
     dynamic_scopes: ["full_time"],
     joined_on_or_after: format(new Date(), "yyyy-MM-dd"),
@@ -462,7 +466,9 @@ export default function ClustersTab({
     queryKey: ["archivedClusters"],
     queryFn: async () => {
       const all = await clusterApi.list(true);
-      return Array.isArray(all) ? all.filter((c) => c.is_archived) : [];
+      return Array.isArray(all)
+        ? all.filter((c) => c.is_archived && clusterUsableIn(c, section))
+        : [];
     },
     enabled: scopeFilter === "archived",
     staleTime: 30 * 1000,
@@ -748,6 +754,7 @@ export default function ClustersTab({
     setClusterForm({
       name: "",
       description: "",
+      purpose: section,
       mode: "manual",
       dynamic_scopes: ["full_time"],
       joined_on_or_after: format(new Date(), "yyyy-MM-dd"),
@@ -762,6 +769,7 @@ export default function ClustersTab({
     setClusterForm({
       name: cluster.name || "",
       description: cluster.description || "",
+      purpose: cluster.purpose || "both",
       mode: activeScopes.length > 0 ? "auto" : "manual",
       dynamic_scopes: activeScopes.length > 0 ? activeScopes : ["full_time"],
       joined_on_or_after: cluster.joined_on_or_after || format(new Date(), "yyyy-MM-dd"),
@@ -807,12 +815,14 @@ export default function ClustersTab({
       ? {
           name: clusterForm.name.trim(),
           description: clusterForm.description.trim() || null,
+          purpose: clusterForm.purpose,
           dynamic_scopes: clusterForm.dynamic_scopes,
           joined_on_or_after: hasNewJoiners ? clusterForm.joined_on_or_after : null,
         }
       : {
           name: clusterForm.name.trim(),
           description: clusterForm.description.trim() || null,
+          purpose: clusterForm.purpose,
           dynamic_scope: "custom",
           dynamic_scopes: [],
           joined_on_or_after: null,
@@ -986,6 +996,11 @@ export default function ClustersTab({
                         {activeScopes.includes("new_joiners") && cluster.joined_on_or_after && (
                           <span className="text-[11px] text-slate-500 tabular-nums">
                             Joined &ge; {cluster.joined_on_or_after}
+                          </span>
+                        )}
+                        {(cluster.purpose || "both") === "both" && (
+                          <span className={ui.tag} title="Usable for both training and assessments">
+                            Training + assessments
                           </span>
                         )}
                         {cluster.is_archived && (
@@ -1216,9 +1231,11 @@ export default function ClustersTab({
                           ? "h-8 px-3 gap-1.5 rounded-lg text-[13px] font-medium bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 shadow-none transition-colors"
                           : ui.btnQuiet
                       }
-                      disabled={availableForAssign.length === 0}
+                      disabled={availableForAssign.length === 0 || cluster.purpose === "training"}
                       title={
-                        publishedAssessments.length === 0
+                        cluster.purpose === "training"
+                          ? "This cluster is training-only. Change it to Assessments or Both to assign tests"
+                          : publishedAssessments.length === 0
                           ? "Publish an assessment first"
                           : availableForAssign.length === 0
                             ? "All published assessments are already assigned to this cluster"
@@ -1270,6 +1287,33 @@ export default function ClustersTab({
                   placeholder="What this cohort is for"
                 />
               </div>
+            </div>
+
+            {/* What this cohort is used for */}
+            <div>
+              <label className={ui.label}>Used for</label>
+              <div className={`${ui.segment} w-full`} role="radiogroup" aria-label="Used for">
+                {CLUSTER_PURPOSES.map((opt) => {
+                  const on = clusterForm.purpose === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={on}
+                      onClick={() => setClusterForm((p) => ({ ...p, purpose: opt.value }))}
+                      className={`${ui.segmentItem(on)} flex-1 justify-center`}
+                      title={opt.hint}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className={ui.hint}>
+                {CLUSTER_PURPOSES.find((o) => o.value === clusterForm.purpose)?.hint}. Change it later from
+                Edit cluster.
+              </p>
             </div>
 
             {/* Membership Mode Selector */}

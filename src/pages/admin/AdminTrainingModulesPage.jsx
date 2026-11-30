@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -20,7 +20,7 @@ import ProctoredTestRoomModal from "../../components/training/ProctoredTestRoomM
 import Button from "../../components/ui/Button";
 import SearchBar from "../../components/ui/SearchBar";
 import toast from "react-hot-toast";
-import { ui, TEST_TYPES } from "../../components/training/trainingStyles";
+import { ui, TEST_TYPES, clusterUsableIn } from "../../components/training/trainingStyles";
 import Select from "../../components/training/Select";
 import { INITIAL_COURSES } from "../../mock/trainingMockData";
 import { assessmentApi, assignmentApi, clusterApi } from "../../services/api";
@@ -52,6 +52,12 @@ export default function AdminTrainingModulesPage({ defaultSection = "training" }
     queryFn: () => clusterApi.list(),
     staleTime: 30_000,
   });
+
+  // One cached list for everything; each section only sees the cohorts meant for it.
+  const sectionClusters = useMemo(
+    () => clusters.filter((c) => clusterUsableIn(c, activeSection)),
+    [clusters, activeSection]
+  );
 
   const { data: assignments = [] } = useQuery({
     queryKey: ["assignments", "assessment"],
@@ -148,7 +154,7 @@ export default function AdminTrainingModulesPage({ defaultSection = "training" }
     activeSection === "assessment"
       ? [
           { key: "studio", label: "Assessments", icon: ShieldCheck, count: tests.length },
-          { key: "clusters", label: "Clusters", icon: Users2, count: clusters.length },
+          { key: "clusters", label: "Clusters", icon: Users2, count: sectionClusters.length },
           {
             key: "scorecards",
             label: "Progress and Logs",
@@ -158,7 +164,7 @@ export default function AdminTrainingModulesPage({ defaultSection = "training" }
         ]
       : [
           { key: "catalog", label: "Courses & Curriculum", icon: BookOpen, count: coursesList.length },
-          { key: "clusters", label: "Clusters", icon: Users2, count: clusters.length },
+          { key: "clusters", label: "Clusters", icon: Users2, count: sectionClusters.length },
           { key: "progress", label: "Trainee Progress", icon: TrendingUp },
         ];
 
@@ -173,9 +179,9 @@ export default function AdminTrainingModulesPage({ defaultSection = "training" }
       <div className="flex items-center justify-between gap-4 border-b border-slate-200">
         <div className="flex items-center gap-8" role="tablist" aria-label="Section">
           {[
-            { key: "training", label: "Training", icon: GraduationCap },
+            { key: "training", label: "Training", icon: GraduationCap, tag: "In development" },
             { key: "assessment", label: "Assessment", icon: ShieldCheck },
-          ].map(({ key, label, icon: Icon }) => {
+          ].map(({ key, label, icon: Icon, tag }) => {
             const active = activeSection === key;
             return (
               <button
@@ -188,6 +194,11 @@ export default function AdminTrainingModulesPage({ defaultSection = "training" }
               >
                 <Icon className={`h-[18px] w-[18px] ${active ? "text-indigo-600" : "text-slate-400"}`} strokeWidth={1.5} />
                 {label}
+                {tag && (
+                  <span className="inline-flex items-center rounded-md border border-amber-200/80 bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium leading-4 text-amber-700">
+                    {tag}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -314,10 +325,32 @@ export default function AdminTrainingModulesPage({ defaultSection = "training" }
           )}
         </div>
 
+        {/* Training dummy-data / development-phase notice */}
+        {activeSection === "training" && currentTab !== "clusters" && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200/80 bg-amber-50/60 px-4 py-2.5 text-[13px] text-amber-900">
+            <div className="flex items-center gap-2.5">
+              <span className="h-2 w-2 shrink-0 rounded-full bg-amber-500" />
+              <span>
+                <span className="font-medium">In development — dummy data:</span>{" "}
+                <span className="text-amber-800">
+                  Training courses and trainee progress currently show sample data while backend integration is in progress. Clusters and the Assessment tab use live data.
+                </span>
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => handleSectionChange("assessment")}
+              className="shrink-0 text-[13px] font-medium text-amber-900 underline underline-offset-2 hover:text-amber-950 transition-colors"
+            >
+              Open Assessment
+            </button>
+          </div>
+        )}
+
         {/* Training panels */}
         {activeSection === "training" && currentTab === "catalog" && (
           <TrainingCoursesTab
-            clusters={clusters}
+            clusters={sectionClusters}
             coursesList={coursesList}
             onUpdateCoursesList={setCoursesList}
             coursesSearchQuery={coursesSearchQuery}
@@ -328,8 +361,9 @@ export default function AdminTrainingModulesPage({ defaultSection = "training" }
 
         {currentTab === "clusters" && (
           <ClustersTab
-            clusters={clusters}
+            clusters={sectionClusters}
             isLoading={clustersLoading}
+            section={activeSection}
             assessments={tests}
             assignments={assignments}
             toolsSlot={resultsToolsSlot}
@@ -337,7 +371,7 @@ export default function AdminTrainingModulesPage({ defaultSection = "training" }
         )}
 
         {activeSection === "training" && currentTab === "progress" && (
-          <CourseProgressTab clusters={clusters} />
+          <CourseProgressTab clusters={sectionClusters} />
         )}
 
         {/* Assessment panels */}
@@ -346,7 +380,7 @@ export default function AdminTrainingModulesPage({ defaultSection = "training" }
             tests={activeTestsSource}
             activeTests={tests}
             isLoading={testsStatusFilter === "archived" ? archivedTestsLoading : assessmentsLoading}
-            clusters={clusters}
+            clusters={sectionClusters}
             onLaunchDemo={handleLaunchDemo}
             searchQuery={testsSearchQuery}
             selectedType={testsTypeFilter}
@@ -359,7 +393,7 @@ export default function AdminTrainingModulesPage({ defaultSection = "training" }
         {activeSection === "assessment" && currentTab === "scorecards" && (
           <ResultsAnalyticsTab
             assessments={tests}
-            clusters={clusters}
+            clusters={sectionClusters}
             onTotalCountChange={setProgressTotalCount}
             toolsSlot={resultsToolsSlot}
           />
