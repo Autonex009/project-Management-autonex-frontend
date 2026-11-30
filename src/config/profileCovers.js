@@ -402,3 +402,194 @@ export const COVER_TABS = [
 export const COVER_KEY = "profile-cover";
 
 export const DEFAULT_COVER_ID = "peach";
+
+/* ── Patterns: texture layers drawn over any gradient ────────────────
+ * Each pattern is pure CSS (gradients or a tiny inline SVG), so it costs no
+ * request and scales to any width. `ink` picks light or dark strokes. */
+export const PATTERN_KEY = "profile-cover-pattern";
+export const PATTERN_INK_KEY = "profile-cover-ink";
+export const DEFAULT_PATTERN_ID = "none";
+
+const INK = {
+  light: { a: "rgba(255,255,255,.55)", b: "rgba(255,255,255,.30)", c: "rgba(255,255,255,.16)" },
+  dark: { a: "rgba(15,23,42,.38)", b: "rgba(15,23,42,.20)", c: "rgba(15,23,42,.10)" },
+};
+
+const svg = (body, w, h) =>
+  `url("data:image/svg+xml,${encodeURIComponent(
+    `<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}'>${body}</svg>`
+  )}")`;
+
+// [id, name, build(ink) -> { image, size }]
+const PATTERN_DEFS = [
+  ["none", "None", null],
+  [
+    "dots",
+    "Dots",
+    (k) => ({
+      image: `radial-gradient(${k.a} 1.5px, transparent 1.7px)`,
+      size: "16px 16px",
+    }),
+  ],
+  [
+    "dots-lg",
+    "Big dots",
+    (k) => ({
+      image: `radial-gradient(${k.b} 4px, transparent 4.5px)`,
+      size: "28px 28px",
+    }),
+  ],
+  [
+    "grid",
+    "Grid",
+    (k) => ({
+      image: `linear-gradient(${k.b} 1px, transparent 1px), linear-gradient(90deg, ${k.b} 1px, transparent 1px)`,
+      size: "24px 24px, 24px 24px",
+    }),
+  ],
+  [
+    "lines",
+    "Lines",
+    (k) => ({
+      image: `repeating-linear-gradient(0deg, ${k.b} 0 1px, transparent 1px 10px)`,
+      size: "auto",
+    }),
+  ],
+  [
+    "stripes",
+    "Stripes",
+    (k) => ({
+      image: `repeating-linear-gradient(90deg, ${k.c} 0 14px, transparent 14px 28px)`,
+      size: "auto",
+    }),
+  ],
+  [
+    "diagonal",
+    "Diagonal",
+    (k) => ({
+      image: `repeating-linear-gradient(45deg, ${k.b} 0 2px, transparent 2px 12px)`,
+      size: "auto",
+    }),
+  ],
+  [
+    "crosshatch",
+    "Crosshatch",
+    (k) => ({
+      image: `repeating-linear-gradient(45deg, ${k.c} 0 1px, transparent 1px 10px), repeating-linear-gradient(-45deg, ${k.c} 0 1px, transparent 1px 10px)`,
+      size: "auto, auto",
+    }),
+  ],
+  [
+    "checks",
+    "Checks",
+    (k) => ({
+      image: `conic-gradient(${k.c} 25%, transparent 0 50%, ${k.c} 0 75%, transparent 0)`,
+      size: "32px 32px",
+    }),
+  ],
+  [
+    "triangles",
+    "Triangles",
+    (k) => ({
+      image: `linear-gradient(135deg, ${k.c} 25%, transparent 25%), linear-gradient(225deg, ${k.c} 25%, transparent 25%)`,
+      size: "28px 28px, 28px 28px",
+    }),
+  ],
+  [
+    "rings",
+    "Rings",
+    (k) => ({
+      image: `radial-gradient(circle at 50% 50%, transparent 0 9px, ${k.b} 9px 10px, transparent 10px)`,
+      size: "32px 32px",
+    }),
+  ],
+  [
+    "topo",
+    "Contours",
+    (k) => ({
+      image: `repeating-radial-gradient(circle at 18% 130%, transparent 0 13px, ${k.b} 13px 14px), repeating-radial-gradient(circle at 88% -30%, transparent 0 17px, ${k.c} 17px 18px)`,
+      size: "auto, auto",
+    }),
+  ],
+  [
+    "waves",
+    "Waves",
+    (k) => ({
+      image: svg(
+        `<path d='M0 10 Q10 0 20 10 T40 10' fill='none' stroke='${k.b}' stroke-width='1.5'/>`,
+        40,
+        20
+      ),
+      size: "40px 20px",
+    }),
+  ],
+  [
+    "zigzag",
+    "Zigzag",
+    (k) => ({
+      image: svg(
+        `<path d='M0 14 L10 4 L20 14 L30 4 L40 14' fill='none' stroke='${k.b}' stroke-width='1.5'/>`,
+        40,
+        18
+      ),
+      size: "40px 18px",
+    }),
+  ],
+  [
+    "plus",
+    "Plus",
+    (k) => ({
+      image: svg(
+        `<path d='M12 7v10M7 12h10' stroke='${k.b}' stroke-width='1.5' stroke-linecap='round'/>`,
+        24,
+        24
+      ),
+      size: "24px 24px",
+    }),
+  ],
+  [
+    "scales",
+    "Scales",
+    (k) => ({
+      image: svg(
+        `<circle cx='12' cy='12' r='11' fill='none' stroke='${k.c}' stroke-width='1.5'/><circle cx='0' cy='0' r='11' fill='none' stroke='${k.c}' stroke-width='1.5'/><circle cx='24' cy='0' r='11' fill='none' stroke='${k.c}' stroke-width='1.5'/><circle cx='0' cy='24' r='11' fill='none' stroke='${k.c}' stroke-width='1.5'/><circle cx='24' cy='24' r='11' fill='none' stroke='${k.c}' stroke-width='1.5'/>`,
+        24,
+        24
+      ),
+      size: "24px 24px",
+    }),
+  ],
+  [
+    "grain",
+    "Grain",
+    (k) => ({
+      image: svg(
+        `<filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 ${k === INK.dark ? 0 : 1} 0 0 0 0 ${k === INK.dark ? 0 : 1} 0 0 0 0 ${k === INK.dark ? 0 : 1} 0 0 0 .55 0'/></filter><rect width='100%' height='100%' filter='url(#n)'/>`,
+        160,
+        160
+      ),
+      size: "160px 160px",
+    }),
+  ],
+  [
+    "glow",
+    "Glow",
+    (k) => ({
+      image: `radial-gradient(circle at 82% 0%, ${k.a}, transparent 55%), radial-gradient(circle at 8% 100%, ${k.c}, transparent 50%)`,
+      size: "auto, auto",
+    }),
+  ],
+];
+
+export const PATTERNS = PATTERN_DEFS.map(([id, name, build]) => ({ id, name, build }));
+
+/** Inline style for a cover box: pattern layer(s) on top of the gradient. */
+export const coverStyle = (cover, pattern, ink = "light") => {
+  if (!pattern || !pattern.build) return { backgroundImage: cover.css };
+  const p = pattern.build(INK[ink] || INK.light);
+  return {
+    backgroundImage: `${p.image}, ${cover.css}`,
+    backgroundSize: `${p.size}, auto`,
+    backgroundRepeat: "repeat, no-repeat",
+  };
+};
