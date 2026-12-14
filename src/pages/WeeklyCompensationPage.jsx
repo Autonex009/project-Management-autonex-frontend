@@ -19,6 +19,7 @@ import {
   ChevronDown,
   Search,
 } from "lucide-react";
+import ExportButton from "../components/ui/ExportButton";
 import toast from "react-hot-toast";
 
 import { weeklyCompensationApi, subProjectApi } from "../services/api";
@@ -219,6 +220,40 @@ export default function WeeklyCompensationPage() {
   }, [monthSummary]);
 
   const totalFilteredRecords = monthSummary?.total_filtered_records ?? monthSummary?.total_records ?? records.length;
+
+  const [isExporting, setIsExporting] = useState(false);
+
+  const handleExportExcel = async () => {
+    if (isExporting) return;
+    setIsExporting(true);
+    try {
+      const exportParams = { month: selectedMonth };
+      if (statusFilter !== "all") exportParams.status = statusFilter;
+      if (projectFilter !== "all") exportParams.project_id = Number(projectFilter);
+      if (dateRange.startDate) exportParams.start_date = dateRange.startDate;
+      if (dateRange.endDate) exportParams.end_date = dateRange.endDate;
+      if (searchQuery.trim()) exportParams.search = searchQuery.trim();
+
+      const blob = await weeklyCompensationApi.exportExcel(exportParams);
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      const rangeSuffix = dateRange.startDate && dateRange.endDate
+        ? `_${dateRange.startDate}_to_${dateRange.endDate}`
+        : "";
+      const statusSuffix = statusFilter !== "all" ? `_${statusFilter}` : "";
+      link.href = url;
+      link.setAttribute("download", `weekly_compensation_${selectedMonth}${rangeSuffix}${statusSuffix}.xlsx`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+      toast.success("Excel exported successfully");
+    } catch (err) {
+      toast.error(err?.response?.data?.detail || "Failed to export Excel");
+    } finally {
+      setIsExporting(false);
+    }
+  };
 
   // Reset page helper when any filter changes
   const handleFilterChange = (setter) => (val) => {
@@ -1004,6 +1039,15 @@ export default function WeeklyCompensationPage() {
               <span>Reset</span>
             </button>
           )}
+
+          {/* Direct Excel Export (respects active filters) */}
+          <ExportButton
+            size="md"
+            onClick={handleExportExcel}
+            isExporting={isExporting}
+            disabled={isLoading || totalFilteredRecords === 0}
+            title="Download filtered rows as Excel (.xlsx)"
+          />
 
           {/* Bulk Action Button */}
           {selectedIds.size > 0 && (

@@ -3,17 +3,28 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
+  Award,
   Camera,
+  Check,
   CheckCircle2,
+  Clock,
+  Copy,
   Download,
   FileSpreadsheet,
+  FileText,
   FolderPlus,
   HelpCircle,
   Keyboard,
+  Layers,
+  Lightbulb,
   Plus,
+  PlusCircle,
+  RotateCcw,
   Send,
   ShieldAlert,
   Shuffle,
+  Tag,
+  Target,
   Trash2,
   X,
 } from "lucide-react";
@@ -357,6 +368,25 @@ export default function EditTestDrawer({ test, onClose }) {
     );
   };
 
+  const duplicateQuestion = (catIdx, qIdx) => {
+    setCategories((prev) =>
+      prev.map((c, i) => {
+        if (i !== catIdx) return c;
+        const targetQ = c.questions[qIdx];
+        if (!targetQ) return c;
+        const duplicated = {
+          ...targetQ,
+          question_id: uid("q"),
+          options: [...targetQ.options],
+        };
+        const nextQs = [...c.questions];
+        nextQs.splice(qIdx + 1, 0, duplicated);
+        return { ...c, questions: nextQs };
+      })
+    );
+    toast.success("Question duplicated");
+  };
+
   const handleDownloadTemplate = () => {
     const ws = XLSX.utils.json_to_sheet([
       {
@@ -534,7 +564,10 @@ export default function EditTestDrawer({ test, onClose }) {
           <section className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className={ui.label}>Assessment title</label>
+                <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 mb-1.5">
+                  <Tag className="h-3.5 w-3.5 text-indigo-600" />
+                  <span>Assessment title</span>
+                </label>
                 <input
                   type="text"
                   value={title}
@@ -544,7 +577,10 @@ export default function EditTestDrawer({ test, onClose }) {
                 />
               </div>
               <div>
-                <label className={ui.label}>Description</label>
+                <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 mb-1.5">
+                  <FileText className="h-3.5 w-3.5 text-slate-400" />
+                  <span>Description</span>
+                </label>
                 <input
                   type="text"
                   value={description}
@@ -557,7 +593,10 @@ export default function EditTestDrawer({ test, onClose }) {
 
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
               <div>
-                <label className={ui.label}>Duration (min)</label>
+                <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 mb-1.5">
+                  <Clock className="h-3.5 w-3.5 text-slate-400" />
+                  <span>Duration (min)</span>
+                </label>
                 <input
                   type="number"
                   min={1}
@@ -568,7 +607,10 @@ export default function EditTestDrawer({ test, onClose }) {
                 />
               </div>
               <div>
-                <label className={ui.label}>{isTyping ? "Min score % (opt)" : "Pass score %"}</label>
+                <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 mb-1.5">
+                  <Target className="h-3.5 w-3.5 text-slate-400" />
+                  <span>{isTyping ? "Min score % (opt)" : "Pass score %"}</span>
+                </label>
                 <input
                   type="number"
                   min={0}
@@ -580,7 +622,10 @@ export default function EditTestDrawer({ test, onClose }) {
                 />
               </div>
               <div>
-                <label className={ui.label}>Max attempts</label>
+                <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 mb-1.5">
+                  <RotateCcw className="h-3.5 w-3.5 text-slate-400" />
+                  <span>Max attempts</span>
+                </label>
                 <input
                   type="number"
                   min={1}
@@ -591,7 +636,10 @@ export default function EditTestDrawer({ test, onClose }) {
                 />
               </div>
               <div>
-                <label className={ui.label}>Max tab switches</label>
+                <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 mb-1.5">
+                  <ShieldAlert className="h-3.5 w-3.5 text-slate-400" />
+                  <span>Max tab switches</span>
+                </label>
                 <input
                   type="number"
                   min={1}
@@ -608,7 +656,7 @@ export default function EditTestDrawer({ test, onClose }) {
                   onClick={() => setRequireCamera((v) => !v)}
                   className={`h-9 px-3 rounded-lg border text-[13px] font-medium flex items-center justify-center gap-1.5 transition-colors ${
                     requireCamera
-                      ? "bg-indigo-50 border-indigo-200 text-indigo-700"
+                      ? "bg-indigo-50 border-indigo-200 text-indigo-700 font-semibold"
                       : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
                   }`}
                 >
@@ -680,28 +728,30 @@ export default function EditTestDrawer({ test, onClose }) {
             /* MCQ Category Pooling Studio */
             <section className="space-y-4">
               {/* Summary & Pool Controls */}
-              <div className="rounded-lg border border-slate-200 bg-slate-50/70 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-4 text-[13px]">
-                  <span className="text-indigo-700 font-semibold tabular-nums">
+              <div className="rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+                <div className="flex flex-wrap items-center gap-2.5 text-[13px]">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-indigo-50 border border-indigo-200/80 text-indigo-700 font-semibold tabular-nums text-xs">
+                    <Target className="h-3.5 w-3.5" />
                     Candidates get {plural(poolStats.totalPick, "question")} per test
                   </span>
-                  <span className="text-slate-300">·</span>
-                  <span className="text-slate-600 tabular-nums">
-                    {plural(poolStats.totalPool, "question")} written across{" "}
-                    {plural(poolStats.categoryCount, "group")}
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white border border-slate-200 text-slate-700 font-medium tabular-nums text-xs">
+                    <Layers className="h-3.5 w-3.5 text-slate-400" />
+                    {plural(poolStats.totalPool, "question")} written across {plural(poolStats.categoryCount, "group")}
                   </span>
                   <span
-                    className={`inline-flex items-center gap-1 text-[12px] font-medium ${
-                      poolStats.isReady ? "text-emerald-700" : "text-amber-700"
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-xs font-semibold ${
+                      poolStats.isReady
+                        ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                        : "bg-amber-50 text-amber-800 border-amber-200"
                     }`}
                   >
                     {poolStats.isReady ? (
                       <>
-                        <CheckCircle2 className="h-3.5 w-3.5" /> Pool ready to publish
+                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" /> Pool ready to publish
                       </>
                     ) : (
                       <>
-                        <ShieldAlert className="h-3.5 w-3.5" /> {poolStats.issues[0] || "Incomplete pool"}
+                        <ShieldAlert className="h-3.5 w-3.5 text-amber-600" /> {poolStats.issues[0] || "Incomplete pool"}
                       </>
                     )}
                   </span>
@@ -711,10 +761,10 @@ export default function EditTestDrawer({ test, onClose }) {
                   <button
                     type="button"
                     onClick={() => setShuffleQuestions((v) => !v)}
-                    className={`h-8 px-2.5 rounded-md border text-[12px] font-medium flex items-center gap-1.5 transition-colors ${
+                    className={`h-8 px-2.5 rounded-lg border text-xs font-medium flex items-center gap-1.5 transition-colors shadow-sm ${
                       shuffleQuestions
-                        ? "bg-white border-indigo-200 text-indigo-700"
-                        : "bg-white border-slate-200 text-slate-600"
+                        ? "bg-indigo-50 border-indigo-300 text-indigo-700 font-semibold"
+                        : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
                     }`}
                   >
                     <Shuffle className="h-3.5 w-3.5" /> Shuffle Qs
@@ -722,10 +772,10 @@ export default function EditTestDrawer({ test, onClose }) {
                   <button
                     type="button"
                     onClick={() => setShuffleOptions((v) => !v)}
-                    className={`h-8 px-2.5 rounded-md border text-[12px] font-medium flex items-center gap-1.5 transition-colors ${
+                    className={`h-8 px-2.5 rounded-lg border text-xs font-medium flex items-center gap-1.5 transition-colors shadow-sm ${
                       shuffleOptions
-                        ? "bg-white border-indigo-200 text-indigo-700"
-                        : "bg-white border-slate-200 text-slate-600"
+                        ? "bg-indigo-50 border-indigo-300 text-indigo-700 font-semibold"
+                        : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
                     }`}
                   >
                     <Shuffle className="h-3.5 w-3.5" /> Shuffle options
@@ -733,12 +783,12 @@ export default function EditTestDrawer({ test, onClose }) {
                   <button
                     type="button"
                     onClick={handleDownloadTemplate}
-                    className="h-8 px-2.5 rounded-md border border-slate-200 bg-white text-[12px] font-medium text-slate-600 hover:bg-slate-50 flex items-center gap-1.5"
+                    className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-1.5 shadow-sm"
                     title="Download Excel question template"
                   >
-                    <Download className="h-3.5 w-3.5" /> Template
+                    <Download className="h-3.5 w-3.5 text-slate-500" /> Template
                   </button>
-                  <label className="h-8 px-2.5 rounded-md border border-slate-200 bg-white text-[12px] font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-1.5 cursor-pointer">
+                  <label className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-1.5 cursor-pointer shadow-sm">
                     <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
                     Import Excel
                     <input
@@ -762,20 +812,26 @@ export default function EditTestDrawer({ test, onClose }) {
                       type="button"
                       title={`${cat.questions.length} written · ${cat.pick_count} shown per test`}
                       onClick={() => setActiveCategoryIdx(idx)}
-                      className={`h-9 px-3 rounded-lg border text-[13px] font-medium flex items-center gap-2 transition-colors ${
+                      className={`group h-9 px-3 rounded-lg border text-[13px] font-medium flex items-center gap-2 transition-all ${
                         active
-                          ? "bg-indigo-600 text-white border-indigo-600"
-                          : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+                          ? "bg-indigo-50/70 border-indigo-500 text-indigo-950 font-semibold ring-1 ring-indigo-400/30 shadow-sm"
+                          : "bg-white text-slate-700 border-slate-200/90 hover:border-slate-300 hover:text-slate-900 hover:bg-slate-50 shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
                       }`}
                     >
-                      <span className="truncate max-w-[140px]">{cat.name || `Group ${idx + 1}`}</span>
+                      <Layers
+                        className={`h-4 w-4 shrink-0 transition-colors ${
+                          active ? "text-indigo-600" : "text-slate-400 group-hover:text-slate-600"
+                        }`}
+                        strokeWidth={active ? 2 : 1.75}
+                      />
+                      <span className="truncate max-w-[150px]">{cat.name || `Group ${idx + 1}`}</span>
                       <span
-                        className={`text-[11px] tabular-nums px-1.5 py-0.5 rounded ${
+                        className={`text-[11px] tabular-nums px-1.5 py-0.5 rounded font-semibold transition-colors ${
                           active
-                            ? "bg-indigo-500/70 text-white"
+                            ? "bg-indigo-100 text-indigo-800 border border-indigo-200/80"
                             : short
-                              ? "bg-amber-100 text-amber-800"
-                              : "bg-slate-100 text-slate-600"
+                              ? "bg-amber-50 text-amber-700 border border-amber-200/70"
+                              : "bg-slate-100 text-slate-600 border border-slate-200/60"
                         }`}
                       >
                         {cat.pick_count} of {cat.questions.length}
@@ -786,138 +842,240 @@ export default function EditTestDrawer({ test, onClose }) {
                 <button
                   type="button"
                   onClick={addCategory}
-                  className="h-9 px-3 rounded-lg border border-dashed border-slate-300 text-[13px] font-medium text-slate-600 hover:border-indigo-400 hover:text-indigo-700 hover:bg-indigo-50/40 flex items-center gap-1.5 transition-colors"
+                  className="h-9 px-3 rounded-lg border border-dashed border-indigo-300 bg-indigo-50/50 text-[13px] font-semibold text-indigo-700 hover:bg-indigo-100/70 hover:border-indigo-400 flex items-center gap-1.5 transition-colors shadow-sm"
                 >
-                  <FolderPlus className="h-4 w-4" /> Add MCQ group
+                  <FolderPlus className="h-4 w-4 text-indigo-600" strokeWidth={2} />
+                  <span>Add MCQ group</span>
                 </button>
               </div>
 
               {/* Active Group Settings & Questions */}
               {activeCategory && (
-                <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-4">
-                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
-                    <div className="sm:col-span-5">
-                      <label className={ui.label}>Group name</label>
-                      <input
-                        type="text"
-                        value={activeCategory.name}
-                        onChange={(e) => updateCategoryField(activeCategoryIdx, "name", e.target.value)}
-                        className={ui.input}
-                        placeholder="e.g., Tenses & Grammar"
-                      />
+                <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 sm:p-5 space-y-5">
+                  {/* Group Header & Overview Card */}
+                  <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-4">
+                    {/* Top Identity Row */}
+                    <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="h-9 w-9 rounded-lg bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center shrink-0">
+                          <Layers className="h-4 w-4" strokeWidth={2} />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-semibold text-indigo-600 uppercase tracking-wider">
+                              Group {activeCategoryIdx + 1} of {categories.length}
+                            </span>
+                            <span className="text-slate-300">·</span>
+                            <span className="text-xs text-slate-500 tabular-nums">
+                              {activeCategory.questions.length} {plural(activeCategory.questions.length, "question")} in pool
+                            </span>
+                          </div>
+                          <h3 className="text-base font-bold text-slate-900 truncate">
+                            {activeCategory.name || `Group ${activeCategoryIdx + 1}`}
+                          </h3>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        {categories.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => removeCategory(activeCategoryIdx)}
+                            className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-500 hover:text-red-700 hover:bg-red-50 hover:border-red-200 transition-colors"
+                            title="Delete this entire MCQ group"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            <span>Delete group</span>
+                          </button>
+                        )}
+                      </div>
                     </div>
-                    <div className="sm:col-span-4">
-                      <label className={ui.label}>Topic description (optional)</label>
-                      <input
-                        type="text"
-                        value={activeCategory.description}
-                        onChange={(e) => updateCategoryField(activeCategoryIdx, "description", e.target.value)}
-                        className={ui.input}
-                        placeholder="Shown in category breakdown"
-                      />
-                    </div>
-                    <div className="sm:col-span-2">
-                      <label className={ui.label}>Shown per test</label>
-                      <input
-                        type="number"
-                        min={1}
-                        max={200}
-                        value={activeCategory.pick_count}
-                        onChange={(e) => updateCategoryField(activeCategoryIdx, "pick_count", e.target.value)}
-                        className={`${ui.input} tabular-nums`}
-                      />
-                      <p className={`${ui.hint} tabular-nums`}>
-                        of {plural(activeCategory.questions.length, "question")} in this group
-                      </p>
-                    </div>
-                    <div className="sm:col-span-1 flex justify-end">
-                      <button
-                        type="button"
-                        onClick={() => removeCategory(activeCategoryIdx)}
-                        className="h-9 w-9 rounded-lg border border-slate-200 text-slate-400 hover:text-red-600 hover:border-red-200 flex items-center justify-center transition-colors"
-                        title="Remove group"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
+
+                    {/* Aligned Form Inputs */}
+                    <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
+                      <div className="md:col-span-5">
+                        <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 mb-1.5">
+                          <Tag className="h-3.5 w-3.5 text-indigo-600" />
+                          <span>Group name</span>
+                        </label>
+                        <input
+                          type="text"
+                          value={activeCategory.name}
+                          onChange={(e) => updateCategoryField(activeCategoryIdx, "name", e.target.value)}
+                          className={ui.input}
+                          placeholder="e.g., Google Sheets or Core Grammar"
+                        />
+                      </div>
+                      <div className="md:col-span-4">
+                        <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 mb-1.5">
+                          <FileText className="h-3.5 w-3.5 text-slate-400" />
+                          <span>Topic description (optional)</span>
+                        </label>
+                        <input
+                          type="text"
+                          value={activeCategory.description}
+                          onChange={(e) => updateCategoryField(activeCategoryIdx, "description", e.target.value)}
+                          className={ui.input}
+                          placeholder="Shown in candidate scorecard breakdown"
+                        />
+                      </div>
+                      <div className="md:col-span-3">
+                        <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 mb-1.5">
+                          <Target className="h-3.5 w-3.5 text-indigo-600" />
+                          <span>Shown per test</span>
+                        </label>
+                        <div className="relative flex items-center">
+                          <input
+                            type="number"
+                            min={1}
+                            max={200}
+                            value={activeCategory.pick_count}
+                            onChange={(e) => updateCategoryField(activeCategoryIdx, "pick_count", e.target.value)}
+                            className={`${ui.input} tabular-nums pr-20 font-semibold text-slate-900`}
+                          />
+                          <span className="absolute right-2.5 text-[11px] font-medium text-slate-400 pointer-events-none tabular-nums">
+                            / {activeCategory.questions.length} in pool
+                          </span>
+                        </div>
+                      </div>
                     </div>
                   </div>
 
+                  {/* Warning if pick_count > questions.length */}
                   {activeCategory.questions.length < Math.max(1, Number(activeCategory.pick_count || 1)) && (
-                    <div className="rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-[12px] text-amber-800 flex items-center gap-2">
-                      <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
-                      <span>
-                        Pool has {activeCategory.questions.length}{" "}
-                        {plural(activeCategory.questions.length, "question")}, but draw count is{" "}
-                        {activeCategory.pick_count}. Add more questions or reduce draw count before publishing.
-                      </span>
+                    <div className="rounded-xl bg-amber-50/90 border border-amber-200 p-3.5 text-xs text-amber-900 flex items-start gap-3 shadow-sm">
+                      <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+                      <div className="space-y-0.5">
+                        <p className="font-semibold text-amber-950">
+                          Insufficient questions in group pool
+                        </p>
+                        <p className="text-amber-800 leading-relaxed">
+                          This group is set to draw <strong className="font-semibold">{activeCategory.pick_count} questions</strong>, but currently only has <strong className="font-semibold">{activeCategory.questions.length}</strong> written. Add at least {Math.max(1, Number(activeCategory.pick_count || 1)) - activeCategory.questions.length} more {plural(Math.max(1, Number(activeCategory.pick_count || 1)) - activeCategory.questions.length, "question")} or lower the draw count before publishing.
+                        </p>
+                      </div>
                     </div>
                   )}
 
-                  {/* Questions inside active group */}
-                  <div className="space-y-3">
+                  {/* Questions Section Header */}
+                  <div className="flex items-center justify-between pt-1">
+                    <div className="flex items-center gap-2">
+                      <HelpCircle className="h-4 w-4 text-indigo-600" />
+                      <h4 className="text-sm font-bold text-slate-900">
+                        Questions ({activeCategory.questions.length})
+                      </h4>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => addQuestionToCategory(activeCategoryIdx)}
+                      className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200/80 text-xs font-semibold transition-colors shadow-sm"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      <span>Add question</span>
+                    </button>
+                  </div>
+
+                  {/* Questions list */}
+                  <div className="space-y-4">
                     {activeCategory.questions.map((q, qIdx) => (
-                      <div key={q.question_id} className="rounded-lg border border-slate-200 bg-slate-50/40 p-4 space-y-3">
-                        <div className="flex items-start justify-between gap-3">
+                      <div
+                        key={q.question_id}
+                        className="rounded-xl border border-slate-200/90 bg-white p-4 sm:p-5 shadow-sm hover:border-slate-300 transition-all space-y-4"
+                      >
+                        {/* Question Card Top Bar */}
+                        <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-100">
                           <div className="flex items-center gap-2">
-                            <span className="h-6 px-2 rounded bg-slate-200/70 text-[12px] font-semibold text-slate-700 inline-flex items-center tabular-nums">
+                            <span className="inline-flex items-center justify-center h-6 px-2.5 rounded-md bg-white border border-blue-200 text-blue-700 text-xs font-bold tabular-nums shadow-xs">
                               Q{qIdx + 1}
                             </span>
-                            <span className="text-[11px] font-mono text-slate-400">{q.question_id}</span>
+                            <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-mono text-slate-500 bg-slate-100 border border-slate-200">
+                              {q.question_id}
+                            </span>
                           </div>
+
                           <div className="flex items-center gap-2">
-                            <label className="text-[12px] text-slate-500 flex items-center gap-1.5">
-                              Marks
+                            <div className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md border border-slate-200 bg-slate-50 text-xs font-medium text-slate-600">
+                              <Award className="h-3.5 w-3.5 text-amber-500" />
+                              <span>Marks</span>
                               <input
                                 type="number"
                                 min={0.5}
                                 step={0.5}
                                 value={q.marks}
                                 onChange={(e) => updateQuestionField(activeCategoryIdx, qIdx, "marks", e.target.value)}
-                                className="w-16 h-7 px-2 rounded border border-slate-200 bg-white text-[12px] text-slate-900 tabular-nums"
+                                className="w-12 h-5 px-1 text-center font-bold text-slate-900 bg-white border border-slate-200 rounded text-xs tabular-nums focus:outline-none focus:border-indigo-400"
                               />
-                            </label>
+                            </div>
                             <button
                               type="button"
-                              onClick={() => removeQuestion(activeCategoryIdx, qIdx)}
-                              className="p-1.5 rounded text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors"
-                              title="Delete question"
+                              onClick={() => duplicateQuestion(activeCategoryIdx, qIdx)}
+                              className="h-7 px-2 rounded-md border border-slate-200 bg-white text-slate-500 hover:text-indigo-600 hover:border-indigo-200 hover:bg-indigo-50/50 flex items-center gap-1 text-xs font-medium transition-colors"
+                              title="Duplicate question"
                             >
-                              <Trash2 className="h-4 w-4" />
+                              <Copy className="h-3.5 w-3.5" />
+                              <span className="hidden sm:inline">Duplicate</span>
                             </button>
+                            {activeCategory.questions.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={() => removeQuestion(activeCategoryIdx, qIdx)}
+                                className="h-7 w-7 rounded-md border border-slate-200 bg-white text-slate-400 hover:text-red-600 hover:border-red-200 hover:bg-red-50 flex items-center justify-center transition-colors"
+                                title="Delete question"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            )}
                           </div>
                         </div>
 
-                        <input
-                          type="text"
-                          value={q.question}
-                          onChange={(e) => updateQuestionField(activeCategoryIdx, qIdx, "question", e.target.value)}
-                          className={ui.input}
-                          placeholder="Enter the question prompt..."
-                        />
+                        {/* Question Prompt */}
+                        <div>
+                          <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 mb-1.5">
+                            <HelpCircle className="h-3.5 w-3.5 text-indigo-600" />
+                            <span>Question prompt</span>
+                          </label>
+                          <textarea
+                            rows={2}
+                            value={q.question}
+                            onChange={(e) => updateQuestionField(activeCategoryIdx, qIdx, "question", e.target.value)}
+                            className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all resize-y min-h-[56px]"
+                            placeholder="Enter the question prompt here..."
+                          />
+                        </div>
 
-                        <div className="space-y-2">
+                        {/* Options */}
+                        <div className="space-y-2.5">
                           <div className="flex items-center justify-between">
-                            <span className="text-[12px] font-medium text-slate-500">
-                              Options (select radio for the correct answer)
-                            </span>
+                            <div className="flex items-center gap-1.5">
+                              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                              <span className="text-xs font-bold text-slate-800 uppercase tracking-wide">
+                                Answer choices
+                              </span>
+                              <span className="text-xs text-slate-400 font-normal">
+                                (select the radio of the correct answer)
+                              </span>
+                            </div>
                             {q.options.length < 6 && (
                               <button
                                 type="button"
                                 onClick={() => addOption(activeCategoryIdx, qIdx)}
-                                className="text-[12px] font-medium text-indigo-600 hover:text-indigo-700"
+                                className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-800 bg-indigo-50 hover:bg-indigo-100 px-2 py-1 rounded-md transition-colors"
                               >
-                                + Add option
+                                <PlusCircle className="h-3.5 w-3.5" />
+                                <span>Add option</span>
                               </button>
                             )}
                           </div>
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                             {q.options.map((opt, optIdx) => {
                               const isCorrect = q.correct_index === optIdx;
                               return (
                                 <div
                                   key={optIdx}
-                                  className={`flex items-center gap-2 rounded-lg border px-2.5 py-1.5 bg-white ${
-                                    isCorrect ? "border-emerald-300 ring-1 ring-emerald-200" : "border-slate-200"
+                                  className={`relative flex items-center gap-2.5 rounded-lg border p-2 transition-all ${
+                                    isCorrect
+                                      ? "border-emerald-500 bg-emerald-50/50 ring-2 ring-emerald-500/15 shadow-sm"
+                                      : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/30"
                                   }`}
                                 >
                                   <input
@@ -927,10 +1085,16 @@ export default function EditTestDrawer({ test, onClose }) {
                                     onChange={() =>
                                       updateQuestionField(activeCategoryIdx, qIdx, "correct_index", optIdx)
                                     }
-                                    className="text-emerald-600 focus:ring-emerald-500"
+                                    className="h-4 w-4 text-emerald-600 focus:ring-emerald-500 border-slate-300 cursor-pointer shrink-0"
                                     aria-label={`Mark option ${String.fromCharCode(65 + optIdx)} as correct`}
                                   />
-                                  <span className="text-[11px] font-semibold text-slate-400 w-4">
+                                  <span
+                                    className={`h-6 w-6 rounded-md font-bold text-xs flex items-center justify-center shrink-0 transition-colors ${
+                                      isCorrect
+                                        ? "bg-emerald-600 text-white shadow-sm"
+                                        : "bg-slate-100 text-slate-600 border border-slate-200"
+                                    }`}
+                                  >
                                     {String.fromCharCode(65 + optIdx)}
                                   </span>
                                   <input
@@ -938,13 +1102,21 @@ export default function EditTestDrawer({ test, onClose }) {
                                     value={opt}
                                     onChange={(e) => updateOption(activeCategoryIdx, qIdx, optIdx, e.target.value)}
                                     placeholder={`Option ${String.fromCharCode(65 + optIdx)}`}
-                                    className="flex-1 text-[13px] text-slate-900 placeholder:text-slate-400 focus:outline-none bg-transparent"
+                                    className={`flex-1 text-[13px] bg-transparent focus:outline-none placeholder:text-slate-400 ${
+                                      isCorrect ? "font-semibold text-emerald-950" : "font-normal text-slate-800"
+                                    }`}
                                   />
+                                  {isCorrect && (
+                                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 shrink-0">
+                                      <Check className="h-3 w-3 stroke-[2.5]" />
+                                      Correct
+                                    </span>
+                                  )}
                                   {q.options.length > 2 && (
                                     <button
                                       type="button"
                                       onClick={() => removeOption(activeCategoryIdx, qIdx, optIdx)}
-                                      className="text-slate-300 hover:text-red-500"
+                                      className="p-1 rounded text-slate-400 hover:text-red-500 hover:bg-red-50 transition-colors shrink-0"
                                       title="Remove option"
                                     >
                                       <X className="h-3.5 w-3.5" />
@@ -956,29 +1128,43 @@ export default function EditTestDrawer({ test, onClose }) {
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-2">
-                          <HelpCircle className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                          <input
-                            type="text"
-                            value={q.explanation}
-                            onChange={(e) => updateQuestionField(activeCategoryIdx, qIdx, "explanation", e.target.value)}
-                            className="flex-1 h-8 px-2.5 rounded border border-slate-200 bg-white text-[12px] text-slate-700 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500"
-                            placeholder="Optional answer explanation (evaluator scorecard only — never leaked to candidates)"
-                          />
+                        {/* Explanation & Scoring Notes */}
+                        <div className="rounded-lg border border-slate-200/80 bg-slate-50/70 p-2.5 flex items-start gap-2.5">
+                          <Lightbulb className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center justify-between mb-1">
+                              <span className="text-[11px] font-semibold text-slate-700">
+                                Answer explanation & evaluator notes
+                              </span>
+                              <span className="text-[10px] text-slate-400">
+                                Scorecard only — never leaked to candidates
+                              </span>
+                            </div>
+                            <input
+                              type="text"
+                              value={q.explanation}
+                              onChange={(e) => updateQuestionField(activeCategoryIdx, qIdx, "explanation", e.target.value)}
+                              className="w-full h-8 px-2.5 rounded-md border border-slate-200 bg-white text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-indigo-400 focus:ring-1 focus:ring-indigo-400"
+                              placeholder="Add explanation for evaluator review or answer justification..."
+                            />
+                          </div>
                         </div>
                       </div>
                     ))}
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                  {/* Bottom Actions inside group */}
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-200">
                     <Button
                       variant="outline"
                       size="sm"
                       onClick={() => addQuestionToCategory(activeCategoryIdx)}
+                      className="bg-white hover:bg-indigo-50/50 hover:border-indigo-300 hover:text-indigo-700 font-semibold shadow-sm"
                     >
-                      <Plus className="h-3.5 w-3.5 mr-1" /> Add question to {activeCategory.name || "group"}
+                      <Plus className="h-3.5 w-3.5 mr-1 text-indigo-600" />
+                      <span>Add question to {activeCategory.name || "this group"}</span>
                     </Button>
-                    <label className="h-8 px-3 rounded-lg border border-slate-200 bg-white text-[12px] font-medium text-slate-700 hover:bg-slate-50 inline-flex items-center gap-1.5 cursor-pointer">
+                    <label className="h-8 px-3 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 inline-flex items-center gap-1.5 cursor-pointer shadow-sm">
                       <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
                       Import into this group
                       <input

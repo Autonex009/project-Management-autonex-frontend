@@ -13,6 +13,7 @@ import {
   vendorApi,
   wfhApi,
 } from "../services/api";
+import { downloadExcelFile } from "../utils/excelDownload";
 import {
   Plus,
   X,
@@ -31,6 +32,7 @@ import {
   XCircle,
   Info,
 } from "lucide-react";
+import ExportButton from "../components/ui/ExportButton";
 import { Link } from "react-router-dom";
 import toast from "react-hot-toast";
 import SearchBar from "../components/ui/SearchBar";
@@ -314,6 +316,30 @@ const ProjectsPage = () => {
 
   const projects = paginatedData?.items || [];
   const totalItems = paginatedData?.total || 0;
+  const [isExporting, setIsExporting] = useState(false);
+
+  const handleExportExcel = async () => {
+    if (isExporting) return;
+    setIsExporting(true);
+    try {
+      const params = {
+        search: subProjectSearch || undefined,
+        main_project_id: filterMainProjectId || undefined,
+        project_view: projectView,
+        status: statusParam || formatFilterVal(selectedStatus),
+        priority: formatFilterVal(selectedPriority),
+        organization: formatFilterVal(selectedOrganization),
+        autonex_only: autonexOnly ? true : undefined,
+        pm_id: formatFilterVal(selectedPm),
+        team_lead_id: formatFilterVal(selectedTeamLead),
+        recommendation: recommendationParam || undefined,
+      };
+      const filename = projectView ? `projects_${projectView}.xlsx` : "projects.xlsx";
+      await downloadExcelFile(() => subProjectApi.exportExcel(params), filename);
+    } finally {
+      setIsExporting(false);
+    }
+  };
   const projectMetrics = projectKpis?.metrics || {
     totalProjects: 0,
     activeProjects: 0,
@@ -1775,6 +1801,7 @@ const ProjectsPage = () => {
           Add Project
         </button>
 
+
         {/* Right side: active chips + Filters dropdown */}
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {Array.isArray(selectedPriority) && selectedPriority.length > 0 && (
@@ -1852,6 +1879,15 @@ const ProjectsPage = () => {
               </button>
             </span>
           )}
+
+          <ExportButton
+            variant="icon"
+            size="md"
+            onClick={handleExportExcel}
+            isExporting={isExporting}
+            disabled={isLoading || totalItems === 0}
+            title="Download filtered projects as Excel (.xlsx)"
+          />
 
           <button
             type="button"

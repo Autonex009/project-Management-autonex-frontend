@@ -13,6 +13,7 @@ import {
   leaveApi,
   employeeDocumentApi,
 } from "../services/api";
+import { downloadExcelFile } from "../utils/excelDownload";
 import {
   Plus,
   Edit,
@@ -45,6 +46,7 @@ import {
   FileText,
   UserMinus
 } from "lucide-react";
+import ExportButton from "../components/ui/ExportButton";
 import toast from "react-hot-toast";
 import UserAvatar from "../components/ui/UserAvatar";
 import MetricDots from "../components/ui/MetricDots";
@@ -1651,6 +1653,34 @@ const EmployeesPage = () => {
   });
 
   const employees = paginatedEmployeesData?.items || [];
+  const totalEmployeesFiltered = paginatedEmployeesData?.total ?? employees.length;
+  const [isExporting, setIsExporting] = useState(false);
+
+  const handleExportExcel = async () => {
+    if (isExporting) return;
+    setIsExporting(true);
+    try {
+      const params = {
+        status: statusParam || undefined,
+        include_archived: statusParam === "archived",
+        search: debouncedSearch || undefined,
+        skill: Array.isArray(skillFilter) && skillFilter.length > 0 ? skillFilter.join(",") : (typeof skillFilter === "string" && skillFilter ? skillFilter : undefined),
+        designation: Array.isArray(designationFilter) && designationFilter.length > 0 ? designationFilter.join(",") : undefined,
+        col_designation: colDesignation || undefined,
+        col_type: Array.isArray(colType) && colType.length > 0 ? colType.join(",") : (typeof colType === "string" && colType ? colType : undefined),
+        sort_by: sortBy || undefined,
+        time_filter: Array.isArray(timeFilter) && timeFilter.length > 0 ? timeFilter.join(",") : undefined,
+        time_from: customTimeFrom || undefined,
+        time_to: customTimeTo || undefined,
+        office_floor: Array.isArray(officeFloorFilter) && officeFloorFilter.length > 0 ? officeFloorFilter.join(",") : undefined,
+        col_work_model: Array.isArray(colWorkModel) && colWorkModel.length > 0 ? colWorkModel.join(",") : (typeof colWorkModel === "string" && colWorkModel ? colWorkModel : undefined),
+      };
+      const filename = statusParam ? `employees_${statusParam}.xlsx` : "employees.xlsx";
+      await downloadExcelFile(() => employeeApi.exportExcel(params), filename);
+    } finally {
+      setIsExporting(false);
+    }
+  };
 
   // Allocations, SubProjects, and MainProjects are now efficiently JOINed on the backend
   // and returned within the paginated `employees` items. No global fetch needed!
@@ -2569,6 +2599,15 @@ const EmployeesPage = () => {
             </span>
           )}
 
+          <ExportButton
+            variant="icon"
+            size="md"
+            onClick={handleExportExcel}
+            isExporting={isExporting}
+            disabled={isLoading || totalEmployeesFiltered === 0}
+            title="Download filtered employees as Excel (.xlsx)"
+          />
+
           <FilterButton
             predefinedSkills={predefinedSkills}
             skillFilter={skillFilter}
@@ -2629,6 +2668,7 @@ const EmployeesPage = () => {
               </kbd>
             )}
           </div>
+
 
           <button
             type="button"

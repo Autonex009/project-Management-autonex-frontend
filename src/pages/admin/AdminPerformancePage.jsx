@@ -21,6 +21,8 @@ import {
   Filter,
   Lock,
 } from "lucide-react";
+import ExportButton from "../../components/ui/ExportButton";
+import { downloadExcelFile } from "../../utils/excelDownload";
 const getISTDate = () => {
   const formatter = new Intl.DateTimeFormat("en-US", {
     timeZone: "Asia/Kolkata",
@@ -355,6 +357,41 @@ const AdminPerformancePage = () => {
 
   const evaluations = evaluationsData?.items || [];
   const evaluationsTotal = evaluationsData?.total || 0;
+  const [isExporting, setIsExporting] = useState(false);
+
+  const handleExportExcel = async () => {
+    if (isExporting) return;
+    setIsExporting(true);
+    try {
+      const params = { period: currentPeriodQuery };
+      if (tab === "pm") {
+        params.type = "pm";
+        params.role_filter = "pm";
+      } else if (tab === "hr") {
+        params.type = "hr";
+        params.role_filter = "hr";
+      } else {
+        params.type = "employee";
+        const rf = formatFilterVal(roleFilter);
+        if (rf) params.role_filter = rf;
+      }
+      if (debouncedSearch.trim()) params.search = debouncedSearch.trim();
+      const pf = formatFilterVal(projectFilter);
+      if (pf) params.project_id = pf;
+      const sf = formatFilterVal(statusFilter);
+      if (sf) params.status = sf;
+      const pmf = formatFilterVal(pmFilter);
+      if (pmf) params.pm_id = pmf;
+
+      const suffix = tab === "pm" || tab === "hr" ? `_${tab}` : "";
+      await downloadExcelFile(
+        () => perfEvalApi.exportExcel(params),
+        `performance_${currentPeriodQuery}${suffix}.xlsx`,
+      );
+    } finally {
+      setIsExporting(false);
+    }
+  };
 
   // We still need the pending count for the PM tab badge
   const { data: pmSelfData } = useQuery({
@@ -941,8 +978,17 @@ const AdminPerformancePage = () => {
           </button>
         </div>
 
-        {(tab === "employees" || tab === "history") && (
-          <div className="flex flex-col gap-2 pb-2.5 sm:flex-row sm:items-center">
+        <div className="flex flex-col gap-2 pb-2.5 sm:flex-row sm:items-center">
+          <ExportButton
+            size="sm"
+            onClick={handleExportExcel}
+            isExporting={isExporting}
+            disabled={evalLoading || evaluationsTotal === 0}
+            title="Download filtered evaluations as Excel (.xlsx)"
+          />
+
+          {(tab === "employees" || tab === "history") && (
+          <>
             <div className="relative w-full sm:w-60">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
@@ -1060,8 +1106,9 @@ const AdminPerformancePage = () => {
                 );
               })}
             </div>
-          </div>
-        )}
+          </>
+          )}
+        </div>
       </div>
 
       {tab === "pm" || tab === "hr" ? (
