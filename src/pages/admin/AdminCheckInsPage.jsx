@@ -14,6 +14,8 @@ import {
   RotateCcw,
   BarChart3,
 } from "lucide-react";
+import ExportButton from "../../components/ui/ExportButton";
+import { downloadExcelFile } from "../../utils/excelDownload";
 import { checkinApi, subProjectApi } from "../../services/api";
 import Table from "../../components/ui/Table";
 import Button from "../../components/ui/Button";
@@ -75,6 +77,7 @@ const AdminCheckInsPage = () => {
   const [sentimentFilters, setSentimentFilters] = useState([]);
   const [activeTab, setActiveTab] = useState("today");
   const [isSentimentModalOpen, setIsSentimentModalOpen] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
   const limit = 10;
 
   const { data, isLoading, isError } = useQuery({
@@ -119,6 +122,32 @@ const AdminCheckInsPage = () => {
 
   const items = data?.items || [];
   const totalCount = data?.total || 0;
+
+  const handleExportExcel = async () => {
+    if (isExporting) return;
+    setIsExporting(true);
+    try {
+      const params = {
+        search: search || undefined,
+        project_id: projectIds.join(",") || undefined,
+        status: statusFilters.join(",") || undefined,
+        pm_confirmation: pmConfirmationFilters.join(",") || undefined,
+        time_filter: timeFilters.join(",") || undefined,
+        time_from: timeFilters.includes("custom") ? customTimeFrom || undefined : undefined,
+        time_to: timeFilters.includes("custom") ? customTimeTo || undefined : undefined,
+        work_mode: workModeFilters.join(",") || undefined,
+        office_floor: officeFloorFilters.join(",") || undefined,
+        sentiment: sentimentFilters.join(",") || undefined,
+      };
+      const todayStr = new Date().toISOString().slice(0, 10);
+      await downloadExcelFile(
+        () => checkinApi.exportAdminExcel(params),
+        `checkins_${todayStr}.xlsx`,
+      );
+    } finally {
+      setIsExporting(false);
+    }
+  };
   const applySentimentFilter = (val) => {
     setSentimentFilters((prev) => (prev.includes(val) ? [] : [val]));
     setPage(1);
@@ -319,6 +348,15 @@ const AdminCheckInsPage = () => {
                 sentimentFilters={sentimentFilters}
                 setSentimentFilters={(v) => { setSentimentFilters(v); setPage(1); }}
                 onClearAll={clearAllFilters}
+              />
+
+              <ExportButton
+                size="md"
+                onClick={handleExportExcel}
+                isExporting={isExporting}
+                disabled={isLoading || totalCount === 0}
+                title="Download filtered check-ins as Excel (.xlsx)"
+                className="h-[38px]"
               />
 
               {hasActiveFilters && (
