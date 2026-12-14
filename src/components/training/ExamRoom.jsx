@@ -1,11 +1,15 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Bookmark,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Clock,
   Eraser,
   Eye,
+  Layers,
+  PanelLeft,
+  PanelLeftClose,
   ShieldAlert,
 } from "lucide-react";
 import Button from "../ui/Button";
@@ -111,6 +115,14 @@ export default function ExamRoom({
 
   const [marked, setMarked] = useState(() => new Set());
   const [visited, setVisited] = useState(() => new Set());
+  const [showSidebar, setShowSidebar] = useState(false);
+  const tabsRef = useRef(null);
+
+  const scrollTabs = (dir) => {
+    if (tabsRef.current) {
+      tabsRef.current.scrollBy({ left: dir === "left" ? -180 : 180, behavior: "smooth" });
+    }
+  };
 
   useEffect(() => {
     if (!current) return;
@@ -296,51 +308,170 @@ export default function ExamRoom({
       ) : null}
 
       <div className="flex-1 min-h-0 flex flex-col lg:flex-row">
+        {/* Optional Collapsible Left Sections Sidebar */}
+        {sections.length > 1 && showSidebar && (
+          <aside className="w-full lg:w-64 shrink-0 min-h-0 flex flex-col bg-white border-b lg:border-b-0 lg:border-r border-slate-200">
+            {/* Header */}
+            <div className="p-3.5 border-b border-slate-100 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <div className="h-7 w-7 rounded-md bg-blue-50 text-blue-600 flex items-center justify-center">
+                  <Layers className="h-4 w-4" />
+                </div>
+                <div>
+                  <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wide">Sections</h4>
+                  <p className="text-[11px] text-slate-400 tabular-nums">{sections.length} parts · {total} questions</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowSidebar(false)}
+                className="h-7 w-7 rounded-md text-slate-400 hover:text-slate-600 hover:bg-slate-100 flex items-center justify-center transition-colors"
+                title="Collapse sections sidebar"
+              >
+                <PanelLeftClose className="h-4 w-4" />
+              </button>
+            </div>
+
+            {/* List of sections */}
+            <div className="flex-1 min-h-0 overflow-y-auto p-2.5 space-y-1.5 [scrollbar-width:thin]">
+              {sections.map((s) => {
+                const active = s.name === section.name;
+                const ansCount = sectionAnswered(s);
+                const isComplete = ansCount === s.count && s.count > 0;
+                const sPct = s.count > 0 ? Math.round((ansCount / s.count) * 100) : 0;
+                return (
+                  <button
+                    key={s.name}
+                    type="button"
+                    onClick={() => go(s.start)}
+                    className={`w-full text-left p-2.5 rounded-lg border transition-all ${
+                      active
+                        ? "bg-blue-50/70 border-blue-200 text-blue-950 font-semibold shadow-xs ring-1 ring-blue-500/10 border-l-4 border-l-blue-600"
+                        : "bg-white border-slate-200/80 text-slate-700 hover:border-slate-300 hover:bg-slate-50/60"
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2 mb-1.5">
+                      <span className={`text-xs leading-snug line-clamp-2 ${active ? "text-blue-900 font-semibold" : "text-slate-800 font-medium"}`}>
+                        {s.name}
+                      </span>
+                      {isComplete ? (
+                        <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200 shrink-0">
+                          <CheckCircle2 className="h-3 w-3" /> Done
+                        </span>
+                      ) : (
+                        <span className={`text-[11px] tabular-nums px-1.5 py-0.5 rounded font-semibold shrink-0 ${active ? "bg-white text-blue-700 border border-blue-200" : "bg-slate-100 text-slate-500"}`}>
+                          {ansCount}/{s.count}
+                        </span>
+                      )}
+                    </div>
+                    {/* Mini progress bar */}
+                    <div className="w-full h-1 bg-slate-100 rounded-full overflow-hidden">
+                      <div
+                        className={`h-full transition-all duration-200 ${isComplete ? "bg-emerald-500" : active ? "bg-blue-600" : "bg-slate-300"}`}
+                        style={{ width: `${sPct}%` }}
+                      />
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </aside>
+        )}
+
         {/* Left: top-left section tabs, scrolling question sheet, pinned action bar */}
         <div className="flex-1 min-w-0 min-h-0 flex flex-col bg-slate-50 lg:border-r border-slate-200">
           {sections.length > 1 && (
             <nav
-              className="shrink-0 bg-white border-b border-slate-200 px-6 h-12 flex items-center justify-between gap-4"
+              className="shrink-0 bg-white border-b border-slate-200 px-4 sm:px-6 h-12 flex items-center justify-between gap-3"
               aria-label="Sections"
             >
-              <div className="inline-flex items-center p-1 bg-slate-100 rounded-lg overflow-x-auto overflow-y-hidden">
-                {sections.map((s) => {
-                  const active = s.name === section.name;
-                  return (
-                    <button
-                      key={s.name}
-                      type="button"
-                      onClick={() => go(s.start)}
-                      aria-current={active ? "true" : undefined}
-                      className={`h-7 px-3 rounded-md inline-flex items-center gap-2 text-sm whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/30 ${
-                        active
-                          ? "bg-white text-slate-900 font-medium shadow-[0_1px_2px_rgba(15,23,42,0.08)]"
-                          : "text-slate-500 hover:text-slate-900"
-                      }`}
-                    >
-                      <span>{s.name}</span>
-                      <span
-                        className={`text-xs tabular-nums ${
-                          active ? "text-slate-500" : "text-slate-400"
-                        }`}
-                      >
-                        {sectionAnswered(s)}/{s.count}
-                      </span>
-                    </button>
-                  );
-                })}
+              <div className="flex items-center gap-2 min-w-0 flex-1">
+                {/* Toggle sidebar button */}
+                <button
+                  type="button"
+                  onClick={() => setShowSidebar((v) => !v)}
+                  className={`h-8 px-2.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition-colors shrink-0 ${
+                    showSidebar
+                      ? "bg-blue-50 border-blue-200 text-blue-700"
+                      : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                  }`}
+                  title={showSidebar ? "Hide sections sidebar" : "Show sections sidebar"}
+                >
+                  <PanelLeft className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">Sections</span>
+                </button>
+
+                {/* Scroll controls + tabs with subtle white & blue styling */}
+                <div className="relative flex items-center min-w-0 flex-1">
+                  <button
+                    type="button"
+                    onClick={() => scrollTabs("left")}
+                    className="h-7 w-6 rounded-l border border-r-0 border-slate-200 bg-white hover:bg-slate-50 text-slate-400 hover:text-slate-700 flex items-center justify-center shrink-0"
+                    aria-label="Scroll sections left"
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" />
+                  </button>
+
+                  <div
+                    ref={tabsRef}
+                    className="inline-flex items-center gap-1.5 p-1 bg-slate-100/80 rounded-none border-y border-slate-200 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden scroll-smooth flex-1"
+                  >
+                    {sections.map((s) => {
+                      const active = s.name === section.name;
+                      const ansCount = sectionAnswered(s);
+                      const isDone = ansCount === s.count && s.count > 0;
+                      return (
+                        <button
+                          key={s.name}
+                          type="button"
+                          onClick={() => go(s.start)}
+                          aria-current={active ? "true" : undefined}
+                          className={`h-7 px-3 rounded-md inline-flex items-center gap-2 text-xs whitespace-nowrap transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30 shrink-0 ${
+                            active
+                              ? "bg-white border border-blue-200 text-blue-700 font-bold shadow-xs"
+                              : "text-slate-600 hover:text-slate-900 hover:bg-white/60"
+                          }`}
+                        >
+                          <span className="truncate max-w-[150px]">{s.name}</span>
+                          <span
+                            className={`text-[11px] tabular-nums px-1.5 py-0.5 rounded font-semibold ${
+                              active
+                                ? "bg-blue-50 text-blue-700 border border-blue-200/80"
+                                : isDone
+                                  ? "bg-emerald-50 text-emerald-700"
+                                  : "bg-slate-200/70 text-slate-600"
+                            }`}
+                          >
+                            {ansCount}/{s.count}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => scrollTabs("right")}
+                    className="h-7 w-6 rounded-r border border-l-0 border-slate-200 bg-white hover:bg-slate-50 text-slate-400 hover:text-slate-700 flex items-center justify-center shrink-0"
+                    aria-label="Scroll sections right"
+                  >
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               </div>
 
-              <div className="hidden sm:flex items-center gap-3 shrink-0">
-                <span className="text-xs text-slate-500 tabular-nums">
+              {/* Overall Progress */}
+              <div className="hidden sm:flex items-center gap-2.5 shrink-0 pl-2">
+                <span className="text-xs text-slate-500 font-medium tabular-nums">
                   {counts.answered} of {total} answered
                 </span>
-                <div className="w-32 h-1 rounded-full bg-slate-200 overflow-hidden" aria-hidden="true">
+                <div className="w-24 h-1.5 rounded-full bg-slate-200 overflow-hidden" aria-hidden="true">
                   <div
-                    className="h-full bg-indigo-600 transition-[width] duration-200"
+                    className="h-full bg-blue-600 transition-[width] duration-200"
                     style={{ width: `${progressPct}%` }}
                   />
                 </div>
+                <span className="text-[11px] font-bold text-slate-600 tabular-nums">{progressPct}%</span>
               </div>
             </nav>
           )}
