@@ -129,6 +129,7 @@ export const subProjectApi = {
   getDropdown: (params, options) =>
     api.get("/sub-projects/dropdown", { params, ...options }).then((res) => res.data),
   getPaginated: (params) => api.get("/sub-projects/paginated", { params }).then((res) => res.data),
+  exportExcel: (params) => api.get("/sub-projects/export", { params, responseType: "blob" }).then((res) => res.data),
   getKpi: () => api.get("/sub-projects/kpi").then((res) => res.data),
   getOne: (id) => api.get(`/sub-projects/${id}`).then((res) => res.data),
   create: (data) => api.post("/sub-projects", data).then((res) => res.data),
@@ -238,6 +239,7 @@ export const employeeApi = {
   getAll: (params) => api.get("/employees", { params }).then((res) => res.data),
   getSlim: (params) => api.get("/employees/slim", { params }).then((res) => res.data),
   getPaginated: (params) => api.get("/employees/paginated", { params }).then((res) => res.data),
+  exportExcel: (params) => api.get("/employees/export", { params, responseType: "blob" }).then((res) => res.data),
   getTeamKpi: () => api.get("/employees/team-kpi").then((res) => res.data),
   getTeamData: () => api.get("/employees/team-data").then((res) => res.data),
   getStats: () => api.get("/employees/stats").then((res) => res.data),
@@ -726,6 +728,8 @@ export const performanceReviewApi = {
 export const perfEvalApi = {
   getAll: (params) =>
     api.get("/perf-evals", { params }).then((res) => res.data),
+  exportExcel: (params) =>
+    api.get("/perf-evals/export", { params, responseType: "blob" }).then((res) => res.data),
   getAdminKpi: (params) => api.get("/perf-evals/admin-kpi", { params }).then((res) => res.data),
   submit: (data) => api.post("/perf-evals", data).then((res) => res.data),
   // PM review: approvals + PM ratings + per-param feedback + bonus.
@@ -942,6 +946,8 @@ export const checkinApi = {
         },
       })
       .then((res) => res.data),   
+  exportAdminExcel: (params) =>
+    api.get("/checkins/admin/export", { params, responseType: "blob" }).then((res) => res.data),
   getAdminMatrix: (month_year) => api.get("/checkins/admin/matrix", { params: { month_year } }).then((res) => res.data),
   getTeamMatrix: (month_year) => api.get("/checkins/team/matrix", { params: { month_year } }).then((res) => res.data),
   confirmTeam: (employee_ids) => api.post("/checkins/team/confirm", { employee_ids }).then((res) => res.data),
@@ -986,6 +992,8 @@ export const weeklyCompensationApi = {
   },
   getRecordById: (id) =>
     api.get(`/weekly-compensation/${id}`).then((res) => res.data),
+  exportExcel: (params) =>
+    api.get("/weekly-compensation/export", { params, responseType: "blob" }).then((res) => res.data),
 };
 
 // === Clusters API (Shared Cohort Management) ===
