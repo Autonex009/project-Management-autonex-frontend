@@ -15,10 +15,26 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // Production when NODE_ENV says so OR when launched with --prod. The --prod flag
 // keeps `npm run serve` cross-platform (PowerShell/cmd cannot set NODE_ENV=x inline).
 const isProd = process.env.NODE_ENV === 'production' || process.argv.includes('--prod');
-const PORT = process.env.PORT || 3000;
-const PROXY_TARGET = process.env.VITE_PROXY_TARGET || process.env.BACKEND_URL || process.env.API_URL || 'http://localhost:8000';
+
+async function loadServerEnv() {
+  try {
+    const { loadEnv } = await import('vite');
+    const mode = process.env.NODE_ENV && process.env.NODE_ENV !== 'local'
+      ? process.env.NODE_ENV
+      : isProd
+        ? 'production'
+        : 'development';
+    return loadEnv(mode, __dirname, '');
+  } catch {
+    return process.env;
+  }
+}
 
 async function main() {
+  const env = await loadServerEnv();
+  const PORT = env.PORT || 3000;
+  const PROXY_TARGET = env.VITE_PROXY_TARGET || env.BACKEND_URL || env.API_URL || 'http://localhost:8000';
+
   const app = express();
 
   // Version check endpoint: never cache so clients detect new Railway deployments
@@ -116,7 +132,7 @@ async function main() {
   });
 
   const server = app.listen(PORT, '0.0.0.0', () => {
-    console.log(`SSR server running at http://0.0.0.0:${PORT} (${isProd ? 'production' : 'development'})`);
+    console.log(`SSR server running at http://0.0.0.0:${PORT} (${isProd ? 'production' : 'development'}, API proxy -> ${PROXY_TARGET})`);
   });
 
   process.on('SIGTERM', () => {
