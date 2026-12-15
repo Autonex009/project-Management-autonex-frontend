@@ -31,13 +31,27 @@ const LEAVE_TYPE_BADGES = {
 };
 
 // Annual paid-leave entitlement (working days/year), mirrors the backend
-// ANNUAL_LEAVE_QUOTA in app/constants/leave_types.py. Used to show remaining
-// balances; once a type's quota is exhausted further days become unpaid leave.
-export const ANNUAL_LEAVE_QUOTA = {
+// ANNUAL_LEAVE_QUOTA_BY_YEAR in app/constants/leave_types.py. Used to show
+// remaining balances; once a type's quota is exhausted further days become unpaid.
+export const ANNUAL_LEAVE_QUOTA_2026 = {
   paid: 12,
   casual_sick: 6,
   floater: 2,
 };
+
+export const ANNUAL_LEAVE_QUOTA_2027 = {
+  paid: 15,
+  casual_sick: 3,
+  floater: 2,
+};
+
+export const ANNUAL_LEAVE_QUOTA = ANNUAL_LEAVE_QUOTA_2026;
+
+export function getAnnualLeaveQuotaForYear(year) {
+  const numericYear = Number(year);
+  if (numericYear >= 2027) return ANNUAL_LEAVE_QUOTA_2027;
+  return ANNUAL_LEAVE_QUOTA_2026;
+}
 
 // Interns accrue paid leave monthly (1/month, resets each month) instead of the
 // annual quota above. Mirrors INTERN_MONTHLY_PAID_QUOTA in the backend.
@@ -70,16 +84,27 @@ export const FLOATER_DATES_2026 = [
   { date: "2026-12-23", label: "Hazarat Ali's Birthday" },
 ];
 
-const FLOATER_DATE_SET = new Set(FLOATER_DATES_2026.map((d) => d.date));
-
-export function isValidFloaterDate(dateStr) {
-  if (!dateStr) return false;
-  return FLOATER_DATE_SET.has(dateStr);
-}
-
-export function getFloaterDateLabel(dateStr) {
-  return FLOATER_DATES_2026.find((d) => d.date === dateStr)?.label || null;
-}
+export const FLOATER_DATES_2027 = [
+  { date: "2027-01-14", label: "Makar Sankranti" },
+  { date: "2027-01-15", label: "Pongal" },
+  { date: "2027-02-11", label: "Vasant Panchami" },
+  { date: "2027-02-19", label: "Chhatrapati Shivaji Maharaj Jayanti" },
+  { date: "2027-03-06", label: "Maha Shivratri" },
+  { date: "2027-03-22", label: "Holi" },
+  { date: "2027-03-26", label: "Good Friday" },
+  { date: "2027-04-07", label: "Gudi Padwa" },
+  { date: "2027-04-14", label: "Dr. Babasaheb Ambedkar Jayanti" },
+  { date: "2027-04-19", label: "Mahavir Jayanti" },
+  { date: "2027-05-17", label: "Bakrid / Eid al-Adha" },
+  { date: "2027-06-16", label: "Muharram / Ashura" },
+  { date: "2027-08-17", label: "Raksha Bandhan" },
+  { date: "2027-08-25", label: "Janmashtami" },
+  { date: "2027-09-12", label: "Onam" },
+  { date: "2027-10-09", label: "Dussehra" },
+  { date: "2027-10-31", label: "Bhai Dooj" },
+  { date: "2027-11-14", label: "Guru Nanak Jayanti" },
+  { date: "2027-12-12", label: "Hazarat Ali's Birthday" },
+];
 
 export const FIXED_HOLIDAYS_2026 = [
   { date: "2026-01-01", label: "New Year's Day" },
@@ -93,14 +118,111 @@ export const FIXED_HOLIDAYS_2026 = [
   { date: "2026-12-25", label: "Christmas" },
 ];
 
-const FIXED_HOLIDAY_SET = new Set(FIXED_HOLIDAYS_2026.map((d) => d.date));
+export const FIXED_HOLIDAYS_2027 = [
+  { date: "2027-01-01", label: "New Year's Day" },
+  { date: "2027-01-26", label: "Republic Day" },
+  { date: "2027-03-10", label: "Ramzan Eid / Id-ul-Fitr" },
+  { date: "2027-09-14", label: "Ganesh Visarjan / Anant Chaturdashi" },
+  { date: "2027-10-29", label: "Diwali (Lakshmi Puja)" },
+];
+
+const STATIC_FLOATER_DATES_BY_YEAR = {
+  2026: FLOATER_DATES_2026,
+  2027: FLOATER_DATES_2027,
+};
+
+const STATIC_FIXED_HOLIDAYS_BY_YEAR = {
+  2026: FIXED_HOLIDAYS_2026,
+  2027: FIXED_HOLIDAYS_2027,
+};
+
+// Dynamic cache populated from GET /api/leaves/holidays?year=...
+const dynamicHolidaysByYear = new Map();
+
+/**
+ * Cache fixed & floater holidays returned by GET /api/leaves/holidays
+ * so synchronous helpers (isFixedHoliday, isValidFloaterDate, etc.) reflect
+ * server-configured holidays for any year.
+ */
+export function registerHolidaysFromApi(year, apiData) {
+  if (!apiData) return;
+  const targetYear = Number(year ?? apiData.year);
+  if (!Number.isFinite(targetYear)) return;
+
+  const fixed = Array.isArray(apiData.fixed_holidays)
+    ? apiData.fixed_holidays.map((h) => ({
+        date: h.date,
+        label: h.name || h.label || `Holiday (${h.date})`,
+      }))
+    : null;
+  const floaters = Array.isArray(apiData.floater_dates)
+    ? apiData.floater_dates.map((h) => ({
+        date: h.date,
+        label: h.name || h.label || `Floater (${h.date})`,
+      }))
+    : null;
+
+  const prev = dynamicHolidaysByYear.get(targetYear) || {};
+  dynamicHolidaysByYear.set(targetYear, {
+    fixed: fixed ?? prev.fixed ?? STATIC_FIXED_HOLIDAYS_BY_YEAR[targetYear] ?? [],
+    floaters:
+      floaters ?? prev.floaters ?? STATIC_FLOATER_DATES_BY_YEAR[targetYear] ?? [],
+  });
+}
+
+function _yearFromDateStr(dateStr) {
+  if (!dateStr || typeof dateStr !== "string") return null;
+  const y = Number(dateStr.slice(0, 4));
+  return Number.isFinite(y) ? y : null;
+}
+
+export function getFloaterDatesForYear(year) {
+  const y = Number(year);
+  const dyn = dynamicHolidaysByYear.get(y);
+  if (dyn?.floaters) return dyn.floaters;
+  return STATIC_FLOATER_DATES_BY_YEAR[y] || [];
+}
+
+export function getFixedHolidaysForYear(year) {
+  const y = Number(year);
+  const dyn = dynamicHolidaysByYear.get(y);
+  if (dyn?.fixed) return dyn.fixed;
+  return STATIC_FIXED_HOLIDAYS_BY_YEAR[y] || [];
+}
+
+export function getHolidaysMapForYear(year) {
+  const map = {};
+  for (const h of getFixedHolidaysForYear(year)) {
+    map[h.date] = { name: h.label, type: "fixed" };
+  }
+  for (const h of getFloaterDatesForYear(year)) {
+    map[h.date] = { name: h.label, type: "floater" };
+  }
+  return map;
+}
+
+export function isValidFloaterDate(dateStr) {
+  const y = _yearFromDateStr(dateStr);
+  if (!y) return false;
+  return getFloaterDatesForYear(y).some((d) => d.date === dateStr);
+}
+
+export function getFloaterDateLabel(dateStr) {
+  const y = _yearFromDateStr(dateStr);
+  if (!y) return null;
+  return getFloaterDatesForYear(y).find((d) => d.date === dateStr)?.label || null;
+}
 
 export function isFixedHoliday(dateStr) {
-  return FIXED_HOLIDAY_SET.has(dateStr);
+  const y = _yearFromDateStr(dateStr);
+  if (!y) return false;
+  return getFixedHolidaysForYear(y).some((d) => d.date === dateStr);
 }
 
 export function getFixedHolidayLabel(dateStr) {
-  return FIXED_HOLIDAYS_2026.find((d) => d.date === dateStr)?.label || null;
+  const y = _yearFromDateStr(dateStr);
+  if (!y) return null;
+  return getFixedHolidaysForYear(y).find((d) => d.date === dateStr)?.label || null;
 }
 
 export function isWeekend(dateStr) {

@@ -7,14 +7,10 @@ import {
 import Button from "./ui/Button";
 import UserAvatar from "./ui/UserAvatar";
 import { formatDisplayName } from "../utils/displayName";
+import { isFixedHoliday } from "../utils/leaveTypes";
 
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-
-const FIXED_HOLIDAYS = [
-  "2026-01-01", "2026-01-26", "2026-03-04", "2026-05-01", "2026-06-26",
-  "2026-09-14", "2026-10-02", "2026-11-09", "2026-12-25"
-];
 
 // ── Stage definitions ─────────────────────────────────────────────────────────
 const STAGE = {
@@ -769,7 +765,7 @@ export default function PipelineCalendar({
             const isToday = dateStr === todayStr;
             const dow = new Date(year, month - 1, day).getDay();
             const isWeekend = dow === 0 || dow === 6;
-            const isHoliday = FIXED_HOLIDAYS.includes(dateStr);
+            const isHoliday = isFixedHoliday(dateStr);
             const stageDots = dotsByDate[dateStr] || {};
             const hasActivity = Object.keys(stageDots).length > 0;
             const hasUrgent = !!stageDots["day_5_pending"];

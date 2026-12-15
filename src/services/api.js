@@ -397,6 +397,10 @@ export const leaveApi = {
     api.post(`/leaves/${id}/apply-to-razorpay`).then((res) => res.data),
   getCalendar: (month) =>
     api.get("/leaves/calendar", { params: { month } }).then((res) => res.data),
+  getHolidays: (year) =>
+    api
+      .get("/leaves/holidays", { params: year ? { year } : undefined })
+      .then((res) => res.data),
   getPage: (params = {}) =>
     api.get("/leaves/page", { params }).then((res) => res.data),
 
