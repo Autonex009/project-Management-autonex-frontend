@@ -33,7 +33,9 @@ import {
   isNonWorkingDay,
   getNonWorkingDayLabel,
   getFloaterDateLabel,
-  FLOATER_DATES_2026,
+  getFloaterDatesForYear,
+  getHolidaysMapForYear,
+  registerHolidaysFromApi,
   RAZORPAY_NEGATIVE_BALANCE_NOTE,
   recordLeaveApplication,
 } from "../utils/leaveTypes";
@@ -74,40 +76,6 @@ const SELECTION_THEMES = {
   floater: { border: "#f59e0b", rangeBg: "#fffbeb", rangeBorder: "#fde68a" },
   wfh: { border: "#8b5cf6", rangeBg: "#faf5ff", rangeBorder: "#e9d5ff" },
   default: { border: "#2563eb", rangeBg: "#f0f7ff", rangeBorder: "#bfdbfe" },
-};
-
-// ─── Autonex AI public holiday list 2026 ───────────────────────────────────
-const HOLIDAYS = {
-  // Fixed
-  "2026-01-01": { name: "New Year's Day", type: "fixed" },
-  "2026-01-26": { name: "Republic Day", type: "fixed" },
-  "2026-03-04": { name: "Holi", type: "fixed" },
-  "2026-05-01": { name: "Maharashtra Day", type: "fixed" },
-  "2026-06-26": { name: "Muharram", type: "fixed" },
-  "2026-09-14": { name: "Ganesh Chaturthi", type: "fixed" },
-  "2026-10-02": { name: "Mahatma Gandhi Jayanti", type: "fixed" },
-  "2026-11-09": { name: "Govardhan Puja", type: "fixed" },
-  "2026-12-25": { name: "Christmas", type: "fixed" },
-  // Floater
-  "2026-01-14": { name: "Pongal / Makar Sankranti", type: "floater" },
-  "2026-01-23": { name: "Vasant Panchami", type: "floater" },
-  "2026-02-15": { name: "Maha Shivratri", type: "floater" },
-  "2026-02-19": { name: "Shivaji Jayanti", type: "floater" },
-  "2026-03-19": { name: "Ugadi / Gudi Padwa", type: "floater" },
-  "2026-03-21": { name: "Ramzan Eid", type: "floater" },
-  "2026-03-31": { name: "Mahavir Jayanti", type: "floater" },
-  "2026-04-03": { name: "Good Friday", type: "floater" },
-  "2026-04-14": { name: "Ambedkar Jayanti", type: "floater" },
-  "2026-05-27": { name: "Bakrid", type: "floater" },
-  "2026-08-15": { name: "Independence Day", type: "floater" },
-  "2026-08-26": { name: "Onam", type: "floater" },
-  "2026-08-28": { name: "Raksha Bandhan", type: "floater" },
-  "2026-09-04": { name: "Janmashtami", type: "floater" },
-  "2026-10-20": { name: "Dussehra", type: "floater" },
-  "2026-11-08": { name: "Diwali", type: "floater" },
-  "2026-11-11": { name: "Bhai Duj", type: "floater" },
-  "2026-11-24": { name: "Guru Nanak Jayanti", type: "floater" },
-  "2026-12-23": { name: "Hazarat Ali's Birthday", type: "floater" },
 };
 
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -245,6 +213,27 @@ export default function LeaveCalendar({
     queryFn: () => leaveApi.getCalendar(monthStr),
     staleTime: 30_000,
   });
+
+  // Query configured fixed & floater holidays for the active calendar year
+  const { data: holidaysData } = useQuery({
+    queryKey: ["leave-holidays", year],
+    queryFn: () => leaveApi.getHolidays(year),
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const holidaysMap = useMemo(() => {
+    if (holidaysData) {
+      registerHolidaysFromApi(year, holidaysData);
+    }
+    return getHolidaysMapForYear(year);
+  }, [year, holidaysData]);
+
+  const floaterDatesForYear = useMemo(() => {
+    if (holidaysData) {
+      registerHolidaysFromApi(year, holidaysData);
+    }
+    return getFloaterDatesForYear(year);
+  }, [year, holidaysData]);
 
   // Query all leaves & WFH to get complete details (including approved_by_name) without backend changes
   const { data: allLeavesData } = useQuery({
@@ -522,7 +511,7 @@ export default function LeaveCalendar({
       }
     }
     return map;
-  }, [data, filterEmployeeIds]);
+  }, [data, filterEmployeeIds, holidaysData]);
 
   const daysInMonth = new Date(year, month, 0).getDate();
   const firstDow = new Date(year, month - 1, 1).getDay();
@@ -636,7 +625,7 @@ export default function LeaveCalendar({
     return allRejected;
   }, [attendanceFilter, rejectedLeaves, rejectedWfh, allRejected]);
 
-  const selectedHoliday = selectedDate ? HOLIDAYS[selectedDate] : null;
+  const selectedHoliday = selectedDate ? holidaysMap[selectedDate] : null;
   const selectedDow = selectedDate
     ? new Date(selectedDate + "T00:00:00").getDay()
     : null;
@@ -794,7 +783,7 @@ export default function LeaveCalendar({
       setSelectedDate(dateStr);
     } else {
       if (isNonWorkingDay(dateStr)) {
-        const h = HOLIDAYS[dateStr];
+        const h = holidaysMap[dateStr];
         const dow = new Date(dateStr + "T00:00:00").getDay();
         const reason =
           h?.name || (dow === 0 || dow === 6 ? "Weekend" : "Non-working day");
@@ -1194,7 +1183,7 @@ export default function LeaveCalendar({
                 // Day-of-week: 0=Sun, 6=Sat
                 const dow = new Date(year, month - 1, day).getDay();
                 const isWeekend = dow === 0 || dow === 6;
-                const holiday = HOLIDAYS[dateStr];
+                const holiday = holidaysMap[dateStr];
                 const isFixed = holiday?.type === "fixed";
                 const isFloater = holiday?.type === "floater";
 
@@ -1889,10 +1878,10 @@ export default function LeaveCalendar({
                       <div className="mb-2.5 rounded-xl border border-amber-200 bg-amber-50/90 p-2.5">
                         <p className="text-[11px] font-bold text-amber-900 mb-1.5 flex items-center gap-1.5">
                           <Star className="w-3.5 h-3.5 text-amber-600 fill-amber-500/30" />
-                          Approved 2026 Floater Dates:
+                          Approved {year} Floater Dates:
                         </p>
                         <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto pr-0.5 slick-scrollbar">
-                          {FLOATER_DATES_2026.map((d) => (
+                          {floaterDatesForYear.map((d) => (
                             <button
                               key={d.date}
                               type="button"

@@ -32,7 +32,8 @@ import {
   normalizeLeaveType,
   LEAVE_TYPE_OPTIONS,
   RAZORPAY_NEGATIVE_BALANCE_NOTE,
-  FLOATER_DATES_2026,
+  getFloaterDatesForYear,
+  registerHolidaysFromApi,
   isValidFloaterDate,
   getFloaterDateLabel,
   isNonWorkingDay,
@@ -40,7 +41,7 @@ import {
   getWorkingDayCount,
   countNonWorkingDaysInRange,
   toLocalISODate,
-  ANNUAL_LEAVE_QUOTA,
+  getAnnualLeaveQuotaForYear,
   INTERN_MONTHLY_PAID_QUOTA,
   isIntern,
   validateConsecutiveLeaves,
@@ -55,8 +56,6 @@ const TABS = ["Calendar", "My Leaves", "Work From Home"];
 
 const today = toLocalISODate(new Date());
 
-const upcomingFloaterDates = FLOATER_DATES_2026.filter((d) => d.date >= today);
-
 const checkHalfDayTiming = (startDateStr, slot) => {
   return null;
 };
@@ -67,6 +66,30 @@ function FloaterDatePicker({
   label = "Date",
   required = false,
 }) {
+  const currentYear = new Date().getFullYear();
+  const nextYear = currentYear + 1;
+
+  const { data: currHolidays } = useQuery({
+    queryKey: ["leave-holidays", currentYear],
+    queryFn: () => leaveApi.getHolidays(currentYear),
+    staleTime: 5 * 60 * 1000,
+  });
+  const { data: nextHolidays } = useQuery({
+    queryKey: ["leave-holidays", nextYear],
+    queryFn: () => leaveApi.getHolidays(nextYear),
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const upcomingFloaterDates = useMemo(() => {
+    if (currHolidays) registerHolidaysFromApi(currentYear, currHolidays);
+    if (nextHolidays) registerHolidaysFromApi(nextYear, nextHolidays);
+    const combined = [
+      ...getFloaterDatesForYear(currentYear),
+      ...getFloaterDatesForYear(nextYear),
+    ];
+    return combined.filter((d) => d.date >= today);
+  }, [currentYear, nextYear, currHolidays, nextHolidays]);
+
   const isInvalid = value && !isValidFloaterDate(value);
   const matchedLabel = value ? getFloaterDateLabel(value) : null;
   return (
@@ -309,8 +332,9 @@ const MyLeavesPanel = ({
       return cards;
     }
 
+    const yearQuotas = getAnnualLeaveQuotaForYear(currentYear);
     const usedYear = {};
-    Object.keys(ANNUAL_LEAVE_QUOTA).forEach((t) => {
+    Object.keys(yearQuotas).forEach((t) => {
       usedYear[t] = 0;
     });
     let paidUsedThisMonth = 0;
@@ -356,15 +380,15 @@ const MyLeavesPanel = ({
     } else {
       cards.push({
         type: "paid",
-        quota: ANNUAL_LEAVE_QUOTA.paid,
+        quota: yearQuotas.paid,
         used: usedYear.paid,
-        remaining: Math.max(ANNUAL_LEAVE_QUOTA.paid - usedYear.paid, 0),
+        remaining: Math.max(yearQuotas.paid - usedYear.paid, 0),
         period: "year",
       });
     }
     // TEMPORARILY PAUSED: Sick / Casual leave KPI is hidden (only 2 cards: Paid & Floater)
     ["floater"].forEach((t) => {
-      const quota = intern && t === "casual_sick" ? 0 : ANNUAL_LEAVE_QUOTA[t];
+      const quota = intern && t === "casual_sick" ? 0 : yearQuotas[t];
       cards.push({
         type: t,
         quota: quota,
