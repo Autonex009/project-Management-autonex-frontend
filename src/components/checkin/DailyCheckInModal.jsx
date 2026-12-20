@@ -32,6 +32,28 @@ const LUNCH_PREFERENCES = [
   { value: "none", label: "No Lunch Plan", desc: "I'll arrange my own meal" },
 ];
 
+const CANTEEN_CLOSURE_START_IST = "2026-12-20";
+const CANTEEN_CLOSURE_END_IST = "2026-12-27";
+
+const getIstDateAndHour = () => {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date());
+  const map = Object.fromEntries(parts.map((p) => [p.type, p.value]));
+  return {
+    dateStr: `${map.year}-${map.month}-${map.day}`,
+    hour: parseInt(map.hour, 10) % 24,
+  };
+};
+
+const isDateInCanteenClosure = (dateStr) =>
+  dateStr >= CANTEEN_CLOSURE_START_IST && dateStr <= CANTEEN_CLOSURE_END_IST;
+
 const RequiredBadge = () => (
   <span className="ml-1 text-xs font-semibold text-red-500">*</span>
 );
@@ -58,13 +80,15 @@ export default function DailyCheckInModal() {
   const [lunchPreference, setLunchPreference] = useState("");
   const [validationErrors, setValidationErrors] = useState({});
 
-  const getIstHour = () => {
-    return parseInt(
-      new Date().toLocaleTimeString('en-US', { timeZone: 'Asia/Kolkata', hour12: false, hour: 'numeric' }),
-      10
-    );
-  };
-  const [isCanteenClosed, setIsCanteenClosed] = useState(getIstHour() >= 11);
+  const [canteenClosureState, setCanteenClosureState] = useState(() => {
+    const { dateStr, hour } = getIstDateAndHour();
+    return {
+      isWeeklyClosed: isDateInCanteenClosure(dateStr),
+      isCutoffClosed: hour >= 11,
+    };
+  });
+  const isCanteenClosed =
+    canteenClosureState.isWeeklyClosed || canteenClosureState.isCutoffClosed;
   const [selectedCanteenItem, setSelectedCanteenItem] = useState(null);
 
   const { isDismissed, isOpenManually, dismiss, setModalOpen, setCanLoadDashboard } = useCheckinStore();
@@ -119,14 +143,18 @@ export default function DailyCheckInModal() {
     return () => setModalOpen(false);
   }, [isOpen, setModalOpen]);
 
-  // Refresh cutoff state whenever modal becomes visible
+  // Refresh closure and cutoff state whenever modal becomes visible
   useEffect(() => {
     if (isOpen) {
-      setIsCanteenClosed(getIstHour() >= 11);
+      const { dateStr, hour } = getIstDateAndHour();
+      setCanteenClosureState({
+        isWeeklyClosed: isDateInCanteenClosure(dateStr),
+        isCutoffClosed: hour >= 11,
+      });
     }
   }, [isOpen]);
 
-  // Law 1: Fetch menu only when modal is open, WFO, and before 11:00 AM
+  // Law 1: Fetch menu only when modal is open, WFO, and canteen booking is open
   const { data: canteenMenu = [], isLoading: isCanteenMenuLoading } = useQuery({
     queryKey: ["canteenMenu", todayStr],
     queryFn: ({ signal }) => canteenMenuApi.getMenu(signal),
@@ -135,13 +163,17 @@ export default function DailyCheckInModal() {
     refetchOnMount: "always",
   });
 
-  // Auto-default to 'none' (No Lunch Plan) when opening at or after 11:00 AM
+  // Auto-default to 'none' (No Lunch Plan) whenever canteen booking is closed (weekly closure or >= 11:00 AM IST)
   useEffect(() => {
     if (isCanteenClosed && workMode === "WFO") {
-      setLunchPreference("none");
-      setSelectedCanteenItem(null);
+      if (lunchPreference !== "none") {
+        setLunchPreference("none");
+      }
+      if (selectedCanteenItem !== null) {
+        setSelectedCanteenItem(null);
+      }
     }
-  }, [isCanteenClosed, workMode]);
+  }, [isCanteenClosed, workMode, lunchPreference, selectedCanteenItem]);
 
   // Auto-select or re-validate item when menu loads and updates (before 11 AM)
   useEffect(() => {
@@ -234,7 +266,7 @@ export default function DailyCheckInModal() {
       }
       // Graceful recovery for the 10:59 AM in-flight submission race condition
       if (typeof detail === "string" && detail.includes("11:00 AM IST")) {
-        setIsCanteenClosed(true);
+        setCanteenClosureState((prev) => ({ ...prev, isCutoffClosed: true }));
         setLunchPreference("none");
         setSelectedCanteenItem(null);
         toast.error("11:00 AM cutoff reached. 'No Lunch Plan' has been selected for your check-in. Please submit again.", {
@@ -310,7 +342,8 @@ export default function DailyCheckInModal() {
                 onClick={() => {
                   setWorkMode(mode);
                   setOfficeFloor("");
-                  setLunchPreference("");
+                  setLunchPreference(mode === "WFO" && isCanteenClosed ? "none" : "");
+                  setSelectedCanteenItem(null);
                   setValidationErrors({});
                 }}
                 className={`group relative overflow-hidden rounded-2xl border-2 p-4 transition-all duration-200 ${workMode === mode
@@ -408,7 +441,9 @@ export default function DailyCheckInModal() {
                         </span>
                         {isCanteenClosed ? (
                           <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">
-                            ⏰ Booking Closed (11:00 AM)
+                            {canteenClosureState.isWeeklyClosed
+                              ? "🚫 Canteen Closed (Dec 20–27)"
+                              : "⏰ Booking Closed (11:00 AM)"}
                           </span>
                         ) : (
                           <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
@@ -417,20 +452,31 @@ export default function DailyCheckInModal() {
                         )}
                       </div>
                       <p className="text-xs text-slate-500 mt-0.5">
-                        {isCanteenClosed
+                        {canteenClosureState.isWeeklyClosed
+                          ? "Canteen lunch service is closed from Dec 20 to Dec 27, 2026."
+                          : isCanteenClosed
                           ? "Canteen order submissions close at 11:00 AM daily."
                           : "Choose from today's prepared menu options."}
                       </p>
                     </div>
                   </button>
 
-                  {/* Sub-UI: If it is >= 11:00 AM, show in-place professional alert banner */}
+                  {/* Sub-UI: Show closure / cutoff alert banner */}
                   {isCanteenClosed && (
                     <div className="mx-3 mb-3 p-3 rounded-lg bg-amber-50/90 border border-amber-200/80 flex items-start gap-2.5">
                       <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                       <div className="text-xs text-amber-800 leading-relaxed">
-                        <span className="font-semibold block mb-0.5">Lunch Booking Finalized</span>
-                        Canteen meal booking closes daily at <strong>11:00 AM IST</strong>. Today's order list has already been finalized and sent to the caterer. <strong>"No Lunch Plan"</strong> has been automatically selected for your check-in.
+                        {canteenClosureState.isWeeklyClosed ? (
+                          <>
+                            <span className="font-semibold block mb-0.5">Canteen Closed This Week</span>
+                            The canteen is closed and lunch plans are cancelled for everyone from <strong>Dec 20 to Dec 27, 2026</strong>. <strong>"No Lunch Plan"</strong> has been automatically selected for your check-in.
+                          </>
+                        ) : (
+                          <>
+                            <span className="font-semibold block mb-0.5">Lunch Booking Finalized</span>
+                            Canteen meal booking closes daily at <strong>11:00 AM IST</strong>. Today's order list has already been finalized and sent to the caterer. <strong>"No Lunch Plan"</strong> has been automatically selected for your check-in.
+                          </>
+                        )}
                       </div>
                     </div>
                   )}
