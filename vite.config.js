@@ -32,8 +32,9 @@ export default defineConfig(({ isSsrBuild }) => ({
       },
     },
   ],
-  // Note: the dev server port is owned by server.js (the Express SSR server),
-  // which runs Vite in middleware mode. API requests go directly to VITE_API_URL.
+  // Note: the dev server port and the /api proxy are now owned by server.js
+  // (the Express SSR server), which runs Vite in middleware mode. Vite's own
+  // server.proxy no longer applies since Express handles the top-level request.
   server: {
     watch: {
       usePolling: true,
