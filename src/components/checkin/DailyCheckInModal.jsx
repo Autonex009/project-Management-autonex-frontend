@@ -290,7 +290,10 @@ export default function DailyCheckInModal() {
     }
   };
 
-  const projectOptions = useMemo(() => status?.project_options || [], [status]);
+  const projectOptions = useMemo(
+    () => (Array.isArray(status?.project_options) ? status.project_options : []),
+    [status]
+  );
 
   const { data: allProjects } = useQuery({
     queryKey: ["all-sub-projects-dropdown"],
@@ -300,9 +303,10 @@ export default function DailyCheckInModal() {
   });
 
   const fallbackOptions = useMemo(() => {
-    const assignedIds = new Set(projectOptions.map(p => p.project_id));
-    const opts = (allProjects || [])
-      .filter(p => !assignedIds.has(p.id) && p.project_status !== "archived")
+    const assignedIds = new Set(projectOptions.map((p) => p.project_id));
+    const list = Array.isArray(allProjects) ? allProjects : [];
+    const opts = list
+      .filter((p) => !assignedIds.has(p.id) && p.project_status !== "archived")
       .map((p) => ({ label: p.name, value: p.id }));
     opts.push({ label: "Other", value: "other" });
     return opts;

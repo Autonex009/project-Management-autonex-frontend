@@ -56,6 +56,19 @@ const processQueue = (error) => {
 
 api.interceptors.response.use(
   (response) => {
+    const contentType = response?.headers?.["content-type"] || "";
+    const rt = response?.config?.responseType;
+    if (
+      rt !== "blob" &&
+      rt !== "text" &&
+      rt !== "arraybuffer" &&
+      (contentType.includes("text/html") ||
+        (typeof response?.data === "string" && response.data.trimStart().startsWith("<")))
+    ) {
+      return Promise.reject(
+        new Error("API returned HTML instead of JSON. Verify VITE_API_URL is configured.")
+      );
+    }
     return response;
   },
   async (error) => {
