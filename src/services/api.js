@@ -1,10 +1,17 @@
 import axios from "axios";
 
-// Ensure HTTPS for production (non-localhost) URLs to prevent Mixed Content errors
-let apiBaseUrl = import.meta.env.VITE_API_URL || "/api";
-if (!apiBaseUrl.includes("localhost") && apiBaseUrl.startsWith("http://")) {
-  apiBaseUrl = apiBaseUrl.replace("http://", "https://");
+// Ensure HTTPS for production (non-local) URLs to prevent Mixed Content errors
+const LOCAL_HOST_RE = /^(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\]|.*\.local)(:\d+)?$/i;
+let resolvedApiBaseUrl =
+  import.meta.env.VITE_API_URL ||
+  (import.meta.env.DEV ? "http://127.0.0.1:8080/api" : "/api");
+if (resolvedApiBaseUrl.startsWith("http://")) {
+  const host = resolvedApiBaseUrl.slice("http://".length).split("/")[0];
+  if (!LOCAL_HOST_RE.test(host)) {
+    resolvedApiBaseUrl = resolvedApiBaseUrl.replace("http://", "https://");
+  }
 }
+export const apiBaseUrl = resolvedApiBaseUrl;
 
 const api = axios.create({
   baseURL: apiBaseUrl,

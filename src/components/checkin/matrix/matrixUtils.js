@@ -192,3 +192,64 @@ export function sortMatrixRows(rows, sortConfig) {
     return (a.name || "").localeCompare(b.name || "");
   });
 }
+
+/**
+ * Builds flat spreadsheet rows and column widths for the Historical Matrix Excel export.
+ * Respects the currently visible days and filtered/sorted employee rows.
+ *
+ * @param {Array} rows
+ * @param {Array<Date>} displayDays
+ * @param {(name: string) => string} [formatName]
+ * @returns {{ data: Array<object>, cols: Array<{ wch: number }> }}
+ */
+export function buildHistoryMatrixExportRows(rows, displayDays, formatName = (n) => n || "") {
+  if (!Array.isArray(rows) || !Array.isArray(displayDays)) {
+    return { data: [], cols: [] };
+  }
+
+  const dayColumns = displayDays.map((d) => {
+    const key = formatDateKey(d);
+    const weekday = d.toLocaleDateString("en-US", { weekday: "short" });
+    return { key, header: `${key} (${weekday})` };
+  });
+
+  const data = rows.map((row) => {
+    const record = {
+      Employee: formatName(row.name),
+      Designation: row.designation || "",
+    };
+
+    let presentDays = 0;
+    let wfoDays = 0;
+    let wfhDays = 0;
+
+    dayColumns.forEach(({ key, header }) => {
+      const cell = row?.checkinsByDate?.[key];
+      if (cell?.time) {
+        const mode = cell.mode || "WFO";
+        record[header] = `${mode} ${cell.time}`;
+        presentDays += 1;
+        if (mode === "WFH") wfhDays += 1;
+        else wfoDays += 1;
+      } else {
+        record[header] = "-";
+      }
+    });
+
+    record["Present Days"] = presentDays;
+    record["WFO Days"] = wfoDays;
+    record["WFH Days"] = wfhDays;
+    return record;
+  });
+
+  const cols = [
+    { wch: 24 },
+    { wch: 20 },
+    ...dayColumns.map(() => ({ wch: 16 })),
+    { wch: 13 },
+    { wch: 11 },
+    { wch: 11 },
+  ];
+
+  return { data, cols };
+}

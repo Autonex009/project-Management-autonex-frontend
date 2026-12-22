@@ -183,3 +183,20 @@ export const canDecideForEmployee = ({
   if (isTeamLeadDesignation(employee.designation)) return viewerRole === "pm";
   return true;
 };
+
+// Matches uses_legacy_self_eval in backend/app/constants/designations.py.
+// Current 7-parameter weighted self-evaluation is annotator/reviewer/QC-focused, so
+// HR, Developer, and Project/Program Manager (PM) designations receive the legacy
+// 5-parameter form instead — explicitly NOT Team Lead.
+const LEGACY_SELF_EVAL_DESIGNATION_RE =
+  /(?:^|[\s/,()-])(?:hr|pm)(?:$|[\s/,()-])|human\s*resources?|developer|project\s*manager|program\s*manager/i;
+
+export const usesLegacySelfEval = (userOrEmployee) => {
+  if (!userOrEmployee) return false;
+  const designation = normalise(userOrEmployee.designation);
+  if (designation) {
+    return LEGACY_SELF_EVAL_DESIGNATION_RE.test(designation);
+  }
+  const role = normalise(userOrEmployee.role);
+  return role === "hr" || role === "pm";
+};
