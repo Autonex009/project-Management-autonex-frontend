@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import toast from "react-hot-toast";
 import DatePicker from "../ui/DatePicker";
+import ExportButton from "../ui/ExportButton";
 
 // Sub-components & pure utilities for Check-in Matrix
 import MatrixColumnHeader from "./matrix/MatrixColumnHeader";
@@ -27,6 +28,7 @@ import {
   matchesSearch,
   matchesDateFilter,
   sortMatrixRows,
+  buildHistoryMatrixExportRows,
 } from "./matrix/matrixUtils";
 
 // Helper to get week start and end from YYYY-Www string
@@ -108,6 +110,9 @@ const HistoryMatrix = ({ role = "admin" }) => {
     direction: null,
   });
   const [activePopoverDateKey, setActivePopoverDateKey] = useState(null);
+  const [isExporting, setIsExporting] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   // Determine active date range
   const dateRange = useMemo(() => {
@@ -292,6 +297,20 @@ const HistoryMatrix = ({ role = "admin" }) => {
   const highlightedColumnKey =
     dateFilter?.targetDateKey || sortConfig?.columnDateKey || selectedDateKey;
 
+  const totalRows = processedRows.length;
+  const totalPages = Math.max(1, Math.ceil(totalRows / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const startIdx = (safePage - 1) * pageSize;
+  const paginatedRows = useMemo(
+    () => processedRows.slice(startIdx, startIdx + pageSize),
+    [processedRows, startIdx, pageSize]
+  );
+
+  // Reset to page 1 when filters, search, sort, timeframe, or pageSize change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, dateFilter, sortConfig, viewMode, monthVal, weekVal, customStart, customEnd, pageSize]);
+
   // Active filter state calculations
   const isSearchActive = Boolean(searchQuery && searchQuery.trim());
   const isFilterActive = Boolean(
@@ -310,11 +329,41 @@ const HistoryMatrix = ({ role = "admin" }) => {
     ? activeDateObj.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })
     : "";
 
+  const handleExportExcel = async () => {
+    if (isExporting || !processedRows.length || !displayDays.length) return;
+    setIsExporting(true);
+    try {
+      const XLSX = await import("xlsx");
+      const { data, cols } = buildHistoryMatrixExportRows(
+        processedRows,
+        displayDays,
+        formatDisplayName
+      );
+      const ws = XLSX.utils.json_to_sheet(data);
+      ws["!cols"] = cols;
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Check-ins Matrix");
+
+      const rangeSuffix =
+        viewMode === "month"
+          ? monthVal
+          : viewMode === "week"
+          ? weekVal
+          : `${customStart}_to_${customEnd}`;
+      XLSX.writeFile(wb, `checkins_matrix_${rangeSuffix || formatDateKey(new Date())}.xlsx`);
+      toast.success("Excel exported successfully");
+    } catch (err) {
+      toast.error(err?.message || "Failed to export Excel");
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
   return (
-    <div className="space-y-4" onClick={handleClosePopover}>
-      {/* Unified Top Controls Card: Left (Timeframe & Date) + Right (Search, Filter Date, Stats & Reset) */}
-      <div className="p-4 bg-white rounded-xl border border-slate-200 shadow-sm space-y-3">
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+    <div className="space-y-3" onClick={handleClosePopover}>
+      {/* Unified Top Controls Card: Left (Timeframe & Date) + Right (Search, Filter Date, Export & Reset) */}
+      <div className="px-4 py-3 bg-white rounded-xl border border-slate-200 space-y-2.5">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3">
           {/* Left: Timeframe & DatePicker */}
           <div className="flex flex-wrap items-end gap-3 shrink-0">
             <div className="w-36">
@@ -333,7 +382,7 @@ const HistoryMatrix = ({ role = "admin" }) => {
 
             {viewMode === "month" && (
               <div className="w-44">
-                <label className="block text-xs font-medium text-slate-500 mb-1">Select Month</label>
+                <label className="block text-xs font-medium text-slate-500 mb-1">Month</label>
                 <DatePicker 
                   type="month"
                   value={monthVal}
@@ -345,7 +394,7 @@ const HistoryMatrix = ({ role = "admin" }) => {
 
             {viewMode === "week" && (
               <div className="w-44">
-                <label className="block text-xs font-medium text-slate-500 mb-1">Select Week</label>
+                <label className="block text-xs font-medium text-slate-500 mb-1">Week</label>
                 <DatePicker 
                   type="week"
                   value={weekVal}
@@ -357,7 +406,7 @@ const HistoryMatrix = ({ role = "admin" }) => {
 
             {viewMode === "custom" && (
               <div className="w-60">
-                <label className="block text-xs font-medium text-slate-500 mb-1">Date Range</label>
+                <label className="block text-xs font-medium text-slate-500 mb-1">Date range</label>
                 <DatePicker
                   type="range"
                   startDate={customStart}
@@ -372,16 +421,16 @@ const HistoryMatrix = ({ role = "admin" }) => {
             )}
           </div>
 
-          {/* Right: Search, Filter Date Column, Stats & Reset All */}
+          {/* Right: Search, Date Column, Export & Reset */}
           {!isLoading && !isError && dateRange && (
             <div className="flex flex-wrap items-end justify-start lg:justify-end gap-3 flex-1">
               {/* Search Bar */}
-              <div className="w-56 sm:w-64">
-                <label className="block text-xs font-medium text-slate-500 mb-1">Search Employee</label>
+              <div className="w-52 sm:w-56">
+                <label className="block text-xs font-medium text-slate-500 mb-1">Employee</label>
                 <SearchBar
                   value={searchQuery}
                   onChange={setSearchQuery}
-                  placeholder="Search by name..."
+                  placeholder="Search employee"
                   size="sm"
                   width="w-full"
                   clearable={true}
@@ -389,8 +438,8 @@ const HistoryMatrix = ({ role = "admin" }) => {
               </div>
 
               {/* Date Column Selector Dropdown */}
-              <div className="w-40 sm:w-44">
-                <label className="block text-xs font-medium text-slate-500 mb-1">Select Date Column</label>
+              <div className="w-44">
+                <label className="block text-xs font-medium text-slate-500 mb-1">Date column</label>
                 <Dropdown
                   value={selectedDateKey || ""}
                   onChange={(val) => {
@@ -401,33 +450,33 @@ const HistoryMatrix = ({ role = "admin" }) => {
                   }}
                   placeholder="Select column"
                   options={[
-                    { value: "", label: "No column focused" },
+                    { value: "", label: "All dates" },
                     ...dateOptions,
                   ]}
                   searchable={dateOptions.length > 7}
-                  searchPlaceholder="Find date..."
+                  searchPlaceholder="Find date"
                 />
               </div>
 
-              {/* Counter & Reset All */}
-              <div className="flex items-center gap-2.5 pb-1 text-xs">
-                <div className="flex items-center gap-1.5 text-slate-500 font-medium whitespace-nowrap">
-                  <Users className="w-3.5 h-3.5 text-slate-400" />
-                  <span>
-                    Showing <strong className="text-slate-900 font-semibold">{processedRows.length}</strong> of{" "}
-                    {matrixData?.length || 0}
-                  </span>
-                </div>
+              {/* Export & Reset */}
+              <div className="flex items-center gap-2 text-xs">
+                <ExportButton
+                  size="md"
+                  onClick={handleExportExcel}
+                  isExporting={isExporting}
+                  disabled={isLoading || processedRows.length === 0 || displayDays.length === 0}
+                  title="Download visible check-in matrix as Excel (.xlsx)"
+                />
 
                 {hasAnyActiveFilters && (
                   <button
                     type="button"
                     onClick={handleResetAll}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-lg border border-rose-200/80 transition-all cursor-pointer active:scale-95 whitespace-nowrap"
+                    className="inline-flex h-9 items-center gap-1.5 px-3 text-xs font-medium text-rose-700 hover:text-rose-800 bg-rose-50 hover:bg-rose-100 rounded-lg border border-rose-200 transition-colors cursor-pointer whitespace-nowrap"
                     title="Reset search, column filters, and sorting"
                   >
-                    <RotateCcw className="w-3 h-3" />
-                    <span>Reset all</span>
+                    <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.75} />
+                    <span>Reset</span>
                   </button>
                 )}
               </div>
@@ -437,9 +486,9 @@ const HistoryMatrix = ({ role = "admin" }) => {
 
         {/* Active Filter Chips Bar (Inside the same container) */}
         {hasAnyActiveFilters && (
-          <div className="flex flex-wrap items-center gap-2 pt-2.5 border-t border-slate-100 text-xs">
-            <span className="text-[11px] font-medium text-slate-400 uppercase tracking-wider">
-              Active:
+          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 text-xs">
+            <span className="text-xs font-medium text-slate-400">
+              Active
             </span>
 
             {/* Search chip */}
@@ -529,27 +578,28 @@ const HistoryMatrix = ({ role = "admin" }) => {
       </div>
 
       {/* Matrix Grid Card */}
-      <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
         {isLoading ? (
           <div className="p-16 text-center text-slate-500 flex flex-col items-center justify-center gap-3">
-            <div className="w-8 h-8 border-3 border-indigo-600 border-t-transparent rounded-full animate-spin" />
-            <span className="text-sm font-medium">Loading attendance matrix...</span>
+            <div className="w-8 h-8 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin" />
+            <span className="text-sm font-medium">Loading attendance matrix</span>
           </div>
         ) : isError ? (
-          <div className="p-12 text-center text-rose-500 font-medium">
+          <div className="p-12 text-center text-rose-600 text-sm font-medium">
             Failed to load matrix data. Please try again.
           </div>
         ) : !dateRange ? (
-          <div className="p-12 text-center text-slate-500 font-medium">
+          <div className="p-12 text-center text-slate-500 text-sm font-medium">
             Please select a valid date range.
           </div>
         ) : (
+          <>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm whitespace-nowrap border-collapse">
               <thead className="bg-slate-50 border-b border-slate-200">
                 <tr>
                   {/* Sticky Employee Column */}
-                  <th className="sticky left-0 bg-slate-50 z-20 px-4 py-3 font-semibold text-slate-900 border-r border-slate-200 shadow-[1px_0_0_0_#e2e8f0]">
+                  <th className="sticky left-0 bg-slate-50 z-20 px-3 py-2 text-xs font-semibold text-slate-700 border-r border-slate-200 shadow-[1px_0_0_0_#e2e8f0]">
                     Employee
                   </th>
 
@@ -579,23 +629,18 @@ const HistoryMatrix = ({ role = "admin" }) => {
                   })}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200">
-                {processedRows.map((row) => (
-                  <tr key={row.employee_id} className="hover:bg-slate-50 transition-colors group">
+              <tbody className="divide-y divide-slate-100">
+                {paginatedRows.map((row) => {
+                  const displayName = formatDisplayName(row.name);
+                  return (
+                  <tr key={row.employee_id} className="h-9 hover:bg-slate-50/80 transition-colors group">
                     {/* Sticky Employee Name & Avatar */}
-                    <td className="sticky left-0 bg-white group-hover:bg-slate-50 z-10 px-4 py-2 border-r border-slate-200 shadow-[1px_0_0_0_#e2e8f0]">
-                      <div className="flex items-center gap-2">
+                    <td className="sticky left-0 bg-white group-hover:bg-slate-50 z-10 px-3 py-1 border-r border-slate-200 shadow-[1px_0_0_0_#e2e8f0]">
+                      <div className="flex items-center gap-2 min-w-0 max-w-[220px]" title={displayName}>
                         <UserAvatar src={row.avatar_url} name={row.name} size="w-6 h-6 text-[10px]" />
-                        <div className="flex flex-col">
-                          <span className="font-medium text-slate-800 text-xs sm:text-sm">
-                            {formatDisplayName(row.name)}
-                          </span>
-                          {row.designation && (
-                            <span className="text-[10px] text-slate-400 font-normal">
-                              {row.designation}
-                            </span>
-                          )}
-                        </div>
+                        <span className="font-medium text-slate-800 text-[13px] truncate">
+                          {displayName}
+                        </span>
                       </div>
                     </td>
 
@@ -609,29 +654,27 @@ const HistoryMatrix = ({ role = "admin" }) => {
                       return (
                         <td
                           key={dateKey}
-                          className={`px-1.5 py-1 text-center border-r border-slate-200 transition-colors ${
+                          className={`px-1.5 py-1 text-center border-r border-slate-100 transition-colors ${
                             isHighlightedColumn
-                              ? "bg-indigo-100/60 group-hover:bg-indigo-100/80 border-x-2 border-x-indigo-400 font-semibold"
+                              ? "bg-indigo-50/40 group-hover:bg-indigo-50/70 border-x border-x-indigo-200"
                               : isWeekend
-                              ? "bg-slate-50/70"
+                              ? "bg-slate-50/60"
                               : ""
                           }`}
                         >
                           {cell ? (
                             <div
                               title={`${cell.mode} at ${cell.time}`}
-                              className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium shadow-2xs ${
-                                isHighlightedColumn ? "ring-1 ring-indigo-400/80 shadow-xs" : ""
-                              } ${
+                              className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[11px] font-medium tabular-nums ${
                                 cell.mode === "WFH"
-                                  ? "bg-sky-50 text-sky-700 border border-sky-200/60"
-                                  : "bg-indigo-50 text-indigo-700 border border-indigo-200/60"
+                                  ? "bg-sky-50/80 text-sky-700 border border-sky-200/80"
+                                  : "bg-indigo-50/80 text-indigo-700 border border-indigo-200/80"
                               }`}
                             >
                               {cell.mode === "WFH" ? (
-                                <Home className="w-3 h-3 text-sky-600" />
+                                <Home className="w-3 h-3 text-sky-600 shrink-0" strokeWidth={1.75} />
                               ) : (
-                                <Building2 className="w-3 h-3 text-indigo-600" />
+                                <Building2 className="w-3 h-3 text-indigo-600 shrink-0" strokeWidth={1.75} />
                               )}
                               <span>{cell.time}</span>
                             </div>
@@ -639,7 +682,7 @@ const HistoryMatrix = ({ role = "admin" }) => {
                             <span
                               className={
                                 isHighlightedColumn
-                                  ? "text-indigo-400 font-bold text-xs select-none"
+                                  ? "text-indigo-400 font-medium text-xs select-none"
                                   : "text-slate-300 text-xs select-none"
                               }
                             >
@@ -650,32 +693,33 @@ const HistoryMatrix = ({ role = "admin" }) => {
                       );
                     })}
                   </tr>
-                ))}
+                  );
+                })}
 
                 {/* Empty State when no employees match filters */}
                 {processedRows.length === 0 && (
                   <tr>
                     <td
                       colSpan={displayDays.length + 1}
-                      className="p-12 text-center text-slate-500"
+                      className="p-10 text-center text-slate-500"
                     >
                       <div className="flex flex-col items-center justify-center gap-2 max-w-sm mx-auto">
-                        <div className="p-3 bg-slate-100 rounded-full text-slate-400">
-                          <SearchX className="w-6 h-6" />
+                        <div className="p-2.5 bg-slate-100 rounded-full text-slate-400">
+                          <SearchX className="w-5 h-5" strokeWidth={1.5} />
                         </div>
-                        <h4 className="font-semibold text-slate-800 text-sm">
+                        <h4 className="font-medium text-slate-800 text-sm">
                           No employees match criteria
                         </h4>
                         <p className="text-xs text-slate-400">
-                          Try adjusting your search query or relaxing active column filters.
+                          Adjust your search or clear active column filters.
                         </p>
                         <button
                           type="button"
                           onClick={handleResetAll}
-                          className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-lg transition-colors cursor-pointer"
+                          className="mt-1 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-lg transition-colors cursor-pointer"
                         >
-                          <RotateCcw className="w-3.5 h-3.5" />
-                          <span>Reset all filters</span>
+                          <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.75} />
+                          <span>Reset filters</span>
                         </button>
                       </div>
                     </td>
@@ -684,6 +728,91 @@ const HistoryMatrix = ({ role = "admin" }) => {
               </tbody>
             </table>
           </div>
+
+          {/* Pagination Bar */}
+          {totalRows > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-slate-50/50 px-4 py-2 text-xs">
+              <div className="flex items-center gap-3 text-slate-500">
+                <span className="inline-flex items-center gap-1.5 tabular-nums">
+                  <Users className="w-3.5 h-3.5 text-slate-400" strokeWidth={1.5} />
+                  <span>
+                    Showing <strong className="font-semibold text-slate-800">{startIdx + 1}–{Math.min(startIdx + pageSize, totalRows)}</strong> of{" "}
+                    <strong className="font-semibold text-slate-800">{totalRows}</strong>
+                    {matrixData && totalRows !== matrixData.length ? ` (${matrixData.length} total)` : ""}
+                  </span>
+                </span>
+
+                <div className="inline-flex items-center gap-1 border-l border-slate-200 pl-3">
+                  <span className="text-slate-400">Rows</span>
+                  {[10, 20, 50].map((sizeOption) => (
+                    <button
+                      key={sizeOption}
+                      type="button"
+                      onClick={() => setPageSize(sizeOption)}
+                      className={`h-6 min-w-7 px-1.5 rounded-md tabular-nums transition-colors cursor-pointer ${
+                        pageSize === sizeOption
+                          ? "bg-slate-900 text-white font-medium"
+                          : "text-slate-600 hover:bg-slate-200/70"
+                      }`}
+                    >
+                      {sizeOption}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {totalPages > 1 && (
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                    disabled={safePage === 1}
+                    className="h-7 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-600 font-medium hover:bg-slate-50 hover:text-slate-900 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                  >
+                    Previous
+                  </button>
+                  <div className="flex items-center gap-1">
+                    {Array.from({ length: totalPages }, (_, i) => i + 1)
+                      .filter((p) => p === 1 || p === totalPages || Math.abs(p - safePage) <= 1)
+                      .reduce((acc, p, idx, arr) => {
+                        if (idx > 0 && p - arr[idx - 1] > 1) acc.push("...");
+                        acc.push(p);
+                        return acc;
+                      }, [])
+                      .map((p, idx) =>
+                        p === "..." ? (
+                          <span key={`ellipsis-${idx}`} className="px-1 text-slate-400 tabular-nums">
+                            ...
+                          </span>
+                        ) : (
+                          <button
+                            key={p}
+                            type="button"
+                            onClick={() => setCurrentPage(p)}
+                            className={`h-7 min-w-7 px-2 rounded-lg border tabular-nums transition-colors cursor-pointer ${
+                              safePage === p
+                                ? "bg-indigo-600 border-indigo-600 text-white font-medium"
+                                : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                            }`}
+                          >
+                            {p}
+                          </button>
+                        )
+                      )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                    disabled={safePage === totalPages}
+                    className="h-7 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-600 font-medium hover:bg-slate-50 hover:text-slate-900 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                  >
+                    Next
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+          </>
         )}
       </div>
     </div>

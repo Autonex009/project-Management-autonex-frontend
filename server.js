@@ -6,7 +6,6 @@
 //   npm run dev   -> this file, Vite in middleware mode (HMR works)
 //   npm run serve -> this file with NODE_ENV=production, serves dist/
 import express from 'express';
-import { createProxyMiddleware } from 'http-proxy-middleware';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -33,7 +32,6 @@ async function loadServerEnv() {
 async function main() {
   const env = await loadServerEnv();
   const PORT = env.PORT || 3000;
-  const PROXY_TARGET = env.VITE_PROXY_TARGET || env.BACKEND_URL || env.API_URL || 'http://localhost:8000';
 
   const app = express();
 
@@ -54,17 +52,6 @@ async function main() {
       builtAt: new Date().toISOString(),
     });
   });
-
-  // Proxy /api to the backend in both modes (mirrors the old vite.config proxy).
-  // pathFilter keeps the middleware mounted at root so the full "/api/..." path
-  // is preserved when forwarded (http-proxy-middleware v3+ behaviour).
-  app.use(
-    createProxyMiddleware({
-      pathFilter: '/api',
-      target: PROXY_TARGET,
-      changeOrigin: true,
-    })
-  );
 
   let vite;
   let render;
@@ -89,7 +76,7 @@ async function main() {
   }
 
   // Catch-all page handler. Express 5 no longer accepts a bare '*' path string,
-  // so this is a pathless middleware — it runs last, after the proxy and the
+  // so this is a pathless middleware — it runs last, after the
   // asset/static middlewares above (which call next() for page requests).
   app.use(async (req, res, next) => {
     // Only handle GET navigations; let other methods fall through.
@@ -132,7 +119,7 @@ async function main() {
   });
 
   const server = app.listen(PORT, '0.0.0.0', () => {
-    console.log(`SSR server running at http://0.0.0.0:${PORT} (${isProd ? 'production' : 'development'}, API proxy -> ${PROXY_TARGET})`);
+    console.log(`SSR server running at http://0.0.0.0:${PORT} (${isProd ? 'production' : 'development'})`);
   });
 
   process.on('SIGTERM', () => {
