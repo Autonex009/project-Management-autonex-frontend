@@ -2,11 +2,7 @@
  * Chat API service — handles SSE streaming and action confirmation calls.
  */
 
-// Base URL - matches the pattern in api.js
-let apiBaseUrl = import.meta.env.VITE_API_URL || "/api";
-if (!apiBaseUrl.includes("localhost") && apiBaseUrl.startsWith("http://")) {
-  apiBaseUrl = apiBaseUrl.replace("http://", "https://");
-}
+import { apiBaseUrl } from "./api";
 
 const getAuthHeaders = (extraHeaders = {}) => {
   return { ...extraHeaders };

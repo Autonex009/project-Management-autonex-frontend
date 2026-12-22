@@ -7,6 +7,7 @@ import ProtectedRoute, { useAuth } from "./routes/ProtectedRoute";
 import ErrorBoundary from "./components/ErrorBoundary";
 import ForcePasswordChangeModal from "./components/ForcePasswordChangeModal";
 import DailyCheckInModal from "./components/checkin/DailyCheckInModal";
+import useRightDragTableScroll from "./hooks/useRightDragTableScroll";
 
 // Layouts
 import AdminLayout from "./layouts/AdminLayout";
@@ -127,6 +128,8 @@ const CanteenManagerRoute = ({ children }) => {
 };
 
 function App() {
+  useRightDragTableScroll();
+
   // Per-request QueryClient: created once per component-tree mount. On the
   // server, module memory is shared across all concurrent requests, so a
   // module-scope client would leak one visitor's cached data into another's

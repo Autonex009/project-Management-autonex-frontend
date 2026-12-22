@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
-import { createPortal } from "react-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { allocationApi, subProjectApi, perfEvalApi } from "../../services/api";
+import { allocationApi, subProjectApi, perfEvalApi, authApi } from "../../services/api";
+import { usesLegacySelfEval } from "../../utils/roleAccess";
 import {
   ClipboardList,
   ChevronDown,
@@ -18,12 +18,16 @@ import StarRating, {
   formatPeriod,
   shiftPeriod,
 } from "../../components/perf/StarRating";
-import { PERF_PARAMETERS, averageOf, weightedAverageOf } from "../../components/perf/perfParams";
+import {
+  PERF_PARAMETERS,
+  LEGACY_PERF_PARAMETERS,
+  averageOf,
+  weightedAverageOf,
+} from "../../components/perf/perfParams";
 import { StatusPill, fmtDate, RatingCell, MonthStepper } from "../../components/perf/perfTableCells";
 import EvaluationDetail from "../../components/perf/EvaluationDetail";
 import ConfirmDialog from "../../components/ui/ConfirmDialog";
 import Table from "../../components/ui/Table";
-import { formatDisplayName } from "../../utils/displayName";
 
 const getISTDate = () => {
   const formatter = new Intl.DateTimeFormat("en-US", {
@@ -81,6 +85,8 @@ const ProjectEvalPanel = ({
   reviewerLabel = "PM",
   isLateSubmission = false,
   onLateSubmitSuccess,
+  useLegacyForm = false,
+  role = "employee",
 }) => {
   const [expanded, setExpanded] = useState(isLateSubmission);
   const queryClient = useQueryClient();
@@ -90,19 +96,20 @@ const ProjectEvalPanel = ({
   const [comment, setComment] = useState("");
   const [confirmOpen, setConfirmOpen] = useState(false);
 
+  const activeParams = useLegacyForm ? LEGACY_PERF_PARAMETERS : PERF_PARAMETERS;
+
   // existing evaluation for the selected period (locked once submitted)
   const currentEval = existing.find((e) => e.period === period) || null;
-  const liveAverage = weightedAverageOf(ratings) ?? averageOf(PERF_PARAMETERS.map((p) => ratings[p.name]));
-  const ratedCount = PERF_PARAMETERS.filter((p) => ratings[p.name] != null).length;
-  const isComplete = ratedCount === PERF_PARAMETERS.length;
-
-  const storedUser = JSON.parse(localStorage.getItem("user") || "{}");
-  const userRole = localStorage.getItem("role") || storedUser.role || "employee";
+  const liveAverage = useLegacyForm
+    ? averageOf(activeParams.map((p) => ratings[p.name]))
+    : (weightedAverageOf(ratings) ?? averageOf(activeParams.map((p) => ratings[p.name])));
+  const ratedCount = activeParams.filter((p) => ratings[p.name] != null).length;
+  const isComplete = ratedCount === activeParams.length;
 
   const istInfo = useMemo(() => {
     const { year, day, month } = getISTDate();
     const [periodYear, periodMonth] = period.split("-").map(Number);
-    
+
     let isOpen = false;
     let isPastDeadline = false;
     let isBeforeOpen = false;
@@ -116,16 +123,26 @@ const ProjectEvalPanel = ({
       isPastDeadline = day > 24;
       isBeforeOpen = day < 20;
     }
-    
+
     return { isOpen, isPastDeadline, isBeforeOpen, day };
-  }, [period, userRole]);
+  }, [period, role]);
 
   const isSubmissionAllowed = istInfo.isOpen;
 
   const submitMutation = useMutation({
     mutationFn: (data) => perfEvalApi.submit(data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["my-perf-evals"] });
+    onSuccess: (createdEval) => {
+      queryClient.setQueryData(["my-perf-evals", employeeId], (old) => {
+        if (!old) return { items: [createdEval], total: 1 };
+        const existingItems = Array.isArray(old.items) ? old.items : [];
+        const filtered = existingItems.filter((e) => e.id !== createdEval.id);
+        const removed = existingItems.length - filtered.length;
+        return {
+          ...old,
+          items: [createdEval, ...filtered],
+          total: (old.total ?? existingItems.length) - removed + 1,
+        };
+      });
       toast.success("Review submitted");
       setRatings({});
       setComment("");
@@ -137,7 +154,7 @@ const ProjectEvalPanel = ({
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    const missing = PERF_PARAMETERS.filter((p) => !ratings[p.name]);
+    const missing = activeParams.filter((p) => !ratings[p.name]);
     if (missing.length > 0) {
       toast.error("Please rate all parameters before submitting");
       return;
@@ -151,7 +168,7 @@ const ProjectEvalPanel = ({
         project_id: project.id,
         employee_id: employeeId,
         period,
-        parameter_values: PERF_PARAMETERS.map((p) => ({
+        parameter_values: activeParams.map((p) => ({
           name: p.name,
           employee_rating: ratings[p.name],
         })),
@@ -225,81 +242,120 @@ const ProjectEvalPanel = ({
               </p>
             </div>
           ) : (
-            <div className="space-y-5">
-              {/* Header Scorecard & Progress Banner (Light Theme) */}
-              <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-gradient-to-br from-slate-50 via-white to-indigo-50/20 p-5 shadow-xs">
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 border border-emerald-200/80">
-                        <Sparkles className="h-3 w-3 text-emerald-600" /> Monthly Review
-                      </span>
-                      <span className="text-xs font-medium text-slate-500">
-                        {formatPeriod(period)}
-                      </span>
+            <div className={useLegacyForm ? "space-y-4" : "space-y-5"}>
+              {!useLegacyForm && (
+                <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-gradient-to-br from-slate-50 via-white to-indigo-50/20 p-5 shadow-xs">
+                  <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 border border-emerald-200/80">
+                          <Sparkles className="h-3 w-3 text-emerald-600" /> Monthly Review
+                        </span>
+                        <span className="text-xs font-medium text-slate-500">
+                          {formatPeriod(period)}
+                        </span>
+                      </div>
+                      <h3 className="mt-1.5 text-lg font-bold text-slate-900 tracking-tight">
+                        Performance Self-Evaluation
+                      </h3>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        Rate your performance across the {activeParams.length} core competencies below. Submissions close on the 24th.
+                      </p>
                     </div>
-                    <h3 className="mt-1.5 text-lg font-bold text-slate-900 tracking-tight">
-                      Performance Self-Evaluation
-                    </h3>
-                    <p className="mt-0.5 text-xs text-slate-500">
-                      Rate your performance across the 7 core competencies below. Submissions close on the 24th.
+
+                    <div className="flex items-center gap-5 self-start sm:self-auto rounded-xl bg-white border border-slate-200/80 px-4 py-2.5 shadow-xs">
+                      <div>
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                          Progress
+                        </p>
+                        <p className="mt-0.5 text-sm font-bold text-slate-800">
+                          <span className={isComplete ? "text-emerald-600" : "text-amber-600"}>
+                            {ratedCount}
+                          </span>
+                          <span className="text-xs font-normal text-slate-400"> / {activeParams.length}</span>
+                        </p>
+                      </div>
+                      <div className="h-7 w-px bg-slate-200" />
+                      <div>
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                          Live Rating
+                        </p>
+                        <p className="mt-0.5 text-lg font-black text-amber-600 tabular-nums">
+                          {liveAverage != null ? liveAverage.toFixed(2) : "—"}
+                          <span className="text-xs font-normal text-slate-400"> / 5.0</span>
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="mt-4">
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100 border border-slate-200/50">
+                      <div
+                        className="h-full bg-gradient-to-r from-amber-400 via-indigo-500 to-emerald-500 transition-all duration-300 ease-out"
+                        style={{ width: `${(ratedCount / activeParams.length) * 100}%` }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Shared self-evaluation window banner */}
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div className="flex flex-1 items-start gap-2.5 rounded-xl bg-amber-50/80 border border-amber-200/80 px-4 py-3 text-xs text-amber-800">
+                  {!useLegacyForm && <Sparkles className="h-4 w-4 shrink-0 text-amber-600 mt-0.5" />}
+                  <div>
+                    <span className="font-semibold">Self-Evaluation Window Open:</span>{" "}
+                    Submissions close automatically on the 24th.{" "}
+                    {useLegacyForm
+                      ? "Complete your evaluation to remain eligible for the monthly bonus."
+                      : `Completing your evaluation across all ${activeParams.length} criteria is required to remain eligible for the monthly bonus.`}
+                  </div>
+                </div>
+                {useLegacyForm && (
+                  <div className="text-right shrink-0">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                      Average
+                    </p>
+                    <p className="text-lg font-bold text-amber-500">
+                      {liveAverage != null ? liveAverage.toFixed(1) : "—"}
+                      <span className="text-sm font-medium text-slate-400"> / 5</span>
                     </p>
                   </div>
-
-                  <div className="flex items-center gap-5 self-start sm:self-auto rounded-xl bg-white border border-slate-200/80 px-4 py-2.5 shadow-xs">
-                    <div>
-                      <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                        Progress
-                      </p>
-                      <p className="mt-0.5 text-sm font-bold text-slate-800">
-                        <span className={isComplete ? "text-emerald-600" : "text-amber-600"}>
-                          {ratedCount}
-                        </span>
-                        <span className="text-xs font-normal text-slate-400"> / {PERF_PARAMETERS.length}</span>
-                      </p>
-                    </div>
-                    <div className="h-7 w-px bg-slate-200" />
-                    <div>
-                      <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                        Live Rating
-                      </p>
-                      <p className="mt-0.5 text-lg font-black text-amber-600 tabular-nums">
-                        {liveAverage != null ? liveAverage.toFixed(2) : "—"}
-                        <span className="text-xs font-normal text-slate-400"> / 5.0</span>
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Progress track */}
-                <div className="mt-4">
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100 border border-slate-200/50">
-                    <div
-                      className="h-full bg-gradient-to-r from-amber-400 via-indigo-500 to-emerald-500 transition-all duration-300 ease-out"
-                      style={{ width: `${(ratedCount / PERF_PARAMETERS.length) * 100}%` }}
-                    />
-                  </div>
-                </div>
+                )}
               </div>
 
-              {/* Informational callout */}
-              <div className="flex items-start gap-2.5 rounded-xl bg-amber-50/80 border border-amber-200/80 px-4 py-3 text-xs text-amber-800">
-                <Sparkles className="h-4 w-4 shrink-0 text-amber-600 mt-0.5" />
-                <div>
-                  <span className="font-semibold">Self-Evaluation Window Open:</span>{" "}
-                  Submissions close automatically on the 24th. Completing your evaluation across all 7 criteria is required to remain eligible for the monthly bonus.
-                </div>
-              </div>
-
-              {/* Form with 7 Competency Cards */}
               <form onSubmit={handleSubmit} className="space-y-3">
-                <div className="space-y-2.5">
-                  {PERF_PARAMETERS.map((p, idx) => {
+                <div className={useLegacyForm ? "space-y-3" : "space-y-2.5"}>
+                  {activeParams.map((p, idx) => {
                     const isRated = ratings[p.name] != null;
                     const theme = CATEGORY_THEMES[p.category] || {
                       badge: "bg-slate-100 text-slate-700 border-slate-200",
                       dot: "bg-slate-400",
                     };
+
+                    if (useLegacyForm) {
+                      return (
+                        <div
+                          key={p.name}
+                          className="flex flex-col gap-2 rounded-2xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between"
+                        >
+                          <div className="min-w-0 pr-4">
+                            <p className="font-semibold text-slate-900">{p.name}</p>
+                            <p className="mt-0.5 text-sm text-slate-400">
+                              {p.description}
+                            </p>
+                          </div>
+                          <div className="shrink-0">
+                            <StarRating
+                              value={ratings[p.name] || null}
+                              onChange={(v) =>
+                                setRatings((m) => ({ ...m, [p.name]: v }))
+                              }
+                            />
+                          </div>
+                        </div>
+                      );
+                    }
 
                     return (
                       <div
@@ -352,60 +408,86 @@ const ProjectEvalPanel = ({
                   })}
                 </div>
 
-                {/* Overall Remarks Box */}
-                <div className="rounded-2xl border border-slate-200/90 bg-slate-50/50 p-4 transition-colors focus-within:border-indigo-300 focus-within:bg-white focus-within:ring-2 focus-within:ring-indigo-100/60">
-                  <div className="flex items-center justify-between mb-2">
-                    <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5 uppercase tracking-wide">
-                      Overall Remarks <span className="text-[10px] text-slate-400 font-normal lowercase">(optional)</span>
+                {useLegacyForm ? (
+                  <div className="pt-1">
+                    <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      Overall Comment (optional)
                     </label>
-                    <span className="text-[11px] text-slate-400">
-                      {comment.length} characters
-                    </span>
+                    <textarea
+                      rows={3}
+                      value={comment}
+                      onChange={(e) => setComment(e.target.value)}
+                      placeholder="Add any overall remarks…"
+                      className="w-full resize-none rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 placeholder:text-slate-300 focus:border-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-100"
+                    />
                   </div>
-                  <textarea
-                    rows={3}
-                    value={comment}
-                    onChange={(e) => setComment(e.target.value)}
-                    placeholder="Share any highlights, completed milestones, or blockers encountered this month…"
-                    className="w-full resize-none border-0 bg-transparent p-0 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-0"
-                  />
-                </div>
-
-                {/* Bottom Action / Submission Bar */}
-                <div className="flex flex-col gap-3 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs text-slate-500 font-medium">Calculated Score:</span>
-                      <span className="text-sm font-bold text-slate-800 tabular-nums">
-                        {liveAverage != null ? `${liveAverage.toFixed(2)} / 5.0` : "—"}
+                ) : (
+                  <div className="rounded-2xl border border-slate-200/90 bg-slate-50/50 p-4 transition-colors focus-within:border-indigo-300 focus-within:bg-white focus-within:ring-2 focus-within:ring-indigo-100/60">
+                    <div className="flex items-center justify-between mb-2">
+                      <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5 uppercase tracking-wide">
+                        Overall Remarks <span className="text-[10px] text-slate-400 font-normal lowercase">(optional)</span>
+                      </label>
+                      <span className="text-[11px] text-slate-400">
+                        {comment.length} characters
                       </span>
                     </div>
-                    <p className="text-xs text-slate-400 mt-0.5">
-                      {isComplete
-                        ? "All 7 criteria evaluated. Click submit to finalize."
-                        : `${PERF_PARAMETERS.length - ratedCount} parameter${PERF_PARAMETERS.length - ratedCount > 1 ? "s" : ""} left to rate.`}
-                    </p>
+                    <textarea
+                      rows={3}
+                      value={comment}
+                      onChange={(e) => setComment(e.target.value)}
+                      placeholder="Share any highlights, completed milestones, or blockers encountered this month…"
+                      className="w-full resize-none border-0 bg-transparent p-0 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-0"
+                    />
                   </div>
+                )}
 
-                  <button
-                    type="submit"
-                    disabled={submitMutation.isPending || !isComplete}
-                    className={`inline-flex items-center justify-center gap-2 rounded-xl px-6 py-2.5 text-sm font-semibold text-white shadow-xs transition-all ${
-                      isComplete && !submitMutation.isPending
-                        ? "bg-emerald-600 hover:bg-emerald-700 hover:shadow-sm active:scale-98 cursor-pointer"
-                        : "bg-slate-300 cursor-not-allowed opacity-75"
-                    }`}
-                  >
-                    {submitMutation.isPending ? (
-                      "Submitting…"
-                    ) : (
-                      <>
-                        <span>Submit Self-Evaluation</span>
-                        <CheckCircle2 className="h-4 w-4" />
-                      </>
-                    )}
-                  </button>
-                </div>
+                {useLegacyForm ? (
+                  <div className="flex items-center justify-end border-t border-slate-100 pt-4">
+                    <button
+                      type="submit"
+                      disabled={submitMutation.isPending}
+                      className="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-emerald-700 disabled:opacity-50"
+                    >
+                      {submitMutation.isPending ? "Submitting…" : "Submit Review"}
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-3 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs text-slate-500 font-medium">Calculated Score:</span>
+                        <span className="text-sm font-bold text-slate-800 tabular-nums">
+                          {liveAverage != null ? `${liveAverage.toFixed(2)} / 5.0` : "—"}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-400 mt-0.5">
+                        {isComplete
+                          ? `All ${activeParams.length} criteria evaluated. Click submit to finalize.`
+                          : `${activeParams.length - ratedCount} parameter${activeParams.length - ratedCount > 1 ? "s" : ""} left to rate.`}
+                      </p>
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={submitMutation.isPending || !isComplete}
+                      className={`inline-flex items-center justify-center gap-2 rounded-xl px-6 py-2.5 text-sm font-semibold text-white shadow-xs transition-all ${
+                        isComplete && !submitMutation.isPending
+                          ? "bg-emerald-600 hover:bg-emerald-700 hover:shadow-sm active:scale-98 cursor-pointer"
+                          : "bg-slate-300 cursor-not-allowed opacity-75"
+                      }`}
+                    >
+                      {submitMutation.isPending ? (
+                        "Submitting…"
+                      ) : (
+                        <>
+                          <span>Submit Self-Evaluation</span>
+                          <CheckCircle2 className="h-4 w-4" />
+                        </>
+                      )}
+                    </button>
+                  </div>
+                )}
+
                 <p className="text-center text-xs text-slate-400 pt-1">
                   Once submitted, the evaluation is locked and cannot be edited.
                 </p>
@@ -456,8 +538,17 @@ const PM_SELF_PROJECT = {
 };
 
 const SelfEvaluationPage = () => {
-  const user = JSON.parse(localStorage.getItem("user") || "{}");
-  const role = localStorage.getItem("role") || user.role || "employee";
+  const storedUser = JSON.parse(localStorage.getItem("user") || "{}");
+  const storedRole = localStorage.getItem("role") || storedUser.role || "employee";
+  const { data: account } = useQuery({
+    queryKey: ["auth-me"],
+    queryFn: authApi.me,
+    staleTime: 5 * 60 * 1000,
+    enabled: Boolean(storedUser?.id || storedUser?.employee_id),
+  });
+  const user = { ...storedUser, ...(account || {}) };
+  const role = user.role || storedRole;
+  const useLegacyForm = usesLegacySelfEval({ ...user, role });
   // PM and HR file a single self-report (reviewed by Admin), not per-project reviews —
   // they aren't allocated to annotation projects.
   const isPm = role === "pm" || role === "hr";
@@ -683,6 +774,8 @@ const SelfEvaluationPage = () => {
               submittedBy={user.id}
               existing={evalsByProject(0)}
               reviewerLabel="Admin"
+              useLegacyForm={useLegacyForm}
+              role={role}
             />
           </div>
         )}
@@ -732,6 +825,8 @@ const SelfEvaluationPage = () => {
               employeeId={employeeId}
               submittedBy={user.id}
               existing={evalsByProject(project.id)}
+              useLegacyForm={useLegacyForm}
+              role={role}
             />
           ))}
           </div>

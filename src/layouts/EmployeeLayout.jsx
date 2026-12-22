@@ -48,9 +48,25 @@ const EmployeeLayout = () => {
             const updatedUser = {
               ...cachedUser,
               employee_type: account.employee_type,
+              designation: account.designation,
+              role: account.role,
             };
             localStorage.setItem("user", JSON.stringify(updatedUser));
+            if (account.role) localStorage.setItem("role", account.role);
             window.location.reload();
+          } else if (
+            cachedUser.designation !== account.designation ||
+            cachedUser.role !== account.role
+          ) {
+            const updatedUser = {
+              ...cachedUser,
+              designation: account.designation,
+              role: account.role,
+            };
+            localStorage.setItem("user", JSON.stringify(updatedUser));
+            if (account.role) localStorage.setItem("role", account.role);
+            setUser(updatedUser);
+            if (account.role) setRole(account.role);
           }
         } catch (e) {
           console.error("Failed to sync localStorage user profile", e);
