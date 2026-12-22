@@ -6,6 +6,7 @@
 //   npm run dev   -> this file, Vite in middleware mode (HMR works)
 //   npm run serve -> this file with NODE_ENV=production, serves dist/
 import express from 'express';
+import { createProxyMiddleware } from 'http-proxy-middleware';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -32,6 +33,7 @@ async function loadServerEnv() {
 async function main() {
   const env = await loadServerEnv();
   const PORT = env.PORT || 3000;
+  const PROXY_TARGET = env.VITE_PROXY_TARGET || env.BACKEND_URL || env.API_URL || 'http://localhost:8000';
 
   const app = express();
 
@@ -52,6 +54,18 @@ async function main() {
       builtAt: new Date().toISOString(),
     });
   });
+
+  // Proxy /api to the backend in production (same-origin /api) and when invoked directly.
+  // Local dev bypasses this proxy via VITE_API_URL in .env.local / DEV fallback in api.js.
+  // pathFilter keeps the middleware mounted at root so the full "/api/..." path
+  // is preserved when forwarded (http-proxy-middleware v3+ behaviour).
+  app.use(
+    createProxyMiddleware({
+      pathFilter: '/api',
+      target: PROXY_TARGET,
+      changeOrigin: true,
+    })
+  );
 
   let vite;
   let render;
@@ -83,6 +97,12 @@ async function main() {
     if (req.method !== 'GET') return next();
     const url = req.originalUrl;
     
+    // API requests should never fall through to the SSR HTML renderer
+    if (url.startsWith('/api/') || url === '/api') {
+      res.status(404).json({ detail: 'API endpoint not found. Configure VITE_API_URL to point to the backend.' });
+      return;
+    }
+
     // If the request is for a static asset that somehow reached SSR (meaning it doesn't exist), return 404
     if (url.match(/\.(js|css|ico|png|jpg|jpeg|svg|woff|woff2|ttf|eot)$/i)) {
       res.status(404).end('Not found');
@@ -119,7 +139,7 @@ async function main() {
   });
 
   const server = app.listen(PORT, '0.0.0.0', () => {
-    console.log(`SSR server running at http://0.0.0.0:${PORT} (${isProd ? 'production' : 'development'})`);
+    console.log(`SSR server running at http://0.0.0.0:${PORT} (${isProd ? 'production' : 'development'}, API proxy -> ${PROXY_TARGET})`);
   });
 
   process.on('SIGTERM', () => {
