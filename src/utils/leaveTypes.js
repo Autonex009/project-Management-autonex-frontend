@@ -390,11 +390,17 @@ export function validateConsecutiveLeaves(
     }
   });
 
-  // Scan the window day-by-day and track consecutive run
+  // Scan the window day-by-day and track consecutive run per calendar month
   let consecutiveRun = 0;
+  let currentYm = null;
   cur = new Date(windowStart);
   while (cur <= windowEnd) {
     const ds = toLocalISODate(cur);
+    const ym = ds.slice(0, 7); // YYYY-MM
+    if (ym !== currentYm) {
+      consecutiveRun = 0;
+      currentYm = ym;
+    }
     if (!isNonWorkingDay(ds)) {
       if (leaveDates.has(ds)) {
         consecutiveRun++;
