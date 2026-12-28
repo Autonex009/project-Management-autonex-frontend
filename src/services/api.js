@@ -972,8 +972,10 @@ export const checkinApi = {
       .then((res) => res.data),   
   exportAdminExcel: (params) =>
     api.get("/checkins/admin/export", { params, responseType: "blob" }).then((res) => res.data),
-  getAdminMatrix: (month_year) => api.get("/checkins/admin/matrix", { params: { month_year } }).then((res) => res.data),
-  getTeamMatrix: (month_year) => api.get("/checkins/team/matrix", { params: { month_year } }).then((res) => res.data),
+  getAdminMatrix: (month_year, params = {}) =>
+    api.get("/checkins/admin/matrix", { params: { month_year, ...params } }).then((res) => res.data),
+  getTeamMatrix: (month_year, params = {}) =>
+    api.get("/checkins/team/matrix", { params: { month_year, ...params } }).then((res) => res.data),
   confirmTeam: (employee_ids) => api.post("/checkins/team/confirm", { employee_ids }).then((res) => res.data),
   getSentimentAnalytics: (params) => {
     const p = typeof params === "object" ? params : { target_date: params };

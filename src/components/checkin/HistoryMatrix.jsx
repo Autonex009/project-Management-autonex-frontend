@@ -15,6 +15,12 @@ import {
   ArrowUp,
   ArrowDown,
   AlertCircle,
+  AlertTriangle,
+  ArrowLeftRight,
+  CalendarCheck,
+  CalendarClock,
+  UserX,
+  Sparkles,
   X,
 } from "lucide-react";
 import toast from "react-hot-toast";
@@ -113,6 +119,13 @@ const HistoryMatrix = ({ role = "admin" }) => {
   const [isExporting, setIsExporting] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [hoveredCell, setHoveredCell] = useState(null);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(searchQuery.trim()), 250);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
 
   // Determine active date range
   const dateRange = useMemo(() => {
@@ -145,39 +158,65 @@ const HistoryMatrix = ({ role = "admin" }) => {
     return getMonthsBetween(dateRange.start, dateRange.end);
   }, [dateRange]);
 
+  const isColumnFilterActive = Boolean(
+    dateFilter?.type && dateFilter.type !== "all" && dateFilter.targetDateKey
+  );
+  const isColumnSortActive = Boolean(sortConfig?.columnDateKey && sortConfig?.direction);
+  const useServerPagination = !isColumnFilterActive && !isColumnSortActive;
+
   const fetchMatrix = async () => {
-    if (!targetMonths.length) return [];
+    if (!targetMonths.length) return { rows: [], total: 0, totalPages: 1 };
     const fetcher = role === "admin" ? checkinApi.getAdminMatrix : checkinApi.getTeamMatrix;
-    
+    const params = useServerPagination
+      ? { page: currentPage, limit: pageSize, search: debouncedSearch || undefined }
+      : { page: 1, limit: 200, search: debouncedSearch || undefined };
+
     // Fetch all required months concurrently
-    const promises = targetMonths.map((m) => fetcher(m));
+    const promises = targetMonths.map((m) => fetcher(m, params));
     const results = await Promise.all(promises);
-    
+
     // Merge results
     const empMap = {};
-    results.forEach((res) => {
-      res.rows.forEach((row) => {
+    let serverTotal = 0;
+    let serverTotalPages = 1;
+    results.forEach((res, idx) => {
+      if (idx === 0) {
+        serverTotal = res.total ?? res.rows?.length ?? 0;
+        serverTotalPages = Math.max(1, res.total_pages ?? Math.ceil(serverTotal / pageSize));
+      }
+      (res.rows || []).forEach((row) => {
         if (!empMap[row.employee_id]) {
           empMap[row.employee_id] = { ...row, checkinsByDate: {} };
         }
         // Map day strings to YYYY-MM-DD
-        Object.keys(row.checkins).forEach((dayStr) => {
+        Object.keys(row.checkins || {}).forEach((dayStr) => {
           const paddedDay = dayStr.padStart(2, '0');
           const fullDate = `${res.month_year}-${paddedDay}`;
           empMap[row.employee_id].checkinsByDate[fullDate] = row.checkins[dayStr];
         });
       });
     });
-    
-    return Object.values(empMap).sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+
+    const rows = Object.values(empMap).sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+    return { rows, total: serverTotal, totalPages: serverTotalPages };
   };
 
-  const { data: matrixData, isLoading, isError } = useQuery({
-    queryKey: ["matrix-history", role, targetMonths.join(",")],
+  const { data: matrixResponse, isLoading, isError } = useQuery({
+    queryKey: [
+      "matrix-history",
+      role,
+      targetMonths.join(","),
+      useServerPagination ? currentPage : "all",
+      useServerPagination ? pageSize : 200,
+      debouncedSearch,
+    ],
     queryFn: fetchMatrix,
     enabled: targetMonths.length > 0,
     staleTime: 60 * 1000,
+    placeholderData: (prev) => prev,
   });
+
+  const matrixData = matrixResponse?.rows || [];
 
   const displayDays = useMemo(() => {
     if (!dateRange) return [];
@@ -297,19 +336,23 @@ const HistoryMatrix = ({ role = "admin" }) => {
   const highlightedColumnKey =
     dateFilter?.targetDateKey || sortConfig?.columnDateKey || selectedDateKey;
 
-  const totalRows = processedRows.length;
-  const totalPages = Math.max(1, Math.ceil(totalRows / pageSize));
+  const totalRows = useServerPagination
+    ? (matrixResponse?.total ?? processedRows.length)
+    : processedRows.length;
+  const totalPages = useServerPagination
+    ? Math.max(1, matrixResponse?.totalPages ?? Math.ceil(totalRows / pageSize))
+    : Math.max(1, Math.ceil(totalRows / pageSize));
   const safePage = Math.min(currentPage, totalPages);
   const startIdx = (safePage - 1) * pageSize;
   const paginatedRows = useMemo(
-    () => processedRows.slice(startIdx, startIdx + pageSize),
-    [processedRows, startIdx, pageSize]
+    () => (useServerPagination ? processedRows : processedRows.slice(startIdx, startIdx + pageSize)),
+    [useServerPagination, processedRows, startIdx, pageSize]
   );
 
   // Reset to page 1 when filters, search, sort, timeframe, or pageSize change
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchQuery, dateFilter, sortConfig, viewMode, monthVal, weekVal, customStart, customEnd, pageSize]);
+  }, [debouncedSearch, dateFilter, sortConfig, viewMode, monthVal, weekVal, customStart, customEnd, pageSize]);
 
   // Active filter state calculations
   const isSearchActive = Boolean(searchQuery && searchQuery.trim());
@@ -594,6 +637,42 @@ const HistoryMatrix = ({ role = "admin" }) => {
           </div>
         ) : (
           <>
+          {/* Status Legend */}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-4 py-2 bg-slate-50/70 border-b border-slate-200 text-[11px] text-slate-600">
+            <span className="inline-flex items-center gap-1">
+              <Building2 className="w-3 h-3 text-indigo-600" strokeWidth={1.75} />
+              <span>WFO</span>
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <Home className="w-3 h-3 text-sky-600" strokeWidth={1.75} />
+              <span>WFH</span>
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <CalendarCheck className="w-3 h-3 text-emerald-600" strokeWidth={1.75} />
+              <span>Leave Approved</span>
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <CalendarClock className="w-3 h-3 text-amber-600" strokeWidth={1.75} />
+              <span>Leave Pending</span>
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <UserX className="w-3 h-3 text-rose-500" strokeWidth={1.75} />
+              <span>Missed Check-in</span>
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <AlertTriangle className="w-3 h-3 text-amber-600" strokeWidth={1.75} />
+              <span>Checked-in on Leave</span>
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <ArrowLeftRight className="w-3 h-3 text-violet-600" strokeWidth={1.75} />
+              <span>WFO on WFH Request</span>
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <Sparkles className="w-3 h-3 text-teal-600" strokeWidth={1.75} />
+              <span>Holiday</span>
+            </span>
+          </div>
+
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm whitespace-nowrap border-collapse">
               <thead className="bg-slate-50 border-b border-slate-200">
@@ -664,19 +743,82 @@ const HistoryMatrix = ({ role = "admin" }) => {
                         >
                           {cell ? (
                             <div
-                              title={`${cell.mode} at ${cell.time}`}
-                              className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[11px] font-medium tabular-nums ${
-                                cell.mode === "WFH"
+                              onMouseEnter={(e) => {
+                                const rect = e.currentTarget.getBoundingClientRect();
+                                setHoveredCell({
+                                  cell,
+                                  employeeName: displayName,
+                                  dateKey,
+                                  rect,
+                                });
+                              }}
+                              onMouseLeave={() => setHoveredCell(null)}
+                              className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[11px] font-medium tabular-nums cursor-default ${
+                                cell.status === "checked_in_on_leave"
+                                  ? "bg-amber-50 text-amber-800 border border-amber-300"
+                                  : cell.status === "wfo_on_wfh_request"
+                                  ? "bg-violet-50 text-violet-800 border border-violet-300"
+                                  : cell.status === "leave_approved"
+                                  ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                  : cell.status === "leave_pending"
+                                  ? "bg-amber-50/90 text-amber-700 border border-amber-200"
+                                  : cell.status === "missed_checkin"
+                                  ? "bg-rose-50/80 text-rose-600 border border-rose-200/80"
+                                  : cell.status === "holiday"
+                                  ? "bg-teal-50/80 text-teal-700 border border-teal-200/80"
+                                  : cell.status === "wfh_approved" || cell.status === "wfh_pending"
+                                  ? "bg-sky-50/50 text-sky-600 border border-dashed border-sky-200"
+                                  : cell.mode === "WFH"
                                   ? "bg-sky-50/80 text-sky-700 border border-sky-200/80"
                                   : "bg-indigo-50/80 text-indigo-700 border border-indigo-200/80"
                               }`}
                             >
-                              {cell.mode === "WFH" ? (
-                                <Home className="w-3 h-3 text-sky-600 shrink-0" strokeWidth={1.75} />
+                              {cell.status === "checked_in_on_leave" ? (
+                                <>
+                                  <AlertTriangle className="w-3 h-3 text-amber-600 shrink-0" strokeWidth={1.9} />
+                                  <span>{cell.time}</span>
+                                </>
+                              ) : cell.status === "wfo_on_wfh_request" ? (
+                                <>
+                                  <ArrowLeftRight className="w-3 h-3 text-violet-600 shrink-0" strokeWidth={1.9} />
+                                  <span>{cell.time}</span>
+                                </>
+                              ) : cell.status === "leave_approved" ? (
+                                <>
+                                  <CalendarCheck className="w-3 h-3 text-emerald-600 shrink-0" strokeWidth={1.75} />
+                                  <span>Leave</span>
+                                </>
+                              ) : cell.status === "leave_pending" ? (
+                                <>
+                                  <CalendarClock className="w-3 h-3 text-amber-600 shrink-0" strokeWidth={1.75} />
+                                  <span>Pending</span>
+                                </>
+                              ) : cell.status === "missed_checkin" ? (
+                                <>
+                                  <UserX className="w-3 h-3 text-rose-500 shrink-0" strokeWidth={1.75} />
+                                  <span>Miss</span>
+                                </>
+                              ) : cell.status === "holiday" ? (
+                                <>
+                                  <Sparkles className="w-3 h-3 text-teal-600 shrink-0" strokeWidth={1.75} />
+                                  <span>Holiday</span>
+                                </>
+                              ) : cell.status === "wfh_approved" || cell.status === "wfh_pending" ? (
+                                <>
+                                  <Home className="w-3 h-3 text-sky-500 shrink-0" strokeWidth={1.75} />
+                                  <span>WFH</span>
+                                </>
+                              ) : cell.mode === "WFH" ? (
+                                <>
+                                  <Home className="w-3 h-3 text-sky-600 shrink-0" strokeWidth={1.75} />
+                                  <span>{cell.time}</span>
+                                </>
                               ) : (
-                                <Building2 className="w-3 h-3 text-indigo-600 shrink-0" strokeWidth={1.75} />
+                                <>
+                                  <Building2 className="w-3 h-3 text-indigo-600 shrink-0" strokeWidth={1.75} />
+                                  <span>{cell.time}</span>
+                                </>
                               )}
-                              <span>{cell.time}</span>
                             </div>
                           ) : (
                             <span
@@ -738,7 +880,7 @@ const HistoryMatrix = ({ role = "admin" }) => {
                   <span>
                     Showing <strong className="font-semibold text-slate-800">{startIdx + 1}–{Math.min(startIdx + pageSize, totalRows)}</strong> of{" "}
                     <strong className="font-semibold text-slate-800">{totalRows}</strong>
-                    {matrixData && totalRows !== matrixData.length ? ` (${matrixData.length} total)` : ""}
+                    {!useServerPagination && matrixData && totalRows !== matrixData.length ? ` (${matrixData.length} total)` : ""}
                   </span>
                 </span>
 
@@ -815,6 +957,53 @@ const HistoryMatrix = ({ role = "admin" }) => {
           </>
         )}
       </div>
+
+      {/* Floating Detailed Hover Tooltip */}
+      {hoveredCell && (
+        <div
+          className="fixed z-50 pointer-events-none max-w-xs rounded-lg bg-slate-900 text-white px-3 py-2 shadow-lg text-xs space-y-1"
+          style={{
+            left: Math.min(window.innerWidth - 280, Math.max(12, hoveredCell.rect.left + hoveredCell.rect.width / 2 - 120)),
+            top: hoveredCell.rect.top > 120 ? hoveredCell.rect.top - 8 : hoveredCell.rect.bottom + 8,
+            transform: hoveredCell.rect.top > 120 ? "translateY(-100%)" : "none",
+          }}
+        >
+          <div className="font-semibold text-slate-100 flex items-center justify-between gap-3">
+            <span>{hoveredCell.employeeName}</span>
+            <span className="text-[11px] text-slate-400 font-normal">{hoveredCell.dateKey}</span>
+          </div>
+          <p className="text-slate-200 leading-snug">
+            {hoveredCell.cell.detail || (hoveredCell.cell.time ? `${hoveredCell.cell.mode} at ${hoveredCell.cell.time}` : "")}
+          </p>
+          {(hoveredCell.cell.leave_type_label || hoveredCell.cell.wfh_status || hoveredCell.cell.holiday_name) && (
+            <div className="pt-1 border-t border-slate-700/80 text-[11px] text-slate-300 space-y-0.5">
+              {hoveredCell.cell.leave_type_label && (
+                <div>
+                  Leave: <span className="font-medium text-white">{hoveredCell.cell.leave_type_label}</span>{" "}
+                  ({hoveredCell.cell.leave_status})
+                  {hoveredCell.cell.is_half_day ? ` • ${hoveredCell.cell.half_day_slot || "Half-Day"}` : ""}
+                </div>
+              )}
+              {hoveredCell.cell.leave_reason && (
+                <div className="text-slate-400 truncate">Reason: {hoveredCell.cell.leave_reason}</div>
+              )}
+              {hoveredCell.cell.wfh_status && (
+                <div>
+                  WFH Request: <span className="font-medium text-white capitalize">{hoveredCell.cell.wfh_status}</span>
+                </div>
+              )}
+              {hoveredCell.cell.wfh_reason && (
+                <div className="text-slate-400 truncate">Reason: {hoveredCell.cell.wfh_reason}</div>
+              )}
+              {hoveredCell.cell.holiday_name && (
+                <div>
+                  Holiday: <span className="font-medium text-white">{hoveredCell.cell.holiday_name}</span>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 };
