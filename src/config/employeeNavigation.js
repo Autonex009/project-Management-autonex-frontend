@@ -31,7 +31,7 @@ export const employeeNavigationGroups = [
     title: "Performance & Growth",
     items: [
       { name: "Self Evaluation", href: "/employee/self-evaluation", icon: ClipboardList },
-      { name: "Leaderboard", href: "/employee/leaderboard", icon: Trophy },
+      // Temporarily disabled: { name: "Leaderboard", href: "/employee/leaderboard", icon: Trophy },
     ],
   },
   {
