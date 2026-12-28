@@ -53,7 +53,7 @@ export const adminNavigationGroups = [
       { name: "Performance", href: "/admin/performance", icon: Target },
       { name: "Weekly Comp", href: "/admin/weekly-compensation", icon: CalendarCheck2 },
       { name: "Payroll", href: "/admin/payroll", icon: IndianRupee },
-      { name: "Leaderboard", href: "/admin/leaderboard", icon: Trophy, roles: ["admin"] },
+      // Temporarily disabled: { name: "Leaderboard", href: "/admin/leaderboard", icon: Trophy, roles: ["admin"] },
     ],
   },
   {

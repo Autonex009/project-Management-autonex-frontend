@@ -43,9 +43,9 @@ const PerformanceReviewsPage = lazy(
 const AdminPerformancePage = lazy(
   () => import("./pages/admin/AdminPerformancePage"),
 );
-const LeaderboardPage = lazy(
-  () => import("./pages/admin/LeaderboardPage"),
-);
+// Temporarily disabled: const LeaderboardPage = lazy(
+//   () => import("./pages/admin/LeaderboardPage"),
+// );
 const SelfEvaluationPage = lazy(
   () => import("./pages/employee/SelfEvaluationPage"),
 );
@@ -262,7 +262,8 @@ function App() {
                 <Route path="employees" element={<EmployeesPage />} />
                 <Route path="employees/:id" element={<EmployeeDashboard />} />
                 <Route path="change-log" element={<ChangeLogPage />} />
-                <Route path="leaderboard" element={<LeaderboardPage />} />
+                {/* Temporarily disabled: <Route path="leaderboard" element={<LeaderboardPage />} /> */}
+                <Route path="leaderboard" element={<Navigate to="/admin/dashboard" replace />} />
                 <Route path="sub-projects" element={<SubProjectsPage />} />
                 <Route path="allocations" element={<AllocationsPage />} />
                 <Route path="leaves" element={<LeavesPage />} />
@@ -339,7 +340,8 @@ function App() {
                 />
                 <Route path="dashboard" element={<EmployeeDashboard />} />
                 <Route path="projects" element={<EmployeeProjectsPage />} />
-                <Route path="leaderboard" element={<LeaderboardPage />} />
+                {/* Temporarily disabled: <Route path="leaderboard" element={<LeaderboardPage />} /> */}
+                <Route path="leaderboard" element={<Navigate to="/employee/dashboard" replace />} />
                 <Route path="leaves" element={<EmployeeLeavesPage />} />
                 <Route path="self-evaluation" element={<SelfEvaluationPage />} />
                 <Route path="side-projects" element={<SideProjectsPage />} />
