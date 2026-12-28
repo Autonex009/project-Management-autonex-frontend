@@ -5,6 +5,7 @@ import UserAvatar from "../ui/UserAvatar";
 import Dropdown from "../ui/Dropdown";
 import SearchBar from "../ui/SearchBar";
 import { formatDisplayName } from "../../utils/displayName";
+import { isFixedHoliday, getFixedHolidayLabel } from "../../utils/leaveTypes";
 import {
   Building2,
   Home,
@@ -20,7 +21,6 @@ import {
   CalendarCheck,
   CalendarClock,
   UserX,
-  Sparkles,
   X,
 } from "lucide-react";
 import toast from "react-hot-toast";
@@ -222,6 +222,27 @@ const HistoryMatrix = ({ role = "admin" }) => {
     if (!dateRange) return [];
     return getDaysArray(dateRange.start, dateRange.end);
   }, [dateRange]);
+
+  const holidayNameByDate = useMemo(() => {
+    const map = new Map();
+    for (const d of displayDays) {
+      const key = formatDateKey(d);
+      if (isFixedHoliday(key)) {
+        map.set(key, getFixedHolidayLabel(key) || "Public Holiday");
+      }
+    }
+    for (const row of matrixData?.rows || []) {
+      const byDate = row?.checkinsByDate || {};
+      for (const [key, cell] of Object.entries(byDate)) {
+        if (cell?.holiday_name) {
+          map.set(key, cell.holiday_name);
+        } else if (cell?.status === "holiday" && !map.has(key)) {
+          map.set(key, "Public Holiday");
+        }
+      }
+    }
+    return map;
+  }, [displayDays, matrixData]);
 
   // Options for selecting date column from dropdown
   const dateOptions = useMemo(() => {
@@ -667,9 +688,13 @@ const HistoryMatrix = ({ role = "admin" }) => {
               <ArrowLeftRight className="w-3 h-3 text-violet-600" strokeWidth={1.75} />
               <span>WFO on WFH Request</span>
             </span>
-            <span className="inline-flex items-center gap-1">
-              <Sparkles className="w-3 h-3 text-teal-600" strokeWidth={1.75} />
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-3 h-3 rounded-sm bg-teal-100 border border-teal-200 inline-block" />
               <span>Holiday</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-3 h-3 rounded-sm bg-slate-200/80 border border-slate-300 inline-block" />
+              <span>Weekend</span>
             </span>
           </div>
 
@@ -686,6 +711,8 @@ const HistoryMatrix = ({ role = "admin" }) => {
                   {displayDays.map((d) => {
                     const dateKey = formatDateKey(d);
                     const isWeekend = d.getDay() === 0 || d.getDay() === 6;
+                    const holidayName = holidayNameByDate.get(dateKey) || null;
+                    const isHoliday = Boolean(holidayName);
                     const isActiveColumn = highlightedColumnKey === dateKey;
 
                     return (
@@ -694,6 +721,8 @@ const HistoryMatrix = ({ role = "admin" }) => {
                         dateObj={d}
                         dateKey={dateKey}
                         isWeekend={isWeekend}
+                        isHoliday={isHoliday}
+                        holidayName={holidayName}
                         isActiveColumn={isActiveColumn}
                         currentSort={sortConfig}
                         currentFilter={dateFilter}
@@ -728,6 +757,7 @@ const HistoryMatrix = ({ role = "admin" }) => {
                       const dateKey = formatDateKey(d);
                       const cell = row.checkinsByDate[dateKey];
                       const isWeekend = d.getDay() === 0 || d.getDay() === 6;
+                      const isHoliday = holidayNameByDate.has(dateKey);
                       const isHighlightedColumn = highlightedColumnKey === dateKey;
 
                       return (
@@ -736,12 +766,14 @@ const HistoryMatrix = ({ role = "admin" }) => {
                           className={`px-1.5 py-1 text-center border-r border-slate-100 transition-colors ${
                             isHighlightedColumn
                               ? "bg-indigo-50/40 group-hover:bg-indigo-50/70 border-x border-x-indigo-200"
+                              : isHoliday
+                              ? "bg-teal-50/70"
                               : isWeekend
-                              ? "bg-slate-50/60"
+                              ? "bg-slate-100/70"
                               : ""
                           }`}
                         >
-                          {cell ? (
+                          {cell && cell.status !== "holiday" ? (
                             <div
                               onMouseEnter={(e) => {
                                 const rect = e.currentTarget.getBoundingClientRect();
@@ -764,8 +796,6 @@ const HistoryMatrix = ({ role = "admin" }) => {
                                   ? "bg-amber-50/90 text-amber-700 border border-amber-200"
                                   : cell.status === "missed_checkin"
                                   ? "bg-rose-50/80 text-rose-600 border border-rose-200/80"
-                                  : cell.status === "holiday"
-                                  ? "bg-teal-50/80 text-teal-700 border border-teal-200/80"
                                   : cell.status === "wfh_approved" || cell.status === "wfh_pending"
                                   ? "bg-sky-50/50 text-sky-600 border border-dashed border-sky-200"
                                   : cell.mode === "WFH"
@@ -798,11 +828,6 @@ const HistoryMatrix = ({ role = "admin" }) => {
                                   <UserX className="w-3 h-3 text-rose-500 shrink-0" strokeWidth={1.75} />
                                   <span>Miss</span>
                                 </>
-                              ) : cell.status === "holiday" ? (
-                                <>
-                                  <Sparkles className="w-3 h-3 text-teal-600 shrink-0" strokeWidth={1.75} />
-                                  <span>Holiday</span>
-                                </>
                               ) : cell.status === "wfh_approved" || cell.status === "wfh_pending" ? (
                                 <>
                                   <Home className="w-3 h-3 text-sky-500 shrink-0" strokeWidth={1.75} />
@@ -820,11 +845,31 @@ const HistoryMatrix = ({ role = "admin" }) => {
                                 </>
                               )}
                             </div>
+                          ) : cell?.status === "holiday" ? (
+                            <span
+                              onMouseEnter={(e) => {
+                                const rect = e.currentTarget.getBoundingClientRect();
+                                setHoveredCell({
+                                  cell,
+                                  employeeName: displayName,
+                                  dateKey,
+                                  rect,
+                                });
+                              }}
+                              onMouseLeave={() => setHoveredCell(null)}
+                              className={`text-xs select-none cursor-default ${
+                                isHighlightedColumn ? "text-indigo-400 font-medium" : "text-teal-500/80"
+                              }`}
+                            >
+                              -
+                            </span>
                           ) : (
                             <span
                               className={
                                 isHighlightedColumn
                                   ? "text-indigo-400 font-medium text-xs select-none"
+                                  : isHoliday
+                                  ? "text-teal-500/80 text-xs select-none"
                                   : "text-slate-300 text-xs select-none"
                               }
                             >
@@ -961,43 +1006,43 @@ const HistoryMatrix = ({ role = "admin" }) => {
       {/* Floating Detailed Hover Tooltip */}
       {hoveredCell && (
         <div
-          className="fixed z-50 pointer-events-none max-w-xs rounded-lg bg-slate-900 text-white px-3 py-2 shadow-lg text-xs space-y-1"
+          className="fixed z-50 pointer-events-none max-w-xs rounded-lg bg-white text-slate-800 border border-slate-200 px-3 py-2 shadow-lg text-xs space-y-1"
           style={{
             left: Math.min(window.innerWidth - 280, Math.max(12, hoveredCell.rect.left + hoveredCell.rect.width / 2 - 120)),
             top: hoveredCell.rect.top > 120 ? hoveredCell.rect.top - 8 : hoveredCell.rect.bottom + 8,
             transform: hoveredCell.rect.top > 120 ? "translateY(-100%)" : "none",
           }}
         >
-          <div className="font-semibold text-slate-100 flex items-center justify-between gap-3">
+          <div className="font-semibold text-slate-900 flex items-center justify-between gap-3">
             <span>{hoveredCell.employeeName}</span>
-            <span className="text-[11px] text-slate-400 font-normal">{hoveredCell.dateKey}</span>
+            <span className="text-[11px] text-slate-500 font-normal">{hoveredCell.dateKey}</span>
           </div>
-          <p className="text-slate-200 leading-snug">
+          <p className="text-slate-700 leading-snug">
             {hoveredCell.cell.detail || (hoveredCell.cell.time ? `${hoveredCell.cell.mode} at ${hoveredCell.cell.time}` : "")}
           </p>
           {(hoveredCell.cell.leave_type_label || hoveredCell.cell.wfh_status || hoveredCell.cell.holiday_name) && (
-            <div className="pt-1 border-t border-slate-700/80 text-[11px] text-slate-300 space-y-0.5">
+            <div className="pt-1 border-t border-slate-100 text-[11px] text-slate-600 space-y-0.5">
               {hoveredCell.cell.leave_type_label && (
                 <div>
-                  Leave: <span className="font-medium text-white">{hoveredCell.cell.leave_type_label}</span>{" "}
+                  Leave: <span className="font-medium text-slate-900">{hoveredCell.cell.leave_type_label}</span>{" "}
                   ({hoveredCell.cell.leave_status})
                   {hoveredCell.cell.is_half_day ? ` • ${hoveredCell.cell.half_day_slot || "Half-Day"}` : ""}
                 </div>
               )}
               {hoveredCell.cell.leave_reason && (
-                <div className="text-slate-400 truncate">Reason: {hoveredCell.cell.leave_reason}</div>
+                <div className="text-slate-500 truncate">Reason: {hoveredCell.cell.leave_reason}</div>
               )}
               {hoveredCell.cell.wfh_status && (
                 <div>
-                  WFH Request: <span className="font-medium text-white capitalize">{hoveredCell.cell.wfh_status}</span>
+                  WFH Request: <span className="font-medium text-slate-900 capitalize">{hoveredCell.cell.wfh_status}</span>
                 </div>
               )}
               {hoveredCell.cell.wfh_reason && (
-                <div className="text-slate-400 truncate">Reason: {hoveredCell.cell.wfh_reason}</div>
+                <div className="text-slate-500 truncate">Reason: {hoveredCell.cell.wfh_reason}</div>
               )}
               {hoveredCell.cell.holiday_name && (
                 <div>
-                  Holiday: <span className="font-medium text-white">{hoveredCell.cell.holiday_name}</span>
+                  Holiday: <span className="font-medium text-slate-900">{hoveredCell.cell.holiday_name}</span>
                 </div>
               )}
             </div>
