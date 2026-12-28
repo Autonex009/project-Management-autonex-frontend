@@ -33,7 +33,8 @@ const LUNCH_PREFERENCES = [
 ];
 
 const CANTEEN_CLOSURE_START_IST = "2026-12-20";
-const CANTEEN_CLOSURE_END_IST = "2027-01-03";
+// Reopening date is not fixed yet; set an end date when ready to reopen.
+const CANTEEN_CLOSURE_END_IST = null;
 
 const getIstDateAndHour = () => {
   const parts = new Intl.DateTimeFormat("en-US", {
@@ -52,7 +53,8 @@ const getIstDateAndHour = () => {
 };
 
 const isDateInCanteenClosure = (dateStr) =>
-  dateStr >= CANTEEN_CLOSURE_START_IST && dateStr <= CANTEEN_CLOSURE_END_IST;
+  dateStr >= CANTEEN_CLOSURE_START_IST &&
+  (!CANTEEN_CLOSURE_END_IST || dateStr <= CANTEEN_CLOSURE_END_IST);
 
 const RequiredBadge = () => (
   <span className="ml-1 text-xs font-semibold text-red-500">*</span>
@@ -446,7 +448,7 @@ export default function DailyCheckInModal() {
                         {isCanteenClosed ? (
                           <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">
                             {canteenClosureState.isWeeklyClosed
-                              ? "🚫 Canteen Closed (Dec 20–Jan 3)"
+                              ? "🚫 Canteen Temporarily Closed"
                               : "⏰ Booking Closed (11:00 AM)"}
                           </span>
                         ) : (
@@ -457,7 +459,7 @@ export default function DailyCheckInModal() {
                       </div>
                       <p className="text-xs text-slate-500 mt-0.5">
                         {canteenClosureState.isWeeklyClosed
-                          ? "Canteen lunch service is closed from Dec 20, 2026 to Jan 3, 2027."
+                          ? "Canteen lunch service is temporarily closed. Reopening date is not fixed yet — everyone will be notified once it reopens."
                           : isCanteenClosed
                           ? "Canteen order submissions close at 11:00 AM daily."
                           : "Choose from today's prepared menu options."}
@@ -472,8 +474,8 @@ export default function DailyCheckInModal() {
                       <div className="text-xs text-amber-800 leading-relaxed">
                         {canteenClosureState.isWeeklyClosed ? (
                           <>
-                            <span className="font-semibold block mb-0.5">Canteen Closed This Week</span>
-                            The canteen is closed and lunch plans are cancelled for everyone from <strong>Dec 20, 2026 to Jan 3, 2027</strong>. <strong>"No Lunch Plan"</strong> has been automatically selected for your check-in.
+                            <span className="font-semibold block mb-0.5">Canteen Temporarily Closed</span>
+                            The canteen is currently closed and the reopening date is <strong>not fixed yet</strong>. Everyone will be notified once it reopens. <strong>"No Lunch Plan"</strong> has been automatically selected for your check-in.
                           </>
                         ) : (
                           <>
