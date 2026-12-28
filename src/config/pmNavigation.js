@@ -53,7 +53,7 @@ export const pmNavigationGroups = [
       { name: "Performance", href: "/pm/performance", icon: Target },
       { name: "Self Evaluation", href: "/pm/self-evaluation", icon: ClipboardList },
       { name: "Weekly Comp", href: "/pm/weekly-compensation", icon: IndianRupee },
-      { name: "Leaderboard", href: "/pm/leaderboard", icon: Trophy },
+      // Temporarily disabled: { name: "Leaderboard", href: "/pm/leaderboard", icon: Trophy },
     ],
   },
   {

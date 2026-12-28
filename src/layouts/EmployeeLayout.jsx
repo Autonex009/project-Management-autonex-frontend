@@ -112,7 +112,7 @@ const EmployeeLayout = () => {
         { to: `${prefix}/team-checkins`, label: "Team Check-ins" },
         { to: `${prefix}/performance`, label: "Performance" },
         { to: `${prefix}/self-evaluation`, label: "Self Evaluation" },
-        { to: `${prefix}/leaderboard`, label: "Leaderboard" },
+        // Temporarily disabled: { to: `${prefix}/leaderboard`, label: "Leaderboard" },
         { to: `${prefix}/leaves`, label: "Team Leaves" },
         { to: `${prefix}/my-leaves`, label: "My Leaves" },
         { to: `${prefix}/side-projects`, label: "Side Projects" },
