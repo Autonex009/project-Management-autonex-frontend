@@ -380,7 +380,8 @@ function App() {
                 />
                 <Route path="projects" element={<ProjectsPage />} />
                 <Route path="sub-projects" element={<SubProjectsPage />} />
-                <Route path="leaderboard" element={<LeaderboardPage />} />
+                {/* Temporarily disabled: <Route path="leaderboard" element={<LeaderboardPage />} /> */}
+                <Route path="leaderboard" element={<Navigate to="/pm/dashboard" replace />} />
                 <Route path="allocations" element={<AllocationsPage />} />
                 <Route path="my-team" element={<MyTeamPage />} />
                 <Route path="my-team/:id" element={<EmployeeDashboard />} />

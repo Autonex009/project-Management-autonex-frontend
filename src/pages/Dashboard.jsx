@@ -292,7 +292,7 @@ export default function Dashboard() {
           overview={autonexOverview}
           daily={autonexDaily}
           onViewAnalytics={() => goFromKpi(`${routePrefix}/analytics`)}
-          onViewLeaderboard={() => goFromKpi(`${routePrefix}/leaderboard`)}
+          onViewLeaderboard={routePrefix === "/pm" ? undefined : () => goFromKpi(`${routePrefix}/leaderboard`)}
           onOpenProject={(projectId) =>
             goFromKpi(`${routePrefix}/analytics/${projectId}`)
           }

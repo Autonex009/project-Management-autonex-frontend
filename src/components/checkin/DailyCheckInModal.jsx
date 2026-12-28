@@ -33,7 +33,7 @@ const LUNCH_PREFERENCES = [
 ];
 
 const CANTEEN_CLOSURE_START_IST = "2026-12-20";
-const CANTEEN_CLOSURE_END_IST = "2026-12-27";
+const CANTEEN_CLOSURE_END_IST = "2027-01-03";
 
 const getIstDateAndHour = () => {
   const parts = new Intl.DateTimeFormat("en-US", {
@@ -446,7 +446,7 @@ export default function DailyCheckInModal() {
                         {isCanteenClosed ? (
                           <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">
                             {canteenClosureState.isWeeklyClosed
-                              ? "🚫 Canteen Closed (Dec 20–27)"
+                              ? "🚫 Canteen Closed (Dec 20–Jan 3)"
                               : "⏰ Booking Closed (11:00 AM)"}
                           </span>
                         ) : (
@@ -457,7 +457,7 @@ export default function DailyCheckInModal() {
                       </div>
                       <p className="text-xs text-slate-500 mt-0.5">
                         {canteenClosureState.isWeeklyClosed
-                          ? "Canteen lunch service is closed from Dec 20 to Dec 27, 2026."
+                          ? "Canteen lunch service is closed from Dec 20, 2026 to Jan 3, 2027."
                           : isCanteenClosed
                           ? "Canteen order submissions close at 11:00 AM daily."
                           : "Choose from today's prepared menu options."}
@@ -473,7 +473,7 @@ export default function DailyCheckInModal() {
                         {canteenClosureState.isWeeklyClosed ? (
                           <>
                             <span className="font-semibold block mb-0.5">Canteen Closed This Week</span>
-                            The canteen is closed and lunch plans are cancelled for everyone from <strong>Dec 20 to Dec 27, 2026</strong>. <strong>"No Lunch Plan"</strong> has been automatically selected for your check-in.
+                            The canteen is closed and lunch plans are cancelled for everyone from <strong>Dec 20, 2026 to Jan 3, 2027</strong>. <strong>"No Lunch Plan"</strong> has been automatically selected for your check-in.
                           </>
                         ) : (
                           <>
