@@ -79,7 +79,7 @@ const EmployeeGuidelinesPage = () => {
       {/* Content States */}
       {isLoading ? (
         <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center text-slate-400 animate-pulse">
-          <FileText className="w-10 h-10 mx-auto mb-3 text-slate-300" />
+          <FileText className="w-10 h-10 mx-auto mb-3 text-slate-400" />
           Loading your project guidelines...
         </div>
       ) : isError ? (
@@ -99,7 +99,7 @@ const EmployeeGuidelinesPage = () => {
         </div>
       ) : myGuidelines.length === 0 ? (
         <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center">
-          <FileText className="w-12 h-12 text-slate-300 mx-auto mb-4" />
+          <FileText className="w-12 h-12 text-slate-400 mx-auto mb-4" />
           <p className="text-slate-600 font-semibold text-base">No guidelines found</p>
           <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
             Guidelines and SOPs for projects you are allocated to will appear here once uploaded by PMs or Admins.
@@ -107,7 +107,7 @@ const EmployeeGuidelinesPage = () => {
         </div>
       ) : filteredGuidelines.length === 0 ? (
         <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center">
-          <Search className="w-8 h-8 text-slate-300 mx-auto mb-2" />
+          <Search className="w-8 h-8 text-slate-400 mx-auto mb-2" />
           <p className="text-sm font-medium text-slate-600">No matching guidelines</p>
           <p className="text-xs text-slate-400 mt-1">
             Try adjusting your search query "{searchQuery}"

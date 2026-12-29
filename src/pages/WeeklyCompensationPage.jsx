@@ -9,23 +9,30 @@ import {
   XCircle,
   Lock,
   Edit2,
-  History,
-  CheckSquare,
-  Square,
   RotateCcw,
   Calendar as CalendarIcon,
   Check,
   X,
-  ChevronDown,
-  Search,
+  Briefcase,
 } from "lucide-react";
 import ExportButton from "../components/ui/ExportButton";
 import toast from "react-hot-toast";
 
 import { weeklyCompensationApi, subProjectApi } from "../services/api";
 import { formatDisplayName } from "../utils/displayName";
-import StatCard from "../components/dashboard/StatCard";
+import KpiCard, {
+  KpiGrid,
+  KpiRows,
+  KpiTiles,
+  KpiColumns,
+  KpiDots,
+} from "../components/ui/KpiCard";
+import Badge from "../components/ui/Badge";
 import Dropdown from "../components/ui/Dropdown";
+import FilterButton from "../components/ui/FilterButton";
+import IconButton from "../components/ui/IconButton";
+import SearchBar from "../components/ui/SearchBar";
+import Toolbar from "../components/ui/Toolbar";
 import Button from "../components/ui/Button";
 import Modal from "../components/ui/Modal";
 import Input from "../components/ui/Input";
@@ -58,7 +65,7 @@ const formatDateWithDay = (dateStr) => {
   }
 };
 
-// Split date into month+day and weekday for clean tabular hierarchy
+// Split date into day+month ("27 Dec") and weekday ("Sun")
 const splitDateWithDay = (dateStr) => {
   if (!dateStr) return { date: "—", day: "" };
   try {
@@ -66,10 +73,31 @@ const splitDateWithDay = (dateStr) => {
     const dayName = d.toLocaleDateString("en-US", { weekday: "short" });
     const month = d.toLocaleDateString("en-US", { month: "short" });
     const day = d.getDate();
-    return { date: `${month} ${day}`, day: dayName };
+    return { date: `${day} ${month}`, day: dayName };
   } catch {
     return { date: dateStr, day: "" };
   }
+};
+
+const shiftMonth = (monthStr, delta) => {
+  if (!monthStr) return "";
+  const [yStr, mStr] = monthStr.split("-");
+  const d = new Date(parseInt(yStr, 10), parseInt(mStr, 10) - 1 + delta, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+};
+
+const formatShortMonth = (monthStr) => {
+  if (!monthStr) return "";
+  const [yStr, mStr] = monthStr.split("-");
+  const d = new Date(parseInt(yStr, 10), parseInt(mStr, 10) - 1, 1);
+  return d.toLocaleDateString("en-US", { month: "short" });
+};
+
+const formatFullMonthName = (monthStr) => {
+  if (!monthStr) return "";
+  const [yStr, mStr] = monthStr.split("-");
+  const d = new Date(parseInt(yStr, 10), parseInt(mStr, 10) - 1, 1);
+  return d.toLocaleDateString("en-US", { month: "long" });
 };
 
 const formatMonthLabel = (monthStr) => {
@@ -102,7 +130,7 @@ const getPastMonths = () => {
 };
 
 const STATUS_OPTIONS = [
-  { value: "all", label: "All Statuses" },
+  { value: "all", label: "All statuses" },
   { value: "pending", label: "Pending" },
   { value: "approved", label: "Approved" },
   { value: "rejected", label: "Rejected" },
@@ -110,8 +138,8 @@ const STATUS_OPTIONS = [
 ];
 
 const TABS = [
-  { key: "current", label: "Current Month", icon: CalendarCheck2 },
-  { key: "history", label: "History", icon: History },
+  { key: "current", label: "Current Month" },
+  { key: "history", label: "History" },
 ];
 
 export default function WeeklyCompensationPage() {
@@ -179,7 +207,7 @@ export default function WeeklyCompensationPage() {
   }, [projectsData]);
 
   const projectOptions = useMemo(() => {
-    const list = [{ value: "all", label: "All Projects" }];
+    const list = [{ value: "all", label: "All projects" }];
     projectsList.forEach((p) => {
       list.push({
         value: String(p.id),
@@ -209,6 +237,19 @@ export default function WeeklyCompensationPage() {
     queryKey: ["weekly-compensation", queryParams],
     queryFn: () => weeklyCompensationApi.getRecords(queryParams),
     staleTime: 30000,
+  });
+
+  // Fetch adjacent month summary for Total compensation comparison bars
+  const compareMonth = useMemo(
+    () => shiftMonth(selectedMonth, activeTab === "current" ? -1 : 1),
+    [selectedMonth, activeTab]
+  );
+
+  const { data: compareSummary } = useQuery({
+    queryKey: ["weekly-compensation-compare", compareMonth],
+    queryFn: () => weeklyCompensationApi.getRecords({ month: compareMonth, page: 1, page_size: 1 }),
+    staleTime: 60000,
+    enabled: Boolean(compareMonth),
   });
 
   const isPayrollFinalized = Boolean(monthSummary?.is_payroll_finalized);
@@ -288,16 +329,65 @@ export default function WeeklyCompensationPage() {
       });
     }
 
-    const pendingCount = monthSummary?.pending_count ?? records.filter((r) => r.status === "pending").length;
-    const totalPayoutVal = monthSummary?.total_effective_payout ?? 0;
+    const pendingCount =
+      monthSummary?.pending_count ?? records.filter((r) => r.status === "pending").length;
+    const decidedCount = Math.max(0, totalShifts - pendingCount);
+    const decidedPct = totalShifts > 0 ? Math.round((decidedCount / totalShifts) * 100) : 0;
+    const pendingPct = totalShifts > 0 ? Math.round((pendingCount / totalShifts) * 100) : 0;
+
+    const hoursWhole = Math.floor(totalSeconds / 3600);
+    const minsPart = Math.floor((totalSeconds % 3600) / 60);
+    const hoursUnit = `h ${String(minsPart).padStart(2, "0")}m`;
+    const avgHoursPerShift = totalShifts > 0 ? (totalSeconds / 3600 / totalShifts).toFixed(1) : "0.0";
+
+    const totalPayoutVal = Math.round(Number(monthSummary?.total_effective_payout ?? 0));
+    const comparePayoutVal = Math.round(Number(compareSummary?.total_effective_payout ?? 0));
+    const selectedShort = formatShortMonth(selectedMonth);
+    const compareShort = formatShortMonth(compareMonth);
+    const compareFull = formatFullMonthName(compareMonth);
+
+    const currBar = {
+      label: selectedShort,
+      value: totalPayoutVal,
+      display: `₹${totalPayoutVal.toLocaleString("en-IN")}`,
+      color: "#0B7D62",
+      caption: selectedShort,
+    };
+    const compBar = {
+      label: compareShort,
+      value: comparePayoutVal,
+      display: `₹${comparePayoutVal.toLocaleString("en-IN")}`,
+      color: "#B8C0D4",
+      caption: compareShort,
+    };
+    const comparisonBars = activeTab === "current" ? [compBar, currBar] : [currBar, compBar];
+
+    const diff = Math.abs(totalPayoutVal - comparePayoutVal);
+    let comparisonFooter = `Compared to ${compareFull}`;
+    if (compareSummary !== undefined) {
+      if (totalPayoutVal < comparePayoutVal) {
+        comparisonFooter = `₹${diff.toLocaleString("en-IN")} less than ${compareFull}`;
+      } else if (totalPayoutVal > comparePayoutVal) {
+        comparisonFooter = `₹${diff.toLocaleString("en-IN")} more than ${compareFull}`;
+      } else {
+        comparisonFooter = `Same as ${compareFull}`;
+      }
+    }
 
     return {
       totalShifts,
-      totalHoursStr: formatSeconds(totalSeconds),
-      totalPayoutStr: `₹${Math.round(totalPayoutVal).toLocaleString("en-IN")}`,
       pendingCount,
+      decidedCount,
+      decidedPct,
+      pendingPct,
+      hoursWhole,
+      hoursUnit,
+      avgHoursPerShift,
+      totalPayoutStr: `₹${totalPayoutVal.toLocaleString("en-IN")}`,
+      comparisonBars,
+      comparisonFooter,
     };
-  }, [monthSummary, records]);
+  }, [monthSummary, compareSummary, records, selectedMonth, compareMonth, activeTab]);
 
   // ── Cache Surgery Helper: patch row directly in RAM across queries ──────────
   const patchRecordInCache = (updatedRow) => {
@@ -458,14 +548,14 @@ export default function WeeklyCompensationPage() {
         <button
           type="button"
           onClick={toggleSelectAll}
-          className="text-slate-400 hover:text-slate-600 focus:outline-none"
+          className={`inline-grid h-4 w-4 place-items-center rounded-[4px] border transition-colors focus:outline-none ${
+            selectedIds.size > 0
+              ? "border-brand bg-brand text-white"
+              : "border-line-strong bg-white hover:border-brand"
+          }`}
           title="Select / Deselect all eligible shifts"
         >
-          {selectedIds.size > 0 ? (
-            <CheckSquare className="w-3.5 h-3.5 text-indigo-600" />
-          ) : (
-            <Square className="w-3.5 h-3.5" />
-          )}
+          {selectedIds.size > 0 && <Check className="h-3 w-3 stroke-[3]" />}
         </button>
       ),
       width: "w-[3.5%]",
@@ -484,17 +574,15 @@ export default function WeeklyCompensationPage() {
               e.stopPropagation();
               toggleSelectOne(record.id);
             }}
-            className={`focus:outline-none ${
+            className={`inline-grid h-4 w-4 place-items-center rounded-[4px] border transition-colors focus:outline-none ${
               !canSelect
-                ? "opacity-30 cursor-not-allowed"
-                : "text-slate-400 hover:text-slate-600"
+                ? "cursor-not-allowed border-line bg-surface-sunken opacity-40"
+                : isSelected
+                  ? "border-brand bg-brand text-white"
+                  : "border-line-strong bg-white hover:border-brand"
             }`}
           >
-            {isSelected ? (
-              <CheckSquare className="w-3.5 h-3.5 text-indigo-600" />
-            ) : (
-              <Square className="w-3.5 h-3.5" />
-            )}
+            {isSelected && <Check className="h-3 w-3 stroke-[3]" />}
           </button>
         );
       },
@@ -510,17 +598,17 @@ export default function WeeklyCompensationPage() {
             <UserAvatar
               src={record.avatar_url || record.employee_avatar_url}
               name={record.employee_name}
-              size="sm"
+              size="md"
             />
             <div className="min-w-0 flex-1">
               <p
-                className="font-semibold text-slate-800 leading-snug text-[13px] truncate"
+                className="font-semibold text-ink leading-snug text-[13px] truncate"
                 title={record.employee_name}
               >
                 {shortName}
               </p>
               {record.employee_designation && (
-                <p className="text-[11px] text-slate-400 font-medium leading-none truncate mt-0.5">
+                <p className="text-[11.5px] text-muted font-normal leading-none truncate mt-0.5">
                   {record.employee_designation}
                 </p>
               )}
@@ -532,71 +620,70 @@ export default function WeeklyCompensationPage() {
     {
       key: "project",
       label: "Project",
-      width: "w-[12%]",
+      width: "w-[13%]",
       render: (_, record) =>
         record.project_name ? (
           <span
-            className="inline-flex items-center rounded-md border border-slate-200/90 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-700 truncate max-w-[140px] shadow-2xs"
+            className="inline-flex items-center rounded-md border border-line bg-surface-head px-2 py-0.5 text-[11.5px] font-medium text-ink truncate max-w-[140px]"
             title={record.project_name}
           >
             {record.project_name}
           </span>
         ) : (
-          <span className="text-[12px] text-slate-300 font-mono">—</span>
+          <span className="text-[12.5px] text-muted">None</span>
         ),
     },
     {
       key: "date",
-      label: "Date & Day",
-      width: "w-[9%]",
+      label: "Date",
+      width: "w-[9.5%]",
       render: (_, record) => {
         const { date, day } = splitDateWithDay(record.work_date);
         return (
-          <div className="text-[12px] whitespace-nowrap leading-tight">
-            <span className="font-semibold text-slate-800">{date}</span>
-            {day && <span className="text-slate-400 text-[11px] font-normal ml-1.5">{day}</span>}
+          <div className="text-[12.5px] whitespace-nowrap leading-tight">
+            <span className="font-semibold text-ink">{date}</span>
+            {day && <span className="text-muted font-normal ml-1">{day}</span>}
           </div>
         );
       },
     },
     {
       key: "portal_time",
-      label: "Check In – Out",
-      width: "w-[10%]",
+      label: "Check in to out",
+      width: "w-[10.5%]",
       render: (_, record) =>
         record.portal_duration_seconds !== null ? (
-          <span className="font-medium text-slate-700 text-[12px] font-mono tabular-nums">
+          <span className="font-normal text-ink text-[12.5px] tabular-nums">
             {formatSeconds(record.portal_duration_seconds)}
           </span>
         ) : (
-          <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200/80">
-            <AlertCircle className="w-3 h-3 text-amber-600 shrink-0" />
-            Missed Out
-          </span>
+          <Badge tone="amber" icon={AlertCircle} size="md">
+            Missed out
+          </Badge>
         ),
     },
     {
       key: "encord_time",
-      label: "Encord Time",
-      width: "w-[9%]",
+      label: "Encord time",
+      width: "w-[8.5%]",
       render: (_, record) =>
         record.encord_duration_seconds > 0 ? (
-          <span className="font-medium text-slate-700 text-[12px] font-mono tabular-nums">
+          <span className="font-normal text-ink text-[12.5px] tabular-nums">
             {formatSeconds(record.encord_duration_seconds)}
           </span>
         ) : (
-          <span className="text-slate-300 text-[12px] font-mono">—</span>
+          <span className="text-muted text-[12.5px]">None</span>
         ),
     },
     {
       key: "final_time",
-      label: "Final Time",
+      label: "Final time",
       width: "w-[8%]",
       render: (_, record) => {
         const isLocked = record.is_locked || isPayrollFinalized;
         return (
-          <div className="flex items-center gap-1 text-[12px]">
-            <span className="font-semibold text-slate-800 font-mono tabular-nums">
+          <div className="flex items-center gap-1.5 text-[12.5px]">
+            <span className="font-bold text-ink tabular-nums">
               {(record.final_duration_seconds / 3600).toFixed(1)}h
             </span>
             {!isLocked && (
@@ -609,10 +696,10 @@ export default function WeeklyCompensationPage() {
                   setAdjustNote(record.edit_note || "");
                   setAdjustError("");
                 }}
-                className="text-slate-400 hover:text-indigo-600 p-0.5 rounded transition-colors cursor-pointer"
+                className="text-brand hover:text-brand-dark p-0.5 rounded transition-colors cursor-pointer"
                 title="Adjust final payable duration"
               >
-                <Edit2 className="w-3 h-3" />
+                <Edit2 className="w-3.5 h-3.5" />
               </button>
             )}
           </div>
@@ -622,14 +709,16 @@ export default function WeeklyCompensationPage() {
     {
       key: "effective_payout",
       label: "Payout",
-      width: "w-[9%]",
+      width: "w-[8.5%]",
       render: (_, record) => {
         const isLocked = record.is_locked || isPayrollFinalized;
+        const payoutNum = parseFloat(record.effective_payout) || 0;
+        const isOverCap = payoutNum > 1000;
 
         return (
-          <div className="flex items-center gap-1 text-[12px]">
-            <span className="font-bold text-slate-900 text-[13px] font-mono tabular-nums tracking-tight">
-              ₹{parseFloat(record.effective_payout).toLocaleString("en-IN", {
+          <div className="flex items-center gap-1.5 text-[12.5px]">
+            <span className="font-bold text-ink tabular-nums tracking-tight">
+              ₹{payoutNum.toLocaleString("en-IN", {
                 minimumFractionDigits: 0,
                 maximumFractionDigits: 2,
               })}
@@ -644,11 +733,17 @@ export default function WeeklyCompensationPage() {
                   setPayoutNote(record.edit_note || "");
                   setPayoutError("");
                 }}
-                className="text-slate-400 hover:text-indigo-600 p-0.5 rounded transition-colors cursor-pointer"
+                className="text-brand hover:text-brand-dark p-0.5 rounded transition-colors cursor-pointer"
                 title="Override payout amount"
               >
-                <Edit2 className="w-3 h-3" />
+                <Edit2 className="w-3.5 h-3.5" />
               </button>
+            )}
+            {isOverCap && (
+              <AlertCircle
+                className="w-3.5 h-3.5 text-[#C46A00] shrink-0"
+                title="Custom override above ₹1,000 standard cap"
+              />
             )}
           </div>
         );
@@ -656,12 +751,11 @@ export default function WeeklyCompensationPage() {
     },
     {
       key: "audit_note",
-      label: "Audit Note",
-      width: "w-[6%]",
-      align: "center",
+      label: "Audit note",
+      width: "w-[6.5%]",
       render: (_, record) =>
         record.edit_note ? (
-          <div className="flex justify-center" onClick={(e) => e.stopPropagation()}>
+          <div onClick={(e) => e.stopPropagation()}>
             <ReasonPopover
               reason={record.edit_note}
               title="Audit Trail Note"
@@ -673,14 +767,13 @@ export default function WeeklyCompensationPage() {
             />
           </div>
         ) : (
-          <span className="text-slate-300 text-xs">—</span>
+          <span className="text-muted text-[12.5px]">None</span>
         ),
     },
     {
       key: "status",
       label: "Status",
-      width: "w-[8.5%]",
-      align: "center",
+      width: "w-[10.5%] min-w-[110px]",
       render: (_, record) => {
         const isFinalizedApproved =
           record.status === "payroll_locked" ||
@@ -688,103 +781,94 @@ export default function WeeklyCompensationPage() {
 
         if (isFinalizedApproved) {
           return (
-            <div className="flex justify-center">
-              <span
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-800 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-300/80 shadow-xs whitespace-nowrap"
-                title="Approved & Finalized in Payroll"
-              >
-                <CheckCircle className="w-3 h-3 text-emerald-600 shrink-0" />
-                <span>Approved</span>
-                <Lock className="w-2.5 h-2.5 text-emerald-700 ml-0.5 shrink-0" />
-              </span>
-            </div>
+            <Badge
+              tone="green"
+              icon={CheckCircle}
+              title="Approved & Finalized in Payroll"
+            >
+              <span>Approved</span>
+              <Lock className="w-2.5 h-2.5 ml-0.5 shrink-0" />
+            </Badge>
           );
         }
         if (record.status === "approved") {
           return (
-            <div className="flex justify-center">
-              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200 whitespace-nowrap">
-                <CheckCircle className="w-3 h-3 text-emerald-600 shrink-0" />
-                Approved
-              </span>
-            </div>
+            <Badge tone="green" icon={CheckCircle}>
+              Approved
+            </Badge>
           );
         }
         if (record.status === "rejected") {
           return (
-            <div className="flex justify-center">
-              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-700 bg-rose-50 px-2.5 py-0.5 rounded-full border border-rose-200 whitespace-nowrap">
-                <XCircle className="w-3 h-3 text-rose-600 shrink-0" />
-                Rejected
-              </span>
-            </div>
+            <Badge tone="red" icon={XCircle}>
+              Rejected
+            </Badge>
           );
         }
         return (
-          <div className="flex justify-center">
-            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200 whitespace-nowrap">
-              <Clock className="w-3 h-3 text-amber-500 shrink-0" />
-              Pending
-            </span>
-          </div>
+          <Badge tone="amber" icon={Clock}>
+            Pending
+          </Badge>
         );
       },
     },
     {
       key: "actions",
       label: "Actions",
-      width: "w-[9%]",
-      align: "right",
+      width: "w-[7.5%]",
       render: (_, record) => {
         const isLocked = record.is_locked || isPayrollFinalized;
         if (isLocked) {
-          return <span className="text-xs text-slate-300 select-none pr-2">—</span>;
+          return <span className="text-xs text-muted select-none">—</span>;
         }
+        const isApproving =
+          approveMutation.isPending && approveMutation.variables === record.id;
         return (
-          <div className="flex items-center justify-end gap-1.5 pr-1">
+          <div className="flex items-center gap-1.5">
             {record.status !== "approved" && (
-              <button
-                type="button"
+              <IconButton
+                variant="approve"
+                size="md"
+                icon={isApproving ? undefined : Check}
+                label="Approve shift"
                 onClick={() => approveMutation.mutate(record.id)}
-                disabled={approveMutation.isPending && approveMutation.variables === record.id}
-                title="Approve shift"
-                className="w-7 h-7 flex items-center justify-center rounded-lg text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 border border-emerald-200/60 active:scale-95 transition-all cursor-pointer disabled:opacity-50"
+                disabled={isApproving}
               >
-                {approveMutation.isPending && approveMutation.variables === record.id ? (
-                  <span className="w-3 h-3 border-2 border-emerald-600 border-t-transparent rounded-full animate-spin" />
-                ) : (
-                  <Check className="w-3.5 h-3.5 stroke-[2.5]" />
+                {isApproving && (
+                  <span className="w-3 h-3 border-2 border-emerald-700 border-t-transparent rounded-full animate-spin" />
                 )}
-              </button>
+              </IconButton>
             )}
             {record.status !== "rejected" && (
-              <button
-                type="button"
+              <IconButton
+                variant="reject"
+                size="md"
+                icon={X}
+                label="Reject shift"
                 onClick={() => setConfirmRejectRecord(record)}
                 disabled={rejectMutation.isPending}
-                title="Reject shift"
-                className="w-7 h-7 flex items-center justify-center rounded-lg text-rose-500 hover:text-rose-700 hover:bg-rose-50 border border-rose-200/60 active:scale-95 transition-all cursor-pointer disabled:opacity-50"
-              >
-                <X className="w-3.5 h-3.5 stroke-[2.5]" />
-              </button>
+              />
             )}
           </div>
         );
       },
     },
-  ], [selectedIds, isPayrollFinalized, approveMutation, toggleSelectAll, toggleSelectOne]);
+  ], [selectedIds, isPayrollFinalized, approveMutation, rejectMutation.isPending, toggleSelectAll, toggleSelectOne]);
 
   return (
-    <div className="space-y-3.5">
-      {/* ── Tabs (Current Month vs History) & Policy Pill ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 -mt-1 pb-1">
-        <div className="flex items-center gap-3">
-          <div className="flex gap-1">
+    <div className="space-y-4">
+      {/* ── Tabs (Current Month vs History) + Policy Pill + History Month Picker ── */}
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-line">
+        <div className="flex min-w-0 flex-wrap items-center gap-3">
+          <div role="tablist" aria-label="Compensation period" className="flex">
             {TABS.map((tab) => {
               const isActive = activeTab === tab.key;
               return (
                 <button
                   key={tab.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
                   onClick={() => {
                     setActiveTab(tab.key);
                     setSelectedIds(new Set());
@@ -794,39 +878,39 @@ export default function WeeklyCompensationPage() {
                     setSearchQuery("");
                     setPage(1);
                   }}
-                  className={`inline-flex items-center gap-2 px-3.5 py-2.5 text-xs font-semibold border-b-2 -mb-px transition-colors ${
+                  className={`-mb-px flex h-[38px] items-center border-b-[3px] px-[13px] text-[13.5px] font-semibold transition-colors sm:px-4 ${
                     isActive
-                      ? "border-indigo-600 text-indigo-700"
-                      : "border-transparent text-slate-400 hover:text-slate-600"
+                      ? "border-brand text-brand-dark"
+                      : "border-transparent text-muted hover:text-ink"
                   }`}
                 >
-                  <tab.icon className="w-3.5 h-3.5" />
-                  {tab.label}
+                  <span className="whitespace-nowrap">{tab.label}</span>
                 </button>
               );
             })}
           </div>
 
-          {/* Policy Information Pill */}
-          <div className="hidden lg:inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-100/80 border border-slate-200/70 text-[11px] text-slate-600 font-medium select-none shadow-2xs">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            <span className="font-semibold text-slate-800">Policy:</span>
-            <span className="font-mono text-slate-700">₹166.67/hr</span>
-            <span className="text-slate-300">·</span>
-            <span>₹1,000 for 6 hrs</span>
-            <span className="text-[10px] text-indigo-700 bg-indigo-50/80 px-1.5 py-0.2 rounded border border-indigo-200/60 font-semibold">
-              Auto-cap: ₹1,000 max
+          {/* Policy Pill */}
+          <div className="hidden lg:inline-flex items-center gap-2 rounded-full border border-line bg-white px-3 py-1 text-[12px] text-muted select-none">
+            <span className="h-2 w-2 shrink-0 rounded-full bg-[#0B7D62]" />
+            <span className="font-semibold text-ink">Policy</span>
+            <span>
+              <strong className="font-semibold text-ink tabular-nums">₹166.67</strong> an hour
+            </span>
+            <span>
+              <strong className="font-semibold text-ink tabular-nums">₹1,000</strong> for 6 hours
+            </span>
+            <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-700">
+              Capped at ₹1,000
             </span>
           </div>
         </div>
 
         {/* History Tab Month Dropdown */}
         {activeTab === "history" && (
-          <div className="flex items-center gap-2 pb-1">
-            <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-              Select Month:
-            </span>
+          <div className="py-[4px]">
             <Dropdown
+              icon={CalendarIcon}
               options={historyMonthOptions}
               value={selectedHistoryMonth}
               onChange={(val) => {
@@ -835,241 +919,282 @@ export default function WeeklyCompensationPage() {
                 setPage(1);
               }}
               searchable={true}
-              className="w-52 [&>button]:!h-9 [&>button]:!text-[13px] [&>button]:!py-0 [&>button]:shadow-xs"
+              className="w-48"
             />
           </div>
         )}
       </div>
 
       {/* ── KPI Summary Cards ── */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <StatCard
-          title="Total Shifts"
-          value={metrics.totalShifts}
+      <KpiGrid>
+        <KpiCard
           icon={CalendarCheck2}
-          tone="indigo"
-          hint={
-            activeTab === "current"
-              ? `Current month (${formatMonthLabel(currentMonth)})`
-              : `Month of ${formatMonthLabel(selectedHistoryMonth)}`
+          tone="brand"
+          title="Total shifts"
+          value={metrics.totalShifts}
+          unit="shifts"
+          sub={formatMonthLabel(selectedMonth)}
+          loading={isLoading}
+          onClick={() => handleFilterChange(setStatusFilter)("all")}
+          visual={
+            <KpiRows
+              rows={[
+                {
+                  label: "Decided",
+                  value: metrics.decidedCount,
+                  tone: "green",
+                  active: statusFilter === "approved" || statusFilter === "rejected",
+                  onClick: () =>
+                    handleFilterChange(setStatusFilter)(
+                      statusFilter === "approved" ? "all" : "approved"
+                    ),
+                },
+                {
+                  label: "Pending",
+                  value: metrics.pendingCount,
+                  tone: "amber",
+                  active: statusFilter === "pending",
+                  onClick: () =>
+                    handleFilterChange(setStatusFilter)(
+                      statusFilter === "pending" ? "all" : "pending"
+                    ),
+                },
+              ]}
+            />
+          }
+          footer={
+            <>
+              <strong className="font-semibold text-[#0B7D62]">{metrics.decidedPct}%</strong>{" "}
+              decided so far
+            </>
           }
         />
-        <StatCard
-          title="Payable Hours"
-          value={metrics.totalHoursStr}
+
+        <KpiCard
           icon={Clock}
-          tone="sky"
-          hint="Sum of final approved durations"
+          tone="blue"
+          title="Payable hours"
+          value={metrics.hoursWhole}
+          unit={metrics.hoursUnit}
+          sub="final durations"
+          loading={isLoading}
+          onClick={() => handleClearFilters()}
+          visual={
+            <KpiTiles
+              tiles={[
+                {
+                  icon: Clock,
+                  value: `${metrics.avgHoursPerShift}h`,
+                  label: "Per shift",
+                  tone: "blue",
+                },
+                {
+                  icon: IndianRupee,
+                  value: "6h",
+                  label: "Full pay",
+                  tone: "brand",
+                },
+              ]}
+            />
+          }
+          footer={
+            <>
+              Across <strong className="font-semibold text-ink">{metrics.totalShifts}</strong> shifts
+            </>
+          }
         />
-        <StatCard
-          title="Total Compensation"
-          value={metrics.totalPayoutStr}
+
+        <KpiCard
           icon={IndianRupee}
-          tone="emerald"
-          hint="Gross weekly comp amount"
+          tone="green"
+          title="Total compensation"
+          value={metrics.totalPayoutStr}
+          sub="gross amount"
+          loading={isLoading}
+          onClick={() => {}}
+          visual={<KpiColumns items={metrics.comparisonBars} height={42} width={38} />}
+          footer={metrics.comparisonFooter}
         />
-        <StatCard
-          title="Pending Approvals"
-          value={metrics.pendingCount}
+
+        <KpiCard
           icon={AlertCircle}
           tone="amber"
-          hint={
-            metrics.pendingCount > 0
-              ? `${metrics.pendingCount} shifts awaiting review`
-              : "All shifts reviewed"
+          title="Pending approvals"
+          value={metrics.pendingCount}
+          unit="shifts"
+          sub="awaiting review"
+          loading={isLoading}
+          active={statusFilter === "pending"}
+          onClick={() =>
+            handleFilterChange(setStatusFilter)(
+              statusFilter === "pending" ? "all" : "pending"
+            )
+          }
+          visual={
+            <KpiDots
+              value={metrics.pendingCount}
+              total={metrics.totalShifts}
+              tone="amber"
+              columns={10}
+              max={50}
+            />
+          }
+          footer={
+            <>
+              <strong className="font-semibold text-[#C46A00]">{metrics.pendingPct}%</strong> of
+              all shifts
+            </>
           }
         />
-      </div>
+      </KpiGrid>
 
-      {/* ── Filter & Search Toolbar (Directly on canvas - NO parent card box) ── */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-1">
-        {/* Left: Search Bar with matching h-9 height */}
-        <div className="relative w-full sm:w-72 lg:w-80">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => {
-              setSearchQuery(e.target.value);
-              setPage(1);
-            }}
-            placeholder="Search employee or project..."
-            className="w-full h-9 pl-9 pr-8 rounded-lg border border-slate-200 bg-white text-[13px] text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/15 focus:border-indigo-400 transition-all shadow-xs"
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => {
-                setSearchQuery("");
-                setPage(1);
-              }}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          )}
-        </div>
+      {/* ── Filter & Search Toolbar ── */}
+      <Toolbar
+        right={
+          <>
+            {/* Payroll Finalized & Locked Indicator */}
+            {isPayrollFinalized && (
+              <div className="group relative flex items-center shrink-0">
+                <button
+                  type="button"
+                  onClick={() => (window.location.href = "/admin/payroll")}
+                  className="flex items-center justify-center w-[37px] h-[37px] rounded-[9px] bg-amber-50 border border-amber-200 text-amber-700 hover:bg-amber-100 hover:border-amber-300 transition-colors cursor-pointer"
+                  title="Payroll Finalized & Locked (Click to open Payroll)"
+                >
+                  <Lock className="w-4 h-4 text-amber-600" />
+                </button>
 
-        {/* Right-Most: Lock Indicator (if finalized) + Calendar + Project + Status Filters + Bulk Actions */}
-        <div className="flex flex-wrap items-center gap-2 justify-start sm:justify-end">
-          {/* Payroll Finalized & Locked Indicator (Symbol on left of week dates, detail on hover) */}
-          {isPayrollFinalized && (
-            <div className="group relative flex items-center shrink-0">
-              <button
-                type="button"
-                onClick={() => (window.location.href = "/admin/payroll")}
-                className="flex items-center justify-center w-9 h-9 rounded-lg bg-amber-50 border border-amber-200 text-amber-700 hover:bg-amber-100 hover:border-amber-300 transition-colors shadow-xs cursor-pointer"
-                title="Payroll Finalized & Locked (Click to open Payroll)"
-              >
-                <Lock className="w-4 h-4 text-amber-600" />
-              </button>
-
-              {/* Hover card showing rich detail */}
-              <div className="absolute right-0 sm:right-auto sm:left-0 top-full mt-2 hidden group-hover:flex flex-col gap-2 z-50 p-3 bg-white text-slate-800 rounded-xl shadow-xl border border-amber-200 min-w-[270px] max-w-[320px] pointer-events-auto animate-in fade-in zoom-in-95 duration-150">
-                <div className="flex items-start gap-2.5">
-                  <div className="w-7 h-7 rounded-lg bg-amber-100 flex items-center justify-center text-amber-700 shrink-0 mt-0.5">
-                    <Lock className="w-3.5 h-3.5" />
+                {/* Hover card showing rich detail */}
+                <div className="absolute right-0 sm:right-auto sm:left-0 top-full mt-2 hidden group-hover:flex flex-col gap-2 z-50 p-3 bg-white text-slate-800 rounded-xl shadow-xl border border-amber-200 min-w-[270px] max-w-[320px] pointer-events-auto animate-in fade-in zoom-in-95 duration-150">
+                  <div className="flex items-start gap-2.5">
+                    <div className="w-7 h-7 rounded-lg bg-amber-100 flex items-center justify-center text-amber-700 shrink-0 mt-0.5">
+                      <Lock className="w-3.5 h-3.5" />
+                    </div>
+                    <div>
+                      <h4 className="text-xs font-semibold text-slate-900 leading-tight">
+                        Payroll Finalized &amp; Locked
+                      </h4>
+                      <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">
+                        All approved shifts for {formatMonthLabel(selectedMonth)} are locked into the finalized payroll run.
+                      </p>
+                    </div>
                   </div>
-                  <div>
-                    <h4 className="text-xs font-semibold text-slate-900 leading-tight">
-                      Payroll Finalized &amp; Locked
-                    </h4>
-                    <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">
-                      All approved shifts for {formatMonthLabel(selectedMonth)} are locked into the finalized payroll run.
-                    </p>
-                  </div>
-                </div>
-                <div className="pt-2 border-t border-slate-100 flex items-center justify-end">
-                  <button
-                    type="button"
-                    onClick={() => (window.location.href = "/admin/payroll")}
-                    className="text-[11px] font-semibold text-amber-700 hover:text-amber-800 hover:underline flex items-center gap-1 cursor-pointer"
-                  >
-                    <span>Go to Payroll</span>
-                    <span>&rarr;</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Calendar Range View (Select Week / Weeks / Date Range - matching exact h-9) */}
-          <DatePicker
-            type="range"
-            accentColor="indigo"
-            startDate={dateRange.startDate}
-            endDate={dateRange.endDate}
-            minDate={monthStart}
-            maxDate={monthEnd}
-            className="w-52"
-            onRangeChange={(range) => {
-              setDateRange(range);
-              setPage(1);
-            }}
-            customTrigger={({ isOpen, displayValue }) => (
-              <div
-                className={`relative w-full h-9 pl-9 pr-3 rounded-lg border bg-white flex items-center justify-between text-[13px] transition-all shadow-xs cursor-pointer select-none ${
-                  isOpen
-                    ? "border-indigo-400 ring-2 ring-indigo-500/15 text-slate-900"
-                    : displayValue
-                      ? "border-indigo-300 bg-indigo-50/30 text-indigo-900 font-medium"
-                      : "border-slate-200 text-slate-500 hover:border-slate-300 hover:bg-slate-50/50"
-                }`}
-              >
-                <CalendarIcon
-                  className={`absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 pointer-events-none transition-colors ${
-                    isOpen || displayValue ? "text-indigo-600" : "text-slate-400"
-                  }`}
-                />
-                <span className={`truncate text-[13px] ${displayValue ? "text-slate-800 font-medium" : "text-slate-500"}`}>
-                  {displayValue || "Select Week(s) / Dates"}
-                </span>
-                <div className="flex items-center gap-1.5 shrink-0 ml-1">
-                  {displayValue && (
-                    <span
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setDateRange({ startDate: "", endDate: "" });
-                        setPage(1);
-                      }}
-                      className="p-0.5 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition-colors"
-                      title="Clear date range"
+                  <div className="pt-2 border-t border-slate-100 flex items-center justify-end">
+                    <button
+                      type="button"
+                      onClick={() => (window.location.href = "/admin/payroll")}
+                      className="text-[11px] font-semibold text-amber-700 hover:text-amber-800 hover:underline flex items-center gap-1 cursor-pointer"
                     >
-                      <X className="w-3.5 h-3.5" />
-                    </span>
-                  )}
-                  <ChevronDown
-                    className={`w-3.5 h-3.5 text-slate-400 transition-transform ${isOpen ? "rotate-180" : ""}`}
-                  />
+                      <span>Go to Payroll</span>
+                      <span>&rarr;</span>
+                    </button>
+                  </div>
                 </div>
               </div>
             )}
-          />
 
-          {/* Project Filter - exact h-9 */}
-          <div className="w-44 [&>button]:!h-9 [&>button]:!text-[13px] [&>button]:!py-0 [&>button]:shadow-xs">
+            {/* Direct Excel Export (icon-only, matching design) */}
+            <ExportButton
+              variant="icon"
+              size="md"
+              onClick={handleExportExcel}
+              isExporting={isExporting}
+              disabled={isLoading || totalFilteredRecords === 0}
+              title="Download filtered rows as Excel (.xlsx)"
+            />
+
+            {/* Calendar Range View (Select weeks) */}
+            <DatePicker
+              type="range"
+              accentColor="indigo"
+              startDate={dateRange.startDate}
+              endDate={dateRange.endDate}
+              minDate={monthStart}
+              maxDate={monthEnd}
+              className="w-40"
+              onRangeChange={(range) => {
+                setDateRange(range);
+                setPage(1);
+              }}
+              customTrigger={({ isOpen, displayValue }) => (
+                <FilterButton
+                  icon={CalendarIcon}
+                  open={isOpen}
+                  active={Boolean(displayValue)}
+                  className="w-full"
+                >
+                  {displayValue || "Select weeks"}
+                </FilterButton>
+              )}
+            />
+
+            {/* Project Filter */}
             <Dropdown
+              icon={Briefcase}
               options={projectOptions}
               value={projectFilter}
               onChange={handleFilterChange(setProjectFilter)}
-              placeholder="All Projects"
+              placeholder="All projects"
               searchable={true}
+              className="w-44"
             />
-          </div>
 
-          {/* Status Filter - exact h-9 */}
-          <div className="w-36 [&>button]:!h-9 [&>button]:!text-[13px] [&>button]:!py-0 [&>button]:shadow-xs">
+            {/* Status Filter */}
             <Dropdown
+              icon={Check}
               options={STATUS_OPTIONS}
               value={statusFilter}
               onChange={handleFilterChange(setStatusFilter)}
-              placeholder="All Statuses"
+              placeholder="All statuses"
+              className="w-36"
             />
-          </div>
 
-          {/* Clear All Filters - exact h-9 */}
-          {hasActiveFilters && (
-            <button
-              type="button"
-              onClick={handleClearFilters}
-              className="inline-flex items-center gap-1.5 h-9 px-2.5 text-xs font-semibold text-rose-600 hover:text-rose-700 bg-rose-50/70 hover:bg-rose-100/80 border border-rose-200 rounded-lg transition-colors shadow-xs"
-              title="Reset all filters"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>Reset</span>
-            </button>
-          )}
-
-          {/* Direct Excel Export (respects active filters) */}
-          <ExportButton
-            size="md"
-            onClick={handleExportExcel}
-            isExporting={isExporting}
-            disabled={isLoading || totalFilteredRecords === 0}
-            title="Download filtered rows as Excel (.xlsx)"
-          />
-
-          {/* Bulk Action Button */}
-          {selectedIds.size > 0 && (
-            <div className="flex items-center gap-2 bg-indigo-50 border border-indigo-200 px-3 h-9 rounded-lg shadow-xs animate-fade-in shrink-0">
-              <span className="text-xs font-semibold text-indigo-700">
-                {selectedIds.size} selected
-              </span>
-              <Button
-                size="sm"
-                variant="primary"
-                onClick={() => bulkApproveMutation.mutate(Array.from(selectedIds))}
-                isLoading={bulkApproveMutation.isPending}
-                loadingText="Approving..."
-                className="!h-7 !py-0 !px-2.5 text-xs font-semibold"
+            {/* Clear All Filters */}
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={handleClearFilters}
+                className="inline-flex items-center gap-1.5 h-[37px] px-2.5 text-xs font-semibold text-rose-600 hover:text-rose-700 bg-rose-50/70 hover:bg-rose-100/80 border border-rose-200 rounded-control transition-colors"
+                title="Reset all filters"
               >
-                <CheckCircle className="w-3 h-3 mr-1" />
-                Bulk Approve
-              </Button>
-            </div>
-          )}
-        </div>
-      </div>
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Reset</span>
+              </button>
+            )}
+
+            {/* Bulk Action Button */}
+            {selectedIds.size > 0 && (
+              <div className="flex items-center gap-2 bg-indigo-50 border border-indigo-200 px-3 h-[37px] rounded-control animate-fade-in shrink-0">
+                <span className="text-xs font-semibold text-indigo-700">
+                  {selectedIds.size} selected
+                </span>
+                <Button
+                  size="sm"
+                  variant="primary"
+                  onClick={() => bulkApproveMutation.mutate(Array.from(selectedIds))}
+                  isLoading={bulkApproveMutation.isPending}
+                  loadingText="Approving..."
+                  className="!h-7 !py-0 !px-2.5 text-xs font-semibold"
+                >
+                  <CheckCircle className="w-3 h-3 mr-1" />
+                  Bulk Approve
+                </Button>
+              </div>
+            )}
+          </>
+        }
+      >
+        <SearchBar
+          value={searchQuery}
+          onChange={(val) => {
+            setSearchQuery(val);
+            setPage(1);
+          }}
+          placeholder="Search employee or project..."
+          width="w-full sm:w-72"
+          clearable
+        />
+      </Toolbar>
 
       {/* ── Shifts Table with Shared Table Component & Built-in SSR Pagination (10 per page) ── */}
       {isError ? (

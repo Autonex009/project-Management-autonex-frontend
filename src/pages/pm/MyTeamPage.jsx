@@ -231,7 +231,7 @@ const AssignProjectModal = ({ employee, scopedProjects, scopedAllocations, onClo
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[rgba(13,18,48,.55)]"
       onClick={onClose}
     >
       <div
@@ -269,7 +269,7 @@ const AssignProjectModal = ({ employee, scopedProjects, scopedAllocations, onClo
             <select
               value={selectedProjectId}
               onChange={(e) => setSelectedProjectId(e.target.value)}
-              className="w-full h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-100 focus:border-indigo-300"
+              className="w-full h-9 rounded-control border border-slate-200 bg-white px-3 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-100 focus:border-indigo-300"
             >
               {scopedProjects.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -291,7 +291,7 @@ const AssignProjectModal = ({ employee, scopedProjects, scopedAllocations, onClo
               value={hours}
               onChange={(e) => setHours(e.target.value)}
               placeholder="e.g. 8"
-              className="w-full h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-100 focus:border-indigo-300"
+              className="w-full h-9 rounded-control border border-slate-200 bg-white px-3 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-100 focus:border-indigo-300"
             />
           </div>
         </div>
@@ -338,7 +338,7 @@ const PerformanceNoteModal = ({ employee, scopedProjects, onClose }) => {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[rgba(13,18,48,.55)] overflow-y-auto"
       onClick={onClose}
     >
       <div
@@ -373,7 +373,7 @@ const PerformanceNoteModal = ({ employee, scopedProjects, onClose }) => {
           <select
             value={selectedProjectId}
             onChange={(e) => setSelectedProjectId(e.target.value)}
-            className="w-full h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-100 focus:border-indigo-300"
+            className="w-full h-10 rounded-control border border-slate-200 bg-white px-3 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-100 focus:border-indigo-300"
           >
             {scopedProjects.map((p) => (
               <option key={p.id} value={p.id}>
@@ -394,7 +394,7 @@ const PerformanceNoteModal = ({ employee, scopedProjects, onClose }) => {
             />
           ) : (
             <div className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center shadow-sm">
-              <Clock3 className="mx-auto h-8 w-8 text-slate-300 mb-3" />
+              <Clock3 className="mx-auto h-8 w-8 text-slate-400 mb-3" />
               <p className="text-sm font-medium text-slate-700">Not submitted self eval</p>
               <p className="text-xs text-slate-500 mt-1">
                 The employee hasn't submitted a self-evaluation for this project in the current period.
@@ -428,7 +428,7 @@ const RemoveFromProjectModal = ({ data, onClose }) => {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[rgba(13,18,48,.55)]"
       onClick={onClose}
     >
       <div
@@ -816,7 +816,7 @@ const MyTeamPage = () => {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
         
         {/* KPI 1: TEAM SIZE & WORKLOAD */}
-        <div className="bg-white border border-slate-200/70 rounded-2xl p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)] flex flex-col justify-between hover:shadow-md transition-all duration-200">
+        <div className="bg-white border border-slate-200/70 rounded-2xl p-4 flex flex-col justify-between hover:shadow-md transition-all duration-200">
           <div className="flex items-center justify-between gap-2 mb-1.5">
             <div className="flex items-center gap-2 min-w-0">
               <div className="w-6 h-6 rounded-md bg-indigo-50 text-indigo-600 flex items-center justify-center flex-shrink-0">
@@ -886,7 +886,7 @@ const MyTeamPage = () => {
         </div>
 
         {/* KPI 2: PROJECT DELIVERY HEALTH */}
-        <div className="bg-white border border-slate-200/70 rounded-2xl p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)] flex flex-col justify-between hover:shadow-md transition-all duration-200">
+        <div className="bg-white border border-slate-200/70 rounded-2xl p-4 flex flex-col justify-between hover:shadow-md transition-all duration-200">
           <div className="flex items-center gap-2 mb-3 min-h-[24px]">
             <div className="w-6 h-6 rounded-md bg-blue-50 text-blue-600 flex items-center justify-center flex-shrink-0">
               <FolderKanban className="w-3.5 h-3.5" />
@@ -902,7 +902,7 @@ const MyTeamPage = () => {
               onClick={() => setProjectStatusFilter((prev) => (prev === "active" ? "" : "active"))}
               className={`py-1.5 px-2 rounded-xl text-center border transition-all hover:scale-[1.02] cursor-pointer ${
                 projectStatusFilter === "active"
-                  ? "bg-blue-100/90 border-blue-300 ring-1 ring-blue-500/30"
+                  ? "bg-blue-100/90 border-blue-300 ring-1 ring-brand/30"
                   : "bg-blue-50/60 border-blue-100/80 hover:bg-blue-100/60"
               }`}
             >
@@ -951,7 +951,7 @@ const MyTeamPage = () => {
         </div>
 
         {/* KPI 3: DAILY AVAILABILITY */}
-        <div className="bg-white border border-slate-200/70 rounded-2xl p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)] flex flex-col justify-between hover:shadow-md transition-all duration-200">
+        <div className="bg-white border border-slate-200/70 rounded-2xl p-4 flex flex-col justify-between hover:shadow-md transition-all duration-200">
           <div className="flex items-center gap-2 mb-3 min-h-[24px]">
             <div className="w-6 h-6 rounded-md bg-emerald-50 text-emerald-600 flex items-center justify-center flex-shrink-0">
               <CalendarCheck className="w-3.5 h-3.5" />
@@ -1016,7 +1016,7 @@ const MyTeamPage = () => {
         </div>
 
         {/* KPI 4: ROLE BALANCE */}
-        <div className="bg-white border border-slate-200/70 rounded-2xl p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)] flex flex-col justify-between hover:shadow-md transition-all duration-200">
+        <div className="bg-white border border-slate-200/70 rounded-2xl p-4 flex flex-col justify-between hover:shadow-md transition-all duration-200">
           <div className="flex items-center gap-2 mb-3 min-h-[24px]">
             <div className="w-6 h-6 rounded-md bg-purple-50 text-purple-600 flex items-center justify-center flex-shrink-0">
               <Award className="w-3.5 h-3.5" />
@@ -1141,7 +1141,7 @@ const MyTeamPage = () => {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search by name, email or skill..."
-              className="h-9 w-52 sm:w-64 pl-9 pr-8 rounded-lg border border-slate-200 bg-white text-[13px] text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 focus:border-indigo-300 transition-all"
+              className="h-9 w-52 sm:w-64 pl-9 pr-8 rounded-control border border-slate-200 bg-white text-[13px] text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 focus:border-indigo-300 transition-all"
             />
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
             {searchQuery && (

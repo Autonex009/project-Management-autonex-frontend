@@ -1,5 +1,6 @@
 import React, { useRef } from "react";
 import { Edit, Trash2 } from "lucide-react";
+import Pagination from "./Pagination";
 
 const shimmer =
   "bg-gradient-to-r from-slate-200 via-slate-100 to-slate-200 bg-[length:200%_100%] animate-shimmer";
@@ -27,12 +28,15 @@ export const Table = ({
   expandedRowId,
   getRowId = (row) => row.id,
   renderExpandedRow,
-  allowOverflow = false, // let row popovers/menus escape the card instead of being clipped
   tableLayout = "fixed", // "fixed" or "auto"
   showFillerRows = false, // maintain consistent table height with empty filler rows
   scrollToTopOnPageChange = false, // scroll container to top when page changes
   cellPadding, // optional custom cell padding override
   rowHeight, // optional custom row height override
+  minWidth, // e.g. 1100: below this width the table scrolls sideways inside its card
+  rowsPerPage, // e.g. [10, 20, 50]: shows the rows-per-page choice in the footer
+  onRowsPerPageChange,
+  footer, // optional node rendered under the rows, above the pagination
 }) => {
   const serverSide = totalItems != null;
   const itemCount = serverSide ? totalItems : data?.length || 0;
@@ -48,42 +52,13 @@ export const Table = ({
   const isBorderless = variant === "borderless";
   const isV1 = variant === "v1"; // compact card table w/ header (dashboard)
   const isDashboard = variant === "dashboard" || isV1;
-  const isUntitled = variant === "untitled"; // full-page Untitled-UI table (Employees etc.)
-  const airy = isV1 || isUntitled || isDashboard; // shared airy Untitled-UI styling
 
-  const cellPad = isDashboard
-    ? "px-3 py-1.5"
-    : isCompact
-      ? "px-4 py-2"
-      : isUntitled
-        ? "px-4 py-1.5"
-        : "px-4 py-2";
-  const effectiveCellPad = cellPadding || cellPad;
-  const effectiveRowHeight = rowHeight || (isDashboard ? "h-[38px]" : isV1 ? "h-[48px]" : "h-[52px]");
-  const headPad = isDashboard
-    ? "px-3 py-2"
-    : isCompact
-      ? "px-4 py-2"
-      : isV1
-        ? "px-5 py-2.5"
-        : isUntitled
-          ? "px-4 py-2"
-          : "px-4 py-2";
-  const headTextSize = isDashboard
-    ? "text-[10.5px]"
-    : isCompact
-      ? "text-[11px]"
-      : airy
-        ? "text-xs"
-        : "text-[11px]";
-  const cellText = isDashboard ? "text-[12px]" : airy ? "text-[13px]" : "text-sm";
-  const headCase = isDashboard
-    ? "uppercase tracking-wider text-slate-400 "
-    : airy
-      ? "normal-case tracking-normal text-slate-600 "
-      : "uppercase tracking-wider text-slate-700 ";
-  const headWeight = isDashboard ? "font-semibold" : airy ? "font-semibold" : "font-bold";
-  const theadBg = isDashboard ? "bg-white" : airy ? "bg-slate-50 " : "bg-slate-50/80 ";
+  // One look for every variant: tinted 13px header, 15px rows, hairline dividers.
+  // "dashboard" and "compact" only tighten the row height.
+  const effectiveCellPad = cellPadding || "px-3 py-[7px]";
+  const effectiveRowHeight =
+    rowHeight || (isDashboard ? "h-[44px]" : isCompact ? "h-[52px]" : "h-[50px]");
+  const cellText = "text-[12.5px] text-ink";
 
   const context = { onEdit, onDelete };
 
@@ -108,24 +83,25 @@ export const Table = ({
     }
   };
 
+  const hasHeader = Boolean(title || headerAction);
   const outerClass = isBorderless
     ? `${className}`
-    : `bg-white rounded-2xl border border-stone-200 shadow-[0_1px_3px_rgba(28,25,23,0.05)] ${isDashboard ? "flex flex-col justify-between" : ""} ${className}`;
+    : `bg-white rounded-2xl border border-line ${isDashboard ? "flex flex-col justify-between" : ""} ${className}`;
 
   return (
     <div ref={containerRef} className={outerClass}>
       {(title || headerAction) && (
-        <div className={`flex items-center justify-between gap-2 ${
-          isDashboard ? "px-5 pt-3.5 pb-2 shrink-0" : "border-b border-stone-100 px-4 py-3 lg:px-5 lg:py-3.5"
+        <div className={`flex flex-wrap items-center justify-between gap-3 ${
+          isDashboard ? "px-4 py-[13px] sm:px-[20px] shrink-0" : "px-4 py-[13px] sm:px-[20px]"
         }`}>
           <div className="flex min-w-0 items-center gap-2">
             {typeof title === "string" ? (
-              <h3 className="truncate text-[13px] font-semibold text-slate-800">{title}</h3>
+              <h3 className="truncate text-[14px] font-semibold text-ink">{title}</h3>
             ) : (
               title
             )}
             {count != null && (
-              <span className="shrink-0 rounded-full border border-slate-200 px-2 py-0.5 text-[10px] font-medium text-slate-500">
+              <span className="shrink-0 rounded-xl border border-line bg-white px-[7px] py-px text-[11px] font-semibold text-ink">
                 {count}
               </span>
             )}
@@ -136,29 +112,29 @@ export const Table = ({
           {title && headerAction && <div className="shrink-0 flex items-center whitespace-nowrap">{headerAction}</div>}
         </div>
       )}
-      <div className={`overflow-visible ${isDashboard ? "flex-1 pb-2" : ""}`}>
-        <table className={`w-full border-separate border-spacing-0 ${tableLayout === "auto" ? "table-auto" : "table-fixed"}`}>
+      <div className={`${minWidth ? "overflow-x-auto" : "overflow-visible"} ${hasHeader ? "" : "rounded-t-2xl"} ${isDashboard ? "flex-1" : ""}`}>
+        <table
+          className={`w-full border-separate border-spacing-0 ${tableLayout === "auto" ? "table-auto" : "table-fixed"}`}
+          style={minWidth ? { minWidth } : undefined}
+        >
           <thead
-            className={`${theadBg} ${allowOverflow && !title ? "rounded-t-2xl" : ""}`}
+            className="bg-surface-head"
           >
-            <tr className={isDashboard ? "h-[32px]" : "h-[36px]"}>
+            <tr className={isDashboard ? "h-[30px]" : "h-[38px]"}>
               {columns.map((col, cIdx) => (
                 <th
                   key={col.key}
-                  className={`${headPad} ${headTextSize} ${headWeight} ${headCase} whitespace-nowrap ${
-                    isBorderless ? "" : "border-b border-slate-100"
-                  } ${
-                    cIdx === 0
-                      ? isDashboard ? "pl-5 rounded-tl-2xl" : "rounded-tl-2xl"
-                      : cIdx === columns.length - 1
-                        ? isDashboard ? "pr-5 rounded-tr-2xl" : "rounded-tr-2xl"
-                        : ""
+                  scope="col"
+                  className={`bg-surface-head px-3 ${isDashboard ? "py-1" : "py-[7px]"} text-[11px] font-semibold text-ink whitespace-nowrap ${
+                    hasHeader ? "border-y border-t-line border-b-line-soft" : "border-b border-line-soft"
+                  } ${cIdx === 0 ? `pl-[20px] ${hasHeader ? "" : "rounded-tl-[12px]"}` : ""} ${
+                    cIdx === columns.length - 1 ? `pr-[20px] ${hasHeader ? "" : "rounded-tr-[12px]"}` : ""
                   } ${col.align === "center"
                     ? "text-center"
                     : col.align === "right"
                       ? "text-right"
                       : "text-left"
-                  } ${col.width ? (col.width.startsWith("w-") ? col.width : `w-${col.width}`) : ""} ${col.sticky === "right" ? `sticky ${col.stickyOffset || "right-0"} bg-slate-50/80 shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.1)]` : ""}`}
+                  } ${col.width ? (col.width.startsWith("w-") ? col.width : `w-${col.width}`) : ""} ${col.sticky === "right" ? `sticky ${col.stickyOffset || "right-0"} z-[1]` : ""}`}
                 >
                   {col.label}
                 </th>
@@ -166,15 +142,18 @@ export const Table = ({
             </tr>
           </thead>
 
-          <tbody className="divide-y divide-slate-100 ">
+          <tbody>
             {loading ? (
               Array.from({ length: skeletonRows || pageSize }).map((_, i) => (
                 <tr key={i} className={`bg-white ${effectiveRowHeight}`}>
-                  {columns.map((col) => (
-                    <td key={col.key} className={effectiveCellPad}>
+                  {columns.map((col, cIdx) => (
+                    <td
+                      key={col.key}
+                      className={`${effectiveCellPad} border-b border-line-soft ${cIdx === 0 ? "pl-[20px]" : ""} ${cIdx === columns.length - 1 ? "pr-[20px]" : ""}`}
+                    >
                       {col.key === "name" || col.key === "employee" || col.key === "user" || col.key === "actor" ? (
                         <div className="flex items-center gap-3">
-                          <div className={`w-9 h-9 rounded-full flex-shrink-0 ${shimmer}`} />
+                          <div className={`w-[35px] h-[35px] rounded-full flex-shrink-0 ${shimmer}`} />
                           <div className="space-y-1.5 flex-1 min-w-0">
                             <div className={`h-3.5 w-28 rounded ${shimmer}`} />
                             <div className={`h-2.5 w-36 rounded ${shimmer}`} />
@@ -197,22 +176,26 @@ export const Table = ({
             ) : paginatedData.length === 0 ? (
               <tr>
                 <td colSpan={columns.length} className={isDashboard ? "px-4 py-8 text-center" : "px-5 py-16 text-center"}>
-                  <div className="text-slate-400 ">
-                    <p className={isDashboard ? "text-sm font-medium mb-0.5" : "text-lg font-medium mb-1"}>
-                      {emptyState?.title || "No data found"}
-                    </p>
-                    <p className={isDashboard ? "text-xs" : "text-sm"}>
-                      {emptyState?.description ||
-                        "Try adjusting your search query"}
-                    </p>
-                  </div>
+                  {React.isValidElement(emptyState) ? (
+                    emptyState
+                  ) : (
+                    <div className="text-muted">
+                      <p className="mb-0.5 text-[13px] font-semibold text-ink">
+                        {emptyState?.title || "No data found"}
+                      </p>
+                      <p className="text-[12.5px]">
+                        {emptyState?.description ||
+                          "Try adjusting your search query"}
+                      </p>
+                    </div>
+                  )}
                 </td>
               </tr>
             ) : (
               <>
                 {paginatedData.map((row, idx) => {
                   const rowBg =
-                    isStriped && idx % 2 !== 0 ? "bg-slate-50/50 " : "bg-white ";
+                    isStriped && idx % 2 !== 0 ? "bg-page " : "bg-white ";
                   const extraClass = rowClassName ? rowClassName(row, idx) : "";
                   const hasPagination = (totalPages > 1 || (serverSide && loading)) && Boolean(onPageChange);
                   const isLast = !hasPagination && !showFillerRows && idx === paginatedData.length - 1;
@@ -222,18 +205,18 @@ export const Table = ({
                         onClick={
                           onRowClick ? () => onRowClick(row, idx) : undefined
                         }
-                        className={`${rowBg} ${effectiveRowHeight} ${isDashboard ? "hover:bg-slate-50/70" : "hover:bg-slate-50"} transition-colors ${onRowClick ? "cursor-pointer group" : ""
+                        className={`${rowBg} ${effectiveRowHeight} hover:bg-[#FAFAFE] transition-colors ${onRowClick ? "cursor-pointer group" : ""
                           } ${extraClass}`}
                       >
                         {columns.map((col, cIdx) => (
                           <td
                             key={col.key}
                             className={`${effectiveCellPad} ${cellText} align-middle whitespace-nowrap ${
-                              !isLast && !isBorderless ? "border-b border-slate-100" : ""
-                            } ${cIdx === 0 && isDashboard ? "pl-5" : ""} ${cIdx === columns.length - 1 && isDashboard ? "pr-5" : ""} ${isLast && cIdx === 0
-                              ? "rounded-bl-2xl"
+                              !isLast && !isBorderless ? "border-b border-line-soft" : ""
+                            } ${cIdx === 0 ? "pl-[20px]" : ""} ${cIdx === columns.length - 1 ? "pr-[20px]" : ""} ${isLast && cIdx === 0
+                              ? "rounded-bl-[12px]"
                               : isLast && cIdx === columns.length - 1
-                                ? "rounded-br-2xl"
+                                ? "rounded-br-[12px]"
                                 : ""
                               } ${col.align === "center"
                                 ? "text-center"
@@ -241,7 +224,7 @@ export const Table = ({
                                   ? "text-right"
                                   : "text-left"
                               } ${col.sticky === "right"
-                                ? `sticky ${col.stickyOffset || "right-0"} ${rowBg} shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.1)]`
+                                ? `sticky ${col.stickyOffset || "right-0"} ${rowBg} ${col.stickyShadow ?? "shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.1)]"}`
                                 : ""
                               }`}
                           >
@@ -279,71 +262,17 @@ export const Table = ({
         </table>
       </div>
 
-      {(totalPages > 1 || (serverSide && loading)) && onPageChange && (
-        <div className={`flex items-center justify-between border-t border-slate-100 rounded-b-2xl shrink-0 ${
-          isDashboard ? "px-4 py-2" : "px-4 py-3 lg:px-5"
-        }`}>
-          <p className={isDashboard ? "font-mono text-[11px] text-slate-500" : "text-[13px] text-slate-500"}>
-            Showing {paginatedData.length === 0 ? 0 : startIndex + 1}–
-            {Math.min(startIndex + pageSize, itemCount)} of {itemCount} items
-          </p>
-          <div className="flex items-center gap-1.5">
-            <button
-              onClick={() => handlePageChange(Math.max(1, currentPage - 1))}
-              disabled={currentPage === 1}
-              className={isDashboard ? "h-7 px-2.5 text-[11px] font-medium rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 disabled:opacity-40 disabled:cursor-not-allowed transition-colors shadow-2xs shrink-0 cursor-pointer" : "h-8 px-3 text-[12px] font-medium rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 disabled:opacity-40 disabled:cursor-not-allowed transition-colors shadow-sm shrink-0"}
-            >
-              Previous
-            </button>
-            <div className={`flex items-center justify-center gap-1 ${isDashboard ? "w-auto min-w-[100px]" : "w-[260px]"} shrink-0`}>
-              {Array.from({ length: totalPages }, (_, i) => i + 1)
-                .filter(
-                  (p) =>
-                    p === 1 || p === totalPages || Math.abs(p - currentPage) <= 1,
-                )
-                .reduce((acc, p, idx, arr) => {
-                  if (idx > 0 && p - arr[idx - 1] > 1) acc.push("...");
-                  acc.push(p);
-                  return acc;
-                }, [])
-                .map((p, idx) =>
-                  p === "..." ? (
-                    <span
-                      key={`ellipsis-${idx}`}
-                      className="px-1 text-slate-400 text-[11px] text-center"
-                    >
-                      ...
-                    </span>
-                  ) : (
-                    <button
-                      key={p}
-                      onClick={() => handlePageChange(p)}
-                      className={isDashboard ? `h-7 min-w-7 px-2 text-[11px] rounded-lg border transition-colors shadow-2xs cursor-pointer ${
-                        currentPage === p
-                          ? "bg-blue-600 border-blue-600 text-white font-semibold"
-                          : "border-slate-200 text-slate-600 hover:bg-slate-50"
-                      }` : `h-8 min-w-8 px-2 text-[12px] rounded-lg border transition-colors shadow-sm ${
-                        currentPage === p
-                          ? "bg-indigo-600 border-indigo-600 text-white font-semibold"
-                          : "border-slate-200 text-slate-600 hover:bg-slate-50"
-                      }`}
-                    >
-                      {p}
-                    </button>
-                  ),
-                )}
-            </div>
-            <button
-              onClick={() =>
-                handlePageChange(Math.min(totalPages, currentPage + 1))
-              }
-              disabled={currentPage === totalPages}
-              className={isDashboard ? "h-7 px-2.5 text-[11px] font-medium rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 disabled:opacity-40 disabled:cursor-not-allowed transition-colors shadow-2xs shrink-0 cursor-pointer" : "h-8 px-3 text-[12px] font-medium rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 disabled:opacity-40 disabled:cursor-not-allowed transition-colors shadow-sm shrink-0"}
-            >
-              Next
-            </button>
-          </div>
-        </div>
+      {footer}
+
+      {(totalPages > 1 || (serverSide && loading) || rowsPerPage) && onPageChange && (
+        <Pagination
+          page={currentPage}
+          pageSize={pageSize}
+          total={itemCount}
+          onChange={handlePageChange}
+          rowsPerPage={rowsPerPage}
+          onRowsPerPageChange={onRowsPerPageChange}
+        />
       )}
     </div>
   );
@@ -389,14 +318,14 @@ export const ColumnTemplates = {
     render: (value, row) => (
       <div className="flex items-center gap-3">
         <div
-          className={`w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 text-white text-sm font-bold ${opts.avatarClass || "bg-gradient-to-br from-blue-500 to-purple-600"}`}
+          className={`w-[37px] h-[37px] rounded-[8px] flex items-center justify-center flex-shrink-0 text-[12.5px] font-bold ${opts.avatarClass || "border border-brand-line bg-brand-soft text-brand-dark"}`}
         >
           {String(value || "?")[0].toUpperCase()}
         </div>
         <div className="min-w-0">
-          <div className="font-semibold text-slate-800 truncate">{value}</div>
+          <div className="text-[13px] font-semibold text-ink truncate">{value}</div>
           {subtitleKey && (
-            <div className="text-sm text-slate-400 truncate">
+            <div className="text-[11.5px] text-muted truncate">
               {row[subtitleKey]}
             </div>
           )}
@@ -425,7 +354,7 @@ export const ColumnTemplates = {
       return (
         <div className="flex items-center justify-center gap-2">
           <span className={`w-2 h-2 rounded-full flex-shrink-0 ${color.dot}`} />
-          <span className={`text-sm font-medium ${color.text} capitalize`}>
+          <span className={`text-[12.5px] font-semibold ${color.text} capitalize`}>
             {value || "—"}
           </span>
         </div>
@@ -449,7 +378,7 @@ export const ColumnTemplates = {
         colors[value] || "bg-slate-100 text-slate-700 border-slate-200";
       return value ? (
         <span
-          className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium border ${colorClass}`}
+          className={`inline-flex px-[9px] py-[3px] rounded-full text-[11.5px] font-semibold border ${colorClass}`}
         >
           {value}
         </span>
@@ -497,7 +426,7 @@ export const ColumnTemplates = {
           {items.map((tag, i) => (
             <span
               key={i}
-              className="inline-flex px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 text-slate-600 border border-slate-200"
+              className="inline-flex px-[9px] py-[3px] rounded-md text-[11.5px] bg-surface-sunken text-ink border border-line"
             >
               {tag}
             </span>
@@ -528,17 +457,17 @@ export const ColumnTemplates = {
     sticky: opts.sticky,
     stickyOffset: opts.stickyOffset,
     render: (_, row, ctx) => (
-      <div className="flex items-center justify-end gap-1">
+      <div className="flex items-center justify-end gap-2">
         {ctx?.onEdit && (
           <button
             onClick={(e) => {
               e.stopPropagation();
               ctx.onEdit(row);
             }}
-            className="p-2 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+            className="grid h-10 w-10 place-items-center rounded-control border border-line bg-white text-brand transition-colors hover:bg-indigo-50"
             title="Edit"
           >
-            <Edit className="w-4 h-4" />
+            <Edit className="w-[14px] h-[14px]" />
           </button>
         )}
         {ctx?.onDelete && (
@@ -547,10 +476,10 @@ export const ColumnTemplates = {
               e.stopPropagation();
               ctx.onDelete(row);
             }}
-            className="p-2 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+            className="grid h-10 w-10 place-items-center rounded-control border border-rose-200 bg-rose-50 text-[#A3142D] transition-colors hover:bg-[#F9D9DE]"
             title="Delete"
           >
-            <Trash2 className="w-4 h-4" />
+            <Trash2 className="w-[14px] h-[14px]" />
           </button>
         )}
         {opts.extra && opts.extra(row, ctx)}

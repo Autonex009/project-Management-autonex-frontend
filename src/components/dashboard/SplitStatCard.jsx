@@ -37,7 +37,7 @@ const SplitStatCard = ({ halves = [], className = "", style = {} }) => {
 
   return (
     <div style={style}
-      className={`relative flex flex-col h-full divide-y divide-slate-100 rounded-xl border border-stone-200 hover:border-stone-300 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-colors ${className}`}>
+      className={`relative flex flex-col h-full divide-y divide-slate-100 rounded-xl border border-stone-200 hover:border-stone-300 bg-white transition-colors ${className}`}>
       {halves.map((half) => {
         const iconTone = ICON_TONES[half.tone] || ICON_TONES.slate;
         const isOpen = openKey === half.key;
@@ -103,7 +103,7 @@ const SplitStatCard = ({ halves = [], className = "", style = {} }) => {
             </div>
 
             <ChevronDown
-              className={`h-3.5 w-3.5 shrink-0 text-slate-300 transition-[transform,color] duration-150 group-hover:text-slate-400 ${
+              className={`h-3.5 w-3.5 shrink-0 text-slate-400 transition-[transform,color] duration-150 group-hover:text-slate-400 ${
                 isOpen ? "rotate-180 text-slate-400" : ""
               }`}
             />
@@ -121,7 +121,7 @@ const SplitStatCard = ({ halves = [], className = "", style = {} }) => {
                 // Clicks inside must not fall through to the half's onClick,
                 // which would navigate away from the person you just picked.
                 onClick={(e) => e.stopPropagation()}
-                className={`w-[17rem] overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04),0_12px_28px_-8px_rgba(15,23,42,0.14)] transition-[opacity,transform] duration-150 ease-out ${
+                className={`w-[17rem] overflow-hidden rounded-xl border border-slate-200/80 bg-white transition-[opacity,transform] duration-150 ease-out ${
                   isOpen
                     ? "translate-y-0 scale-100 opacity-100"
                     : "-translate-y-1 scale-[0.97] opacity-0"
@@ -130,7 +130,7 @@ const SplitStatCard = ({ halves = [], className = "", style = {} }) => {
                 {tabs.length > 1 && (
                   <div
                     role="tablist"
-                    className="mx-1.5 mt-1.5 flex items-center gap-0.5 rounded-lg bg-slate-100/80 p-0.5"
+                    className="seg seg-sm mx-1.5 mt-1.5 flex items-center gap-0.5 bg-slate-100/80"
                   >
                     {tabs.map((tab, i) => (
                       <button

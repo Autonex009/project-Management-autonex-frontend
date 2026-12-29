@@ -522,7 +522,7 @@ const AdminCompanySettingsPage = () => {
       {/* ==================================================================== */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         {/* Left: Tab Navigation (Matching SignupRequestsPage / PMLeavesPage) */}
-        <div className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5 w-fit">
+        <div className="seg inline-flex items-center bg-slate-50 w-fit">
           {TABS.map((tab) => {
             const isActive = activeTab === tab.id;
             return (
@@ -910,7 +910,7 @@ const AdminCompanySettingsPage = () => {
                     role="switch"
                     aria-checked={isIpRestrictionEnabled}
                     onClick={() => setIsIpRestrictionEnabled(!isIpRestrictionEnabled)}
-                    className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 shrink-0 ${
+                    className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-brand focus:ring-offset-2 shrink-0 ${
                       isIpRestrictionEnabled ? "bg-emerald-600" : "bg-stone-300"
                     }`}
                   >
@@ -1075,7 +1075,7 @@ const AdminCompanySettingsPage = () => {
                       <div className="flex items-center gap-2">
                         {/* Grip Handle matching Training Module drag style */}
                         <span
-                          className="cursor-grab active:cursor-grabbing text-slate-300 hover:text-slate-500 shrink-0 p-1"
+                          className="cursor-grab active:cursor-grabbing text-slate-400 hover:text-slate-500 shrink-0 p-1"
                           title="Drag to reorder"
                         >
                           <GripVertical className="h-4 w-4" />
@@ -1126,7 +1126,7 @@ const AdminCompanySettingsPage = () => {
                       {/* Right Controls: Veg/Non-Veg Toggle, Extra Charge, Actions */}
                       <div className="flex flex-wrap items-center gap-2.5 justify-between sm:justify-end">
                         {/* Dietary Segmented Switch */}
-                        <div className="inline-flex p-0.5 rounded-lg bg-slate-100 border border-slate-200">
+                        <div className="seg seg-sm inline-flex bg-slate-100">
                           <button
                             type="button"
                             onClick={() => handleUpdateMenuItem(i, "is_veg", true)}

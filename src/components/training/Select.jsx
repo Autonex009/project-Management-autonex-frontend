@@ -125,8 +125,8 @@ export default function Select({
         disabled={disabled}
         onClick={() => (open ? setOpen(false) : openMenu())}
         onKeyDown={onKeyDown}
-        className={`inline-flex items-center justify-between gap-2 h-9 pl-3 pr-2.5 rounded-lg border bg-white text-sm text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/20 disabled:opacity-50 disabled:cursor-not-allowed ${
-          open ? "border-indigo-400" : "border-slate-200 hover:border-slate-300"
+        className={`inline-flex h-[37px] items-center justify-between gap-2 rounded-control border bg-white pl-3 pr-2.5 text-left text-[13px] transition-colors focus:outline-none focus-visible:ring-[3px] focus-visible:ring-brand/20 disabled:cursor-not-allowed disabled:opacity-50 ${
+          open ? "border-brand" : "border-line"
         } ${className}`}
       >
         <span className="flex items-center gap-2 min-w-0">
@@ -147,7 +147,7 @@ export default function Select({
           <ul
             ref={menuRef}
             role="listbox"
-            className="fixed z-[10050] max-h-72 overflow-y-auto rounded-lg border border-slate-200 bg-white p-1 shadow-[0_8px_24px_rgba(15,23,42,0.08)] animate-fade-in"
+            className="fixed z-[10050] max-h-72 overflow-y-auto rounded-control border border-line bg-white p-1 shadow-pop animate-fade-in"
             style={{ top: pos.top, left: pos.left, width: pos.width }}
           >
             {options.map((opt, i) => {
@@ -160,7 +160,7 @@ export default function Select({
                   onMouseEnter={() => setActive(i)}
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => choose(opt)}
-                  className={`flex items-center gap-2 h-9 px-2.5 rounded-md text-sm cursor-pointer transition-colors ${
+                  className={`flex items-center gap-2 h-9 px-2.5 rounded-option text-[12.5px] cursor-pointer transition-colors ${
                     i === active ? "bg-slate-100" : ""
                   } ${isSel ? "text-slate-900 font-medium" : "text-slate-700"}`}
                 >

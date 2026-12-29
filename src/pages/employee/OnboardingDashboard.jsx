@@ -1,61 +1,181 @@
-import React, { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
-import {
-  Award,
-  BookOpen,
-  CheckCircle,
-  Clock,
-  GraduationCap,
-  ChevronRight,
-  Play,
-  Lock,
-  ShieldCheck,
-} from "lucide-react";
+/* eslint-disable react/prop-types */
+import { useCallback, useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { format } from "date-fns";
+import { GraduationCap } from "lucide-react";
+import EmptyState from "../../components/ui/EmptyState";
 import Spinner from "../../components/ui/LoadingSpinner";
+import { useCountUp } from "../../components/ui/KpiCard";
+import { Pill, RowTile } from "../../components/employee/dashParts";
+import {
+  Blocks,
+  LearnButton,
+  LearnCard,
+  LearnHead,
+  OverduePill,
+  ResultPill,
+  SolidTile,
+  StepDot,
+  TestButton,
+} from "../../components/employee/learnParts";
 import { assessmentApi, onboardingApi } from "../../services/api";
+import { formatPercent, testState } from "../../utils/myAssessments";
+
+const clampPercent = (value) => Math.min(100, Math.max(0, Math.round(Number(value) || 0)));
+
+/** done, current (can be opened) or locked: a module opens when the one before it is finished. */
+function withStates(modules) {
+  const done = modules.map((m) => clampPercent(m.progress) === 100 || m.status === "completed");
+  return modules.map((m, i) => ({
+    ...m,
+    number: m.order || i + 1,
+    percent: done[i] ? 100 : clampPercent(m.progress),
+    state: done[i] ? "done" : i === 0 || done[i - 1] ? "current" : "locked",
+  }));
+}
+
+function initials(name) {
+  const parts = name.trim().split(/\s+/);
+  return (parts[0][0] + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase();
+}
+
+function StatBox({ icon, tone, title, value, unit, footer, delay, children }) {
+  const ref = useCountUp(value);
+  return (
+    <LearnCard delay={delay} className="flex flex-[1_1_240px] flex-col">
+      <div className="flex-1 px-4 pb-[12.8px] pt-[13.6px]">
+        <div className="flex items-center gap-[8.8px]">
+          <SolidTile icon={icon} tone={tone} size={28.8} glyph={14.4} />
+          <strong className="text-[13.6px] font-semibold">{title}</strong>
+        </div>
+        <div className="mt-[11.2px] flex min-h-[35.2px] items-center gap-[14.4px]">
+          <span className="whitespace-nowrap">
+            <strong ref={ref} className="text-[28.8px] font-bold leading-[1.15] tracking-[-.03em]">
+              {value}
+            </strong>
+            {unit && <span className="ml-[6.4px] text-[12.8px] text-muted">{unit}</span>}
+          </span>
+          {children}
+        </div>
+      </div>
+      <div className="truncate border-t border-line bg-[#F7F8FB] px-4 py-2 text-[12px] text-muted">{footer}</div>
+    </LearnCard>
+  );
+}
+
+function ModuleRow({ module, last, nextDone, onOpen }) {
+  const { state, percent, number } = module;
+  const locked = state === "locked";
+  const started = state === "current" && percent > 0;
+  const label = state === "done" ? "Completed" : started ? `In progress, ${percent}%` : "Up next";
+  return (
+    <li
+      className={`relative flex min-h-[59.2px] flex-wrap items-center gap-x-[14.4px] gap-y-2 px-[14px] py-[9.6px] sm:px-[19.2px] ${
+        state === "current" ? "bg-[#F3F5FF]" : ""
+      }`}
+    >
+      {!last && (
+        <i
+          aria-hidden="true"
+          className={`absolute bottom-[-13.6px] left-[28.8px] top-[45.6px] w-[2.4px] sm:left-[34px] ${
+            state === "done" && nextDone ? "bg-[#8FCDB6]" : "bg-line"
+          }`}
+        />
+      )}
+      <StepDot state={state} number={number} />
+      <div className={`min-w-0 flex-[1_1_200px] leading-[1.45] ${locked ? "text-[#5D657F]" : "text-muted"}`}>
+        <strong className={`text-[13.6px] font-semibold ${locked ? "" : "text-ink"}`}>{module.title}</strong>
+        <span className="ml-2 whitespace-nowrap text-[11.2px] text-[#5D657F]">Module {number}</span>
+        {module.description && <span className="line-clamp-2 text-[12px]">{module.description}</span>}
+      </div>
+      {locked ? (
+        <span className="w-[92.8px] text-center text-[12px] font-semibold text-[#5D657F]">Locked</span>
+      ) : (
+        <div className="relative ml-auto flex items-center gap-[14.4px]">
+          <span className={`text-[12px] font-semibold ${state === "done" ? "text-[#075A44]" : "text-brand-dark"}`}>
+            {label}
+          </span>
+          <LearnButton
+            kind={state === "done" ? "plain" : "primary"}
+            icon={state === "done" ? undefined : "play"}
+            trailing={state === "done" ? "next" : undefined}
+            className="!h-[33.6px] w-[92.8px] !px-0"
+            onClick={onOpen}
+            aria-label={`${state === "done" ? "Review" : started ? "Continue" : "Start"}, ${module.title}`}
+          >
+            {state === "done" ? "Review" : started ? "Continue" : "Start"}
+          </LearnButton>
+        </div>
+      )}
+    </li>
+  );
+}
+
+function AssessmentRow({ enr, last, onOpen }) {
+  const state = testState(enr);
+  const due =
+    state.deadline && !state.passed
+      ? `${state.overdue ? "was due" : "due"} ${format(state.deadline, "d MMM yyyy")}`
+      : null;
+  const facts = [
+    `${enr.duration_minutes} min`,
+    `${state.used} of ${state.total} attempts used`,
+    enr.best_score != null && `best score ${formatPercent(enr.best_score)}`,
+    due,
+  ];
+  return (
+    <li
+      className={`flex flex-wrap items-center gap-x-[12.8px] gap-y-[9.6px] px-[14px] py-[12.8px] sm:px-[19.2px] ${
+        last ? "" : "border-b border-line-faint"
+      }`}
+    >
+      <RowTile icon="shield" tone="violet" />
+      <div className="min-w-0 flex-[1_1_200px] leading-[1.5]">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <strong className="text-[13.6px] font-semibold">{enr.assessment_title}</strong>
+          <Pill tone="brand">{enr.test_type === "typing" ? "Typing" : (enr.test_type || "mcq").toUpperCase()}</Pill>
+        </div>
+        <span className="text-[12px] text-muted">{facts.filter(Boolean).join(", ")}</span>
+      </div>
+      {state.passed || enr.status === "failed" ? (
+        <ResultPill passed={state.passed} failLabel="Failed" />
+      ) : state.running ? (
+        <Pill tone="amber">In progress</Pill>
+      ) : state.overdue ? (
+        <OverduePill />
+      ) : (
+        <Pill tone="brand">Assigned</Pill>
+      )}
+      <TestButton state={state} title={enr.assessment_title} onClick={onOpen} />
+    </li>
+  );
+}
 
 const OnboardingDashboard = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const [modules, setModules] = useState([]);
   const [assessments, setAssessments] = useState([]);
-  const [stats, setStats] = useState({
-    overallProgress: 0,
-    completedModules: 0,
-    totalModules: 0,
-    avgQuizScore: 0,
-    mentorName: "Unassigned",
-  });
+  const [stats, setStats] = useState({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
   const user = JSON.parse(localStorage.getItem("user") || "{}");
   const userId = user.id;
-  const role = localStorage.getItem("role") || user.role || "employee";
+  const basePath = location.pathname.startsWith("/pm") ? "/pm/onboarding" : "/employee/onboarding";
 
-  useEffect(() => {
+  const load = useCallback(() => {
     if (!userId) return;
-
-    Promise.allSettled([
-      onboardingApi.getCandidateDashboard(userId),
-      assessmentApi.getMyEnrollments(),
-    ])
+    setLoading(true);
+    setError(null);
+    Promise.allSettled([onboardingApi.getCandidateDashboard(userId), assessmentApi.getMyEnrollments()])
       .then(([dashRes, asmRes]) => {
         if (dashRes.status === "fulfilled") {
-          const data = dashRes.value;
-          setModules(data.modules || []);
-          setStats(
-            data.stats || {
-              overallProgress: 0,
-              completedModules: 0,
-              totalModules: 0,
-              avgQuizScore: 0,
-              mentorName: "Unassigned",
-            },
-          );
+          setModules(withStates(dashRes.value.modules || []));
+          setStats(dashRes.value.stats || {});
         } else {
           console.error("Failed to fetch onboarding dashboard:", dashRes.reason);
-          setError("Could not load onboarding training modules.");
+          setError("Could not load your onboarding modules");
         }
         if (asmRes.status === "fulfilled" && Array.isArray(asmRes.value)) {
           setAssessments(asmRes.value);
@@ -64,389 +184,149 @@ const OnboardingDashboard = () => {
       .finally(() => setLoading(false));
   }, [userId]);
 
+  useEffect(load, [load]);
+
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-[400px] text-slate-500 font-medium">
-        <Spinner
-          size="md"
-          color="emerald"
-          text="Loading your training portal..."
-        />
+      <div className="flex min-h-[400px] items-center justify-center">
+        <Spinner size="md" text="Loading your onboarding..." />
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="bg-red-50 text-red-700 p-6 rounded-2xl border border-red-100 text-center font-medium">
-        {error}
-      </div>
+      <LearnCard>
+        <EmptyState
+          icon={GraduationCap}
+          tone="red"
+          title={error}
+          description="Check your connection and try again."
+          action={<LearnButton kind="plain" icon="retry" onClick={load}>Try again</LearnButton>}
+        />
+      </LearnCard>
     );
   }
 
+  const mentor = stats.mentorName && stats.mentorName !== "Unassigned" ? stats.mentorName : null;
+  const completed = modules.filter((m) => m.state === "done").length;
+  const nextModule = modules.find((m) => m.state === "current");
+  const passedTests = assessments.filter((a) => a.status === "passed").length;
+  const passedText = `${passedTests} of ${assessments.length}`;
+
   return (
-    <div className="space-y-8 animate-in fade-in duration-500">
-      {/* Header section */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6">
-        <div>
-          <span className="text-xs font-bold uppercase tracking-widest text-emerald-600">
-            Onboarding & Training
-          </span>
-          <h1 className="text-lg font-semibold text-slate-900 mt-1">
-            Welcome, {user.name ? user.name.split(" ")[0] : "Employee"}
-          </h1>
-          <p className="text-slate-500 text-sm mt-1">
-            Complete your required courses to get certified.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-4 bg-white border border-slate-200/60 p-4 px-6 rounded-2xl shadow-sm w-full md:w-auto">
-          <div className="flex items-center gap-3">
-            <GraduationCap className="w-8 h-8 text-emerald-500 shrink-0" />
-            <div>
-              <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
-                Primary Mentor
-              </p>
-              <p className="text-sm font-bold text-slate-800 break-words">
-                {stats.mentorName}
-              </p>
+    <div className="flex flex-col gap-[12.8px]">
+      <LearnCard>
+        <div className="flex flex-wrap items-center justify-between gap-[12.8px] px-[14px] py-4 sm:px-[19.2px]">
+          <div className="leading-[1.45]">
+            <h2 className="text-[20px] font-bold tracking-[-.03em]">
+              Welcome, {user.name ? user.name.split(" ")[0] : "there"}
+            </h2>
+            <span className="text-[12.8px] text-muted">Complete your required courses to get certified</span>
+          </div>
+          <div className="flex items-center gap-[10.4px] rounded-[11px] border border-line py-[7.2px] pl-2 pr-4">
+            {mentor ? (
+              <span
+                aria-hidden="true"
+                className="grid h-[36.8px] w-[36.8px] place-items-center rounded-full bg-[#F1EBFE] text-[12.8px] font-bold text-[#5230B0]"
+              >
+                {initials(mentor)}
+              </span>
+            ) : (
+              <RowTile icon="user" tone="violet" />
+            )}
+            <div className="leading-[1.4]">
+              <strong className="block text-[12.8px] font-semibold">{mentor || "Not assigned yet"}</strong>
+              <span className="text-[12px] text-muted">Primary mentor</span>
             </div>
           </div>
         </div>
+      </LearnCard>
+
+      <div className="flex flex-wrap gap-[11.2px]">
+        <StatBox
+          icon="trend"
+          tone="green"
+          title="Total progress"
+          value={`${clampPercent(stats.overallProgress)}%`}
+          footer={modules.length ? "Each block is one module" : "No modules yet"}
+          delay={0.22}
+        >
+          {modules.length > 0 && <Blocks done={completed} total={modules.length} />}
+        </StatBox>
+        <StatBox
+          icon="book"
+          tone="brand"
+          title="Modules completed"
+          value={String(completed)}
+          unit={`of ${modules.length}`}
+          footer={
+            nextModule ? `Next is ${nextModule.title}` : modules.length ? "You finished every module" : "No modules yet"
+          }
+          delay={0.28}
+        />
+        <StatBox
+          icon="shield"
+          tone="amber"
+          title="Assessment average"
+          value={String(clampPercent(stats.avgQuizScore))}
+          unit="%"
+          footer={assessments.length ? `${passedText} assessments passed` : "No assessments assigned"}
+          delay={0.34}
+        />
       </div>
 
-      {/* Metrics cards grid */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        {/* alignment progress card */}
-        <div className="bg-gradient-to-br from-emerald-600 to-teal-700 p-6 rounded-2xl shadow-lg relative overflow-hidden group text-white flex flex-col justify-between min-h-[160px]">
-          <div className="absolute -right-6 -bottom-6 w-32 h-32 bg-white/5 rounded-full transition-all group-hover:scale-110"></div>
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-widest opacity-70">
-              Progression
-            </p>
-            <h3 className="text-lg font-bold mt-1">Overall Alignment</h3>
-          </div>
-          <div className="mt-6">
-            <div className="flex justify-between items-center mb-1.5">
-              <span className="text-xs font-semibold">Total Progress</span>
-              <span className="text-xs font-bold">
-                {stats.overallProgress}%
-              </span>
-            </div>
-            <div className="w-full bg-white/25 h-1.5 rounded-full overflow-hidden">
-              <div
-                className="bg-white h-full transition-all duration-1000"
-                style={{ width: `${stats.overallProgress}%` }}
-              ></div>
-            </div>
-          </div>
-        </div>
+      <LearnCard delay={0.4}>
+        <LearnHead
+          icon="cap"
+          tone="brand"
+          title="Your learning path"
+          subtitle="Finish a module to unlock the next one"
+        >
+          <Pill tone="brand">Phase 1</Pill>
+        </LearnHead>
+        {modules.length === 0 ? (
+          <EmptyState
+            icon={GraduationCap}
+            title="No modules yet"
+            description="Your modules will show up here once they are published."
+          />
+        ) : (
+          <ol className="py-[6.4px]">
+            {modules.map((m, i) => (
+              <ModuleRow
+                key={m.id}
+                module={m}
+                last={i === modules.length - 1}
+                nextDone={modules[i + 1]?.state === "done"}
+                onOpen={() => navigate(`${basePath}/${m.id}`)}
+              />
+            ))}
+          </ol>
+        )}
+      </LearnCard>
 
-        {/* module completion card */}
-        <div className="bg-white border border-slate-200/60 p-6 rounded-2xl shadow-sm relative overflow-hidden group flex flex-col justify-between min-h-[160px]">
-          <div className="absolute top-0 right-0 w-20 h-20 bg-emerald-50/20 rounded-bl-full transition-all group-hover:scale-110"></div>
-          <div>
-            <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">
-              Modules Completed
-            </p>
-            <div className="mt-4 flex items-end gap-1.5 text-slate-800">
-              <span className="text-4xl font-extrabold">
-                {stats.completedModules}
-              </span>
-              <span className="text-xl font-light text-slate-300 mb-0.5">
-                /
-              </span>
-              <span className="text-lg font-bold text-slate-400 mb-0.5">
-                {stats.totalModules}
-              </span>
-            </div>
-          </div>
-          <div className="mt-4 text-xs text-slate-400 flex items-center gap-1.5">
-            <Award className="w-4 h-4 text-slate-300" />
-            Required training frameworks
-          </div>
-        </div>
-
-        {/* quiz average card */}
-        <div className="bg-white border border-slate-200/60 p-6 rounded-2xl shadow-sm relative overflow-hidden group flex flex-col justify-between min-h-[160px]">
-          <div className="absolute top-0 right-0 w-20 h-20 bg-teal-50/20 rounded-bl-full transition-all group-hover:scale-110"></div>
-          <div>
-            <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">
-              Assessment Average
-            </p>
-            <div className="mt-4 flex items-end gap-1.5 text-slate-800">
-              <span className="text-4xl font-extrabold">
-                {stats.avgQuizScore}
-              </span>
-              <span className="text-lg font-bold text-slate-400 mb-0.5">%</span>
-            </div>
-          </div>
-          <div className="mt-4 text-xs text-emerald-600 flex items-center gap-1.5">
-            <CheckCircle className="w-4 h-4 text-emerald-500" />
-            Verified Competency
-          </div>
-        </div>
-      </div>
-
-      {/* Modules list container */}
-      <div className="bg-white rounded-2xl border border-slate-200/60 shadow-sm overflow-hidden">
-        <div className="p-6 border-b border-slate-100 flex justify-between items-center">
-          <h3 className="text-lg font-bold text-slate-900">
-            Your Learning Path
-          </h3>
-          <span className="text-xs font-bold text-slate-400 uppercase">
-            Phase 1
-          </span>
-        </div>
-
-        <div>
-          {modules.length === 0 ? (
-            <div className="p-10 text-center text-slate-500 italic">
-              No onboarding modules published yet.
-            </div>
-          ) : (
-            <ul className="divide-y divide-slate-100">
-              {modules.map((m, idx) => {
-                const displayProgress = Math.min(100, Math.max(0, m.progress || 0));
-                const isCompleted = displayProgress === 100;
-                const isStarted = displayProgress > 0 && displayProgress < 100;
-                
-                // Override backend locking just in case it fails due to progress > 100%
-                const prevProgress = idx === 0 ? 100 : Math.min(100, Math.max(0, modules[idx - 1].progress || 0));
-                const isLocked = prevProgress < 100;
-
-                return (
-                  <li
-                    key={m.id}
-                    className={`p-6 transition-all duration-200 group ${
-                      isLocked
-                        ? "bg-slate-50/30 opacity-75"
-                        : "hover:bg-slate-50/60"
-                    }`}
-                  >
-                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-                      <div className="flex items-center gap-4 flex-1">
-                        <div
-                          className={`h-11 w-11 rounded-xl flex items-center justify-center shrink-0 border ${
-                            isLocked
-                              ? "bg-slate-100 border-slate-200 text-slate-400"
-                              : isCompleted
-                                ? "bg-emerald-50 border-emerald-100 text-emerald-600"
-                                : isStarted
-                                  ? "bg-emerald-50/30 border-emerald-100/50 text-emerald-600"
-                                  : "bg-slate-50 border-slate-100 text-slate-400"
-                          }`}
-                        >
-                          {isLocked ? (
-                            <Lock className="w-5 h-5" />
-                          ) : (
-                            <BookOpen className="w-5 h-5" />
-                          )}
-                        </div>
-                        <div>
-                          <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-0.5">
-                            Module {m.order || idx + 1}
-                          </p>
-                          <h4
-                            className={`text-base font-bold transition-colors ${
-                              isLocked
-                                ? "text-slate-400"
-                                : "text-slate-800 group-hover:text-emerald-600"
-                            }`}
-                          >
-                            {m.title}
-                          </h4>
-                          <p
-                            className={`text-sm line-clamp-1 mt-0.5 max-w-2xl ${
-                              isLocked ? "text-slate-400" : "text-slate-500"
-                            }`}
-                          >
-                            {m.description}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-6 md:w-1/3 justify-end">
-                        <div className="hidden md:flex flex-col items-end gap-1 flex-1">
-                          <div className="flex justify-between w-full max-w-[120px] text-[10px] font-bold text-slate-400 uppercase">
-                            <span>Progress</span>
-                            <span
-                              className={
-                                isLocked ? "text-slate-400" : "text-slate-700"
-                              }
-                            >
-                              {displayProgress}%
-                            </span>
-                          </div>
-                          <div className="h-1.5 w-full max-w-[120px] bg-slate-100 rounded-full overflow-hidden">
-                            <div
-                              className={`h-full rounded-full ${isLocked ? "bg-slate-300" : "bg-emerald-500"}`}
-                              style={{ width: `${displayProgress}%` }}
-                            ></div>
-                          </div>
-                        </div>
-
-                        <button
-                          onClick={() =>
-                            !isLocked &&
-                            navigate(
-                              `/${role === "pm" ? "pm" : "employee"}/onboarding/${m.id}`,
-                            )
-                          }
-                          disabled={isLocked}
-                          className={`px-4 py-2 rounded-xl font-bold text-xs transition-all flex items-center gap-1.5 shrink-0 ${
-                            isLocked
-                              ? "bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed pointer-events-none"
-                              : isCompleted
-                                ? "bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer"
-                                : "bg-emerald-600 text-white shadow-md hover:bg-emerald-700 cursor-pointer"
-                          }`}
-                        >
-                          {isLocked
-                            ? "Locked"
-                            : isCompleted
-                              ? "Review"
-                              : isStarted
-                                ? "Continue"
-                                : "Start"}
-                          {isLocked ? (
-                            <Lock className="w-3 h-3" />
-                          ) : isCompleted ? (
-                            <ChevronRight className="w-3.5 h-3.5" />
-                          ) : (
-                            <Play className="w-3 h-3 fill-current" />
-                          )}
-                        </button>
-                      </div>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </div>
-      </div>
-
-      {/* Assigned Proctored Assessments */}
       {assessments.length > 0 && (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="text-lg font-bold text-slate-900">
-                Assigned Assessments
-              </h3>
-              <p className="text-xs text-slate-500">
-                Proctored skill and onboarding benchmarks assigned to your cohorts.
-              </p>
-            </div>
-            <span className="text-xs font-bold text-slate-400 uppercase tracking-widest tabular-nums">
-              {assessments.filter((a) => a.status === "passed").length} / {assessments.length} Passed
-            </span>
-          </div>
-
-          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
-            <ul className="divide-y divide-slate-100">
-              {assessments.map((enr) => {
-                const totalAllowed = (enr.max_attempts || 1) + (enr.extra_attempts || 0);
-                const left = Math.max(0, totalAllowed - (enr.attempts_used || 0));
-                const isPassed = enr.status === "passed";
-                const isInProgress = enr.status === "in_progress";
-                const dl = enr.effective_deadline ? new Date(enr.effective_deadline) : null;
-                const expired = dl && dl < new Date() && !isPassed;
-                const canLaunch = !isPassed && !expired && (left > 0 || isInProgress);
-
-                return (
-                  <li
-                    key={enr.enrollment_id}
-                    className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-slate-50/70 transition-colors"
-                  >
-                    <div className="flex items-start gap-4">
-                      <div
-                        className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-                          isPassed
-                            ? "bg-emerald-50 text-emerald-600 border border-emerald-200"
-                            : "bg-indigo-50 text-indigo-600 border border-indigo-100"
-                        }`}
-                      >
-                        <ShieldCheck className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <h4 className="text-sm font-bold text-slate-900">
-                            {enr.assessment_title}
-                          </h4>
-                          <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-slate-100 text-slate-600 uppercase">
-                            {enr.test_type || "mcq"}
-                          </span>
-                          {enr.cluster_name && (
-                            <span className="text-[11px] text-slate-500">
-                              · {enr.cluster_name}
-                            </span>
-                          )}
-                        </div>
-                        <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500 mt-1 tabular-nums">
-                          <span>{enr.duration_minutes} mins</span>
-                          <span>·</span>
-                          <span>
-                            {enr.attempts_used} / {totalAllowed} attempts
-                          </span>
-                          {enr.best_score !== null && enr.best_score !== undefined && (
-                            <>
-                              <span>·</span>
-                              <span className="font-semibold text-slate-700">
-                                Best: {enr.best_score}%
-                              </span>
-                            </>
-                          )}
-                          {dl && (
-                            <>
-                              <span>·</span>
-                              <span className={expired ? "text-rose-600 font-medium" : ""}>
-                                Due {format(dl, "d MMM yyyy, HH:mm")}
-                              </span>
-                            </>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-3 shrink-0 justify-end">
-                      <span
-                        className={`px-2.5 py-1 rounded-full text-xs font-semibold border ${
-                          isPassed
-                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                            : enr.status === "failed"
-                              ? "bg-rose-50 text-rose-700 border-rose-200"
-                              : isInProgress
-                                ? "bg-indigo-50 text-indigo-700 border-indigo-200"
-                                : "bg-slate-100 text-slate-700 border-slate-200"
-                        }`}
-                      >
-                        {isPassed
-                          ? "Passed"
-                          : enr.status === "failed"
-                            ? "Failed"
-                            : isInProgress
-                              ? "In progress"
-                              : "Assigned"}
-                      </span>
-
-                      {canLaunch && (
-                        <button
-                          onClick={() => navigate(`/assessments/${enr.enrollment_id}/take`)}
-                          className="px-4 py-2 rounded-xl font-bold text-xs bg-indigo-600 text-white hover:bg-indigo-700 transition-colors flex items-center gap-1.5"
-                        >
-                          {isInProgress ? "Resume" : left < totalAllowed ? "Retake" : "Start"}
-                          <Play className="w-3 h-3 fill-current" />
-                        </button>
-                      )}
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        </div>
+        <LearnCard delay={0.46}>
+          <LearnHead
+            icon="shield"
+            tone="violet"
+            title="Assigned assessments"
+            subtitle="Proctored skill and onboarding tests for your cohorts"
+          >
+            <Pill>{passedText} passed</Pill>
+          </LearnHead>
+          <ul>
+            {assessments.map((enr, i) => (
+              <AssessmentRow
+                key={enr.enrollment_id}
+                enr={enr}
+                last={i === assessments.length - 1}
+                onOpen={() => navigate(`/assessments/${enr.enrollment_id}/take`)}
+              />
+            ))}
+          </ul>
+        </LearnCard>
       )}
     </div>
   );

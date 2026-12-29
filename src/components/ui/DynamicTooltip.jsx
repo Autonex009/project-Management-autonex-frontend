@@ -156,7 +156,7 @@ export default function DynamicTooltip({
               maxWidth: `${maxWidth}px`,
               zIndex: 99999,
             }}
-            className={`pointer-events-none rounded-lg border border-slate-200/90 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-700 shadow-xl transition-opacity animate-in fade-in duration-150 ${tooltipClassName}`}
+            className={`pointer-events-none rounded-lg border border-line bg-white px-2.5 py-1.5 text-[11.5px] font-medium text-ink shadow-pop transition-opacity animate-in fade-in duration-150 ${tooltipClassName}`}
           >
             <div className="relative break-words whitespace-normal leading-relaxed">
               {contentToDisplay}
@@ -164,7 +164,7 @@ export default function DynamicTooltip({
             {/* Triangular arrow indicator */}
             <div
               style={{ left: `${coords.arrowLeft}px` }}
-              className={`absolute h-1.5 w-1.5 -translate-x-1/2 rotate-45 border-slate-200 bg-white ${
+              className={`absolute h-1.5 w-1.5 -translate-x-1/2 rotate-45 border-line bg-white ${
                 coords.actualPlacement === "top"
                   ? "top-full -mt-[3.5px] border-b border-r"
                   : "bottom-full -mb-[3.5px] border-t border-l"

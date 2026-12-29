@@ -1,3 +1,5 @@
+import IconTile from "./IconTile";
+
 // Shared card design system (extracted from Dashboard.jsx so the analytics
 // pages and both dashboards reuse the same primitives).
 
@@ -17,27 +19,27 @@ export const Card = ({
 }) => (
   <div
     onClick={onClick}
-    className={`bg-white rounded-2xl border border-slate-200/60 shadow-[0_1px_3px_rgba(0,0,0,0.04)] hover:shadow-[0_4px_12px_rgba(0,0,0,0.06)] transition-all duration-300 ${onClick ? "cursor-pointer hover:border-slate-300/80 " : ""} ${className}`}
+    className={`bg-white rounded-2xl border border-line ${onClick ? "cursor-pointer" : ""} ${className}`}
   >
     {loading ? <CardSkeleton /> : children}
   </div>
 );
 
 export const CardHeader = ({ title, subtitle, action, badge }) => (
-  <div className="flex items-center justify-between p-5 pb-0">
+  <div className="flex flex-wrap items-center justify-between gap-2.5 px-[19px] pt-[14px]">
     <div>
       <div className="flex items-center gap-2">
-        <h3 className="font-semibold text-slate-800 ">{title}</h3>
+        <h3 className="text-[14px] font-semibold text-ink">{title}</h3>
         {badge && (
-          <span className="px-2 py-0.5 text-xs font-medium bg-blue-50 text-blue-600 rounded-full">
+          <span className="px-[9px] py-[3px] text-[11.5px] font-semibold border border-brand-line bg-brand-soft text-brand-dark rounded-full">
             {badge}
           </span>
         )}
       </div>
-      {subtitle && <p className="text-sm text-slate-500 mt-0.5">{subtitle}</p>}
+      {subtitle && <p className="text-[12.5px] text-muted">{subtitle}</p>}
     </div>
     {action && (
-      <div className="text-slate-400 hover:text-slate-600 transition-colors cursor-pointer">
+      <div className="text-muted hover:text-ink transition-colors cursor-pointer">
         {action}
       </div>
     )}
@@ -45,11 +47,11 @@ export const CardHeader = ({ title, subtitle, action, badge }) => (
 );
 
 export const CardContent = ({ children, className = "" }) => (
-  <div className={`p-5 ${className}`}>{children}</div>
+  <div className={`px-[19px] py-[14px] ${className}`}>{children}</div>
 );
 
 export const CardFooter = ({ children }) => (
-  <div className="px-5 py-3 border-t border-slate-100 text-sm text-slate-500 ">
+  <div className="rounded-b-2xl px-[19px] py-2 border-t border-line bg-surface text-[11.5px] text-muted">
     {children}
   </div>
 );
@@ -66,12 +68,12 @@ export const MetricCard = ({
   onClick,
 }) => (
   <Card loading={loading} onClick={onClick}>
-    <CardContent className="p-5">
+    <CardContent>
       <div className="flex items-start justify-between">
         <div className="flex-1">
-          <p className="text-[13px] font-medium text-slate-500 ">{title}</p>
+          <p className="text-[13.5px] font-semibold text-ink">{title}</p>
           <div className="flex items-baseline gap-2 mt-1.5">
-            <span className="text-2xl font-semibold text-slate-900 tracking-tight">
+            <span className="text-kpi text-ink">
               {value}
             </span>
             {trend && (
@@ -83,13 +85,11 @@ export const MetricCard = ({
             )}
           </div>
           {subtitle && (
-            <p className="text-xs text-slate-400 mt-1">{subtitle}</p>
+            <p className="text-[12.5px] text-muted">{subtitle}</p>
           )}
         </div>
         {Icon && (
-          <div className="p-2.5 bg-slate-50 rounded-lg">
-            <Icon className="w-[18px] h-[18px] text-slate-600 " />
-          </div>
+          <IconTile icon={Icon} />
         )}
       </div>
     </CardContent>

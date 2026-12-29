@@ -1,23 +1,23 @@
 import { useState } from "react";
 import { Lock, IndianRupee, CalendarClock, History } from "lucide-react";
 import { payrollApi } from "../services/api";
+import Tabs from "../components/ui/Tabs";
 import PayTab from "./PayTab";
 import PayrollHistoryTab from "./PayrollHistoryTab";
 import PayrollPage from "./PayrollPage";
 import { usePayrollStore } from "../store/usePayrollStore";
 
 /**
- * Payroll shell — two tabs:
+ * Payroll shell — three tabs:
  * • Pay → ground-truth salary records (source data) [PayTab]
- * • Monthly Pay → derived monthly salary calculation (unchanged) [PayrollPage]
+ * • Monthly pay → derived monthly salary calculation [PayrollPage]
+ * • History → finalized and draft payroll runs [PayrollHistoryTab]
  *
- * The payroll passcode gate lives here so both tabs are unlocked once. The
- * existing PayrollPage self-detects the shared sessionStorage passcode and skips
- * its own gate, so the Monthly Pay tab renders straight through after unlock.
+ * The payroll passcode gate lives here so all tabs are unlocked once.
  */
 const TABS = [
   { key: "pay", label: "Pay", icon: IndianRupee },
-  { key: "monthly", label: "Monthly Pay", icon: CalendarClock },
+  { key: "monthly", label: "Monthly pay", icon: CalendarClock },
   { key: "history", label: "History", icon: History },
 ];
 
@@ -39,13 +39,10 @@ const PayrollTabs = () => {
     setUnlockError("");
     sessionStorage.setItem("payroll_passcode", passcodeInput);
     try {
-      // Validate against the server (also a no-op pass if the gate is disabled).
       await payrollApi.getSalaries();
       setUnlocked(true);
       setPasscodeInput("");
     } catch (err) {
-      // Only a successful call unlocks. Any error keeps the gate closed and
-      // clears the stored passcode so the failed value isn't reused.
       sessionStorage.removeItem("payroll_passcode");
       const status = err.response?.status;
       if (status === 401) {
@@ -70,17 +67,17 @@ const PayrollTabs = () => {
       <div className="flex items-center justify-center min-h-[60vh]">
         <form
           onSubmit={handleUnlock}
-          className="w-full max-w-sm bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-4"
+          className="w-full max-w-sm bg-white rounded-2xl border border-line p-6 space-y-4"
         >
           <div className="flex items-center gap-3">
-            <div className="p-2 rounded-lg bg-indigo-50">
-              <Lock className="w-5 h-5 text-indigo-600" />
+            <div className="p-2 rounded-lg bg-brand-soft">
+              <Lock className="w-5 h-5 text-brand" />
             </div>
             <div>
-              <h2 className="text-lg font-semibold text-slate-800">
+              <h2 className="text-lg font-semibold text-ink">
                 Payroll is protected
               </h2>
-              <p className="text-sm text-slate-500">
+              <p className="text-sm text-muted">
                 Enter the payroll passcode to continue.
               </p>
             </div>
@@ -91,13 +88,13 @@ const PayrollTabs = () => {
             value={passcodeInput}
             onChange={(e) => setPasscodeInput(e.target.value)}
             placeholder="Payroll passcode"
-            className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="w-full px-3 py-2 border border-line rounded-lg text-sm text-ink focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand"
           />
           {unlockError && <p className="text-sm text-red-600">{unlockError}</p>}
           <button
             type="submit"
             disabled={unlocking || !passcodeInput}
-            className="w-full px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 disabled:opacity-50"
+            className="w-full px-4 py-2 bg-brand text-white rounded-lg text-sm font-semibold hover:bg-brand-dark disabled:opacity-50"
           >
             {unlocking ? "Checking…" : "Unlock"}
           </button>
@@ -107,46 +104,34 @@ const PayrollTabs = () => {
   }
 
   return (
-    <div className="space-y-6">
-      {/* Tab bar */}
-      <div className="flex items-center justify-between border-b border-slate-200">
-        <div className="flex gap-1">
-          {TABS.map((tab) => {
-            const isActive = active === tab.key;
-            return (
-              <button
-                key={tab.key}
-                onClick={() => setActive(tab.key)}
-                className={`inline-flex items-center gap-2 px-4 py-3 text-sm font-semibold border-b-2 -mb-px transition-colors ${
-                  isActive
-                    ? "border-indigo-600 text-indigo-700"
-                    : "border-transparent text-slate-400 hover:text-slate-600"
-                }`}
-              >
-                <tab.icon className="w-4 h-4" />
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
-        <button
-          onClick={handleLock}
-          title="Lock payroll"
-          className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl transition-colors"
-        >
-          <Lock className="w-4 h-4" />
-        </button>
-      </div>
+    <div className="space-y-4">
+      <Tabs
+        items={TABS}
+        value={active}
+        onChange={setActive}
+        right={
+          <button
+            type="button"
+            onClick={handleLock}
+            title="Lock payroll"
+            className="inline-flex h-[34px] items-center gap-1.5 rounded-control border border-line bg-white px-3 text-[13px] font-semibold text-ink transition-colors hover:bg-surface-head"
+          >
+            <Lock className="h-[14px] w-[14px] text-muted" strokeWidth={2} />
+            Lock
+          </button>
+        }
+      />
 
-      {/* Active tab */}
       {active === "pay" ? (
         <PayTab />
       ) : active === "history" ? (
-        <PayrollHistoryTab onViewDetails={(month) => {
-          setPayrollMonth(month);
-          setAutoGenerate(true);
-          setActive("monthly");
-        }} />
+        <PayrollHistoryTab
+          onViewDetails={(month) => {
+            setPayrollMonth(month);
+            setAutoGenerate(true);
+            setActive("monthly");
+          }}
+        />
       ) : (
         <PayrollPage />
       )}

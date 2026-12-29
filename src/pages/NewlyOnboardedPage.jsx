@@ -19,7 +19,6 @@ import {
 import SearchBar from "../components/ui/SearchBar";
 import UserAvatar from "../components/ui/UserAvatar";
 import AllocationModalV2 from "../components/AllocationModalV2";
-import CandidateAllocationsPopover from "../components/CandidateAllocationsPopover";
 import { getPmSubProjects, getPmEmployeeId } from "../utils/pmScope";
 import { formatDisplayName } from "../utils/displayName";
 
@@ -162,8 +161,8 @@ const NewlyOnboardedPage = ({ embedded = false }) => {
               <Sparkles className="w-7 h-7 text-indigo-500" /> Newly Onboarded
             </h1>
             <p className="text-slate-500 text-sm mt-1">
-              Annotation employees not yet assigned to a project, ranked by
-              assessment performance. Allocate the best fits straight from here.
+              Annotation employees who have not worked on a project yet, ranked
+              by assessment performance. Allocate the best fits straight from here.
             </p>
           </div>
           <div className="flex items-center gap-4 bg-white border border-slate-200/60 p-4 px-6 rounded-2xl shadow-sm w-full md:w-auto">
@@ -202,7 +201,7 @@ const NewlyOnboardedPage = ({ embedded = false }) => {
 
         {filtered.length === 0 ? (
           <div className="p-12 text-center flex flex-col items-center max-w-md mx-auto">
-            <Users className="w-12 h-12 text-slate-300 mb-3" />
+            <Users className="w-12 h-12 text-slate-400 mb-3" />
             <p className="font-bold text-slate-500 text-base">
               No unassigned annotation candidates
             </p>
@@ -260,16 +259,9 @@ const NewlyOnboardedPage = ({ embedded = false }) => {
                               <span className="text-[9px] uppercase tracking-wider font-extrabold bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded border border-slate-200">
                                 {c.designation || c.department || "Annotator"}
                               </span>
-                              {(c.allocations?.length || 0) > 0 ? (
-                                <CandidateAllocationsPopover
-                                  allocations={c.allocations}
-                                  candidateName={c.name}
-                                />
-                              ) : (
-                                <span className="text-[9px] uppercase tracking-wider font-extrabold bg-emerald-50 text-emerald-600 px-1.5 py-0.5 rounded border border-emerald-100">
-                                  New
-                                </span>
-                              )}
+                              <span className="text-[9px] uppercase tracking-wider font-extrabold bg-emerald-50 text-emerald-600 px-1.5 py-0.5 rounded border border-emerald-100">
+                                New
+                              </span>
                             </div>
                           </div>
                         </div>
@@ -278,7 +270,7 @@ const NewlyOnboardedPage = ({ embedded = false }) => {
                         <span className="font-extrabold text-slate-800 text-base">
                           {c.completedModules ?? 0}
                         </span>
-                        <span className="text-slate-300 font-light">
+                        <span className="text-slate-400 font-light">
                           {" "}
                           / {c.totalModules ?? 0}
                         </span>

@@ -1,34 +1,17 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  AlertTriangle,
-  ArrowLeft,
-  Camera,
-  CheckCircle2,
-  Clock,
-  Keyboard,
-  Play,
-  ShieldAlert,
-  ShieldCheck,
-  Video,
-  XCircle,
-} from "lucide-react";
+import { AlertTriangle, ArrowLeft, Calendar, Camera, CheckCircle2, Clock, Keyboard, ListChecks, Play, RefreshCw, ShieldAlert, ShieldCheck, Video, XCircle } from "lucide-react";
 import { format } from "date-fns";
 import toast from "react-hot-toast";
 import { assessmentApi } from "../../services/api";
 import Button from "../../components/ui/Button";
 import ConfirmDialog from "../../components/ui/ConfirmDialog";
 import LoadingSpinner from "../../components/ui/LoadingSpinner";
+import EmptyState from "../../components/ui/EmptyState";
 import ExamRoom from "../../components/training/ExamRoom";
 import CameraMonitorCard from "../../components/training/CameraMonitorCard";
-
-function formatClock(sec) {
-  const s = Math.max(0, Math.floor(sec));
-  const m = Math.floor(s / 60);
-  const r = s % 60;
-  return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
-}
+import { ExamBanner, ExamHeader, ExamScreen, FactTiles, GroupBars, ResultHead, RuleList, TypingSheet, formatClock } from "../../components/training/ExamParts";
 
 export default function CandidateExamPage() {
   const { enrollmentId } = useParams();
@@ -143,7 +126,7 @@ export default function CandidateExamPage() {
       stream.getVideoTracks().forEach((track) => {
         track.onended = () => {
           pendingEventsRef.current.push({ event_type: "camera_lost", details: { reason: "track_ended" } });
-          setProctorWarning("Webcam feed interrupted and logged.");
+          setProctorWarning("Your camera stopped. This was recorded.");
         };
       });
       return true;
@@ -267,7 +250,7 @@ export default function CandidateExamPage() {
         setSubmittedResult(result);
         queryClient.invalidateQueries({ queryKey: ["myEnrollments"] });
         queryClient.invalidateQueries({ queryKey: ["scorecard", numericId] });
-        toast.success(isAuto ? "Time expired — attempt submitted" : "Assessment submitted cleanly");
+        toast.success(isAuto ? "Time is up. Your test was submitted." : "Test submitted");
         if (videoWarning) {
           // Answers are safe; only the proctoring recording is missing. Say so instead of failing silently.
           toast.error(`Your answers were saved, but the proctoring video is missing. ${videoWarning}`, {
@@ -320,8 +303,8 @@ export default function CandidateExamPage() {
           const next = prev + 1;
           setProctorWarning(
             maxTabSwitches < 99
-              ? `Tab switch detected (${next} / ${maxTabSwitches} max) and recorded.`
-              : `Tab switch detected (${next}) and recorded.`
+              ? `Tab switch ${next} of ${maxTabSwitches} allowed. This was recorded.`
+              : `Tab switch ${next}. This was recorded.`
           );
           return next;
         });
@@ -405,28 +388,33 @@ export default function CandidateExamPage() {
     }
   };
 
+  const backButton = (
+    <Button variant="outline" onClick={backTarget}>
+      <ArrowLeft className="h-[14px] w-[14px]" strokeWidth={2} aria-hidden="true" />
+      Back
+    </Button>
+  );
+
   if (scorecardLoading) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
-        <LoadingSpinner size="lg" text="Preparing assessment room..." />
+      <div className="grid min-h-screen place-items-center bg-[#F4F5F9]">
+        <LoadingSpinner size="lg" text="Opening the test" />
       </div>
     );
   }
 
   if (scorecardError || !scorecard) {
+    const detail = scorecardError?.response?.data?.detail;
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
-        <div className="max-w-md w-full bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-4">
-          <AlertTriangle className="h-9 w-9 text-amber-500 mx-auto" />
-          <h1 className="text-lg font-semibold text-slate-900">Assessment unavailable</h1>
-          <p className="text-sm text-slate-500">
-            {scorecardError?.response?.data?.detail || "We could not locate this assessment enrollment."}
-          </p>
-          <Button variant="outline" onClick={backTarget}>
-            <ArrowLeft className="h-4 w-4 mr-1.5" /> Return to Onboarding
-          </Button>
-        </div>
-      </div>
+      <ExamScreen width="max-w-[560px]">
+        <EmptyState
+          icon={AlertTriangle}
+          tone="amber"
+          title="This test is not available"
+          description={typeof detail === "string" ? detail : "We could not find this test for you"}
+          action={backButton}
+        />
+      </ExamScreen>
     );
   }
 
@@ -434,132 +422,81 @@ export default function CandidateExamPage() {
   const attemptsLeft = Math.max(0, totalAllowed - Number(scorecard.attempts_used || 0));
   const dlDate = scorecard.effective_deadline ? new Date(scorecard.effective_deadline) : null;
   const deadlineExpired = dlDate && dlDate < new Date();
+  const title = scorecard.assessment_title;
 
-  // Stage 3: Post-submit result summary
+  // Stage 3: result
   if (submittedResult) {
-    const passed = submittedResult.passed;
+    const { passed, score, time_spent_seconds: spent } = submittedResult;
     const summary = submittedResult.result_summary || {};
-    const breakdownEntries = summary.category_breakdown
-      ? Array.isArray(summary.category_breakdown)
-        ? summary.category_breakdown
-        : Object.entries(summary.category_breakdown).map(([id, v]) => ({ category_id: id, ...v }))
-      : [];
-
+    const groups = Object.values(summary.category_breakdown || {});
     return (
-      <div className="min-h-screen bg-slate-50 py-10 px-4">
-        <div className="max-w-2xl mx-auto bg-white rounded-2xl border border-slate-200 p-8 space-y-6">
-          <div className="text-center space-y-2">
-            {passed ? (
-              <CheckCircle2 className="h-12 w-12 text-emerald-600 mx-auto" />
-            ) : (
-              <XCircle className="h-12 w-12 text-rose-500 mx-auto" />
-            )}
-            <h1 className="text-xl font-semibold text-slate-900">
-              {passed ? "Assessment passed" : "Attempt recorded"}
-            </h1>
-            <p className="text-sm text-slate-500">{scorecard.assessment_title}</p>
-          </div>
-
-          <div className="grid grid-cols-3 gap-3 text-center">
-            <div className="rounded-xl bg-slate-50 border border-slate-200 p-4">
-              <div className="text-xs text-slate-500">Score</div>
-              <div className="text-2xl font-semibold text-slate-900 tabular-nums mt-0.5">
-                {submittedResult.score !== null && submittedResult.score !== undefined
-                  ? `${submittedResult.score}%`
-                  : "—"}
-              </div>
-            </div>
-            <div className="rounded-xl bg-slate-50 border border-slate-200 p-4">
-              <div className="text-xs text-slate-500">Outcome</div>
-              <div className={`text-lg font-semibold mt-1 ${passed ? "text-emerald-600" : "text-rose-600"}`}>
-                {passed ? "Passed" : "Did not pass"}
-              </div>
-            </div>
-            <div className="rounded-xl bg-slate-50 border border-slate-200 p-4">
-              <div className="text-xs text-slate-500">Time spent</div>
-              <div className="text-lg font-semibold text-slate-900 tabular-nums mt-1">
-                {formatClock(submittedResult.time_spent_seconds || 0)}
-              </div>
-            </div>
-          </div>
-
-          {summary.net_wpm !== undefined && (
-            <div className="rounded-xl border border-slate-200 p-4 grid grid-cols-2 gap-4 text-sm tabular-nums">
-              <div>
-                <span className="text-slate-500">Net speed: </span>
-                <span className="font-semibold text-slate-900">{summary.net_wpm} WPM</span>
-              </div>
-              <div>
-                <span className="text-slate-500">Accuracy: </span>
-                <span className="font-semibold text-slate-900">{summary.accuracy_percent}%</span>
-              </div>
-            </div>
+      <ExamScreen width="max-w-[560px]" header={<ExamHeader title={title} details="Result" />}>
+        <ResultHead
+          icon={passed ? CheckCircle2 : XCircle}
+          passed={Boolean(passed)}
+          title="Your score"
+          value={score != null ? `${score}%` : "Not scored"}
+          note={[`${formatClock(spent || 0)} taken`, summary.net_wpm !== undefined && `${summary.net_wpm} words a minute`, summary.net_wpm !== undefined && `${summary.accuracy_percent}% accuracy`]
+            .filter(Boolean)
+            .join(", ")}
+        />
+        <div className="px-5 py-6 sm:px-[29px]">
+          {groups.length > 0 && (
+            <GroupBars groups={groups.map((g) => ({ name: g.category_name, percent: Number(g.accuracy_percent || 0), label: `${Math.round(g.accuracy_percent || 0)}%` }))} />
           )}
-
-          {breakdownEntries.length > 0 && (
-            <div className="space-y-2">
-              <div className="text-xs font-medium text-slate-500">
-                Section performance
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {breakdownEntries.map((cat) => (
-                  <div
-                    key={cat.category_id || cat.category_name}
-                    className="rounded-lg border border-slate-200 px-3.5 py-2.5 flex items-center justify-between text-sm"
-                  >
-                    <span className="text-slate-700 font-medium">{cat.category_name}</span>
-                    <span className="font-semibold text-slate-900 tabular-nums">
-                      {cat.accuracy_percent ?? 0}%
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          <div className="pt-2 flex justify-center">
-            <Button variant="primary" onClick={backTarget}>
-              Return to Onboarding Portal
-            </Button>
-          </div>
         </div>
-      </div>
+        <div className="flex justify-end border-t border-line bg-surface px-5 py-4 sm:px-[29px]">
+          <Button onClick={backTarget}>Back to my assessments</Button>
+        </div>
+      </ExamScreen>
     );
   }
 
-  // Stage 2: Active Live Attempt Room
+  // Stage 2: the test itself
   if (attempt) {
     const snap = attempt.question_snapshot || {};
-    const isTyping = snap.test_type === "typing";
-    const questions = snap.questions || [];
-    const currentQ = questions[activeQIndex];
+    const overLimit = maxTabSwitches < 99 && tabSwitches > maxTabSwitches;
+    const details = `Attempt ${attempt.attempt_number}`;
+    const chips = [
+      cameraVerified && { icon: Video, label: "Camera on", tone: "ok" },
+      tabSwitches > 0 && {
+        icon: ShieldAlert,
+        label: maxTabSwitches < 99 ? `${tabSwitches} of ${maxTabSwitches} tab switches` : `Tab switches: ${tabSwitches}`,
+        tone: overLimit ? "danger" : "warn",
+      },
+    ].filter(Boolean);
+    const banner = submitting ? uploadStatusText || "Submitting your test..." : proctorWarning;
+    const bannerTone = submitting ? "info" : overLimit ? "danger" : "warn";
+    const camera = cameraVerified ? <CameraMonitorCard videoRef={liveVideoRef} live /> : null;
 
-    // MCQ sittings use the shared exam room (same component as the admin preview).
-    if (!isTyping) {
-      const limitExceeded = maxTabSwitches < 99 && tabSwitches > maxTabSwitches;
-      const liveChips = [
-        ...(cameraVerified ? [{ icon: Video, label: "Proctoring active", tone: "ok" }] : []),
-        ...(tabSwitches > 0
-          ? [
-              {
-                icon: ShieldAlert,
-                label:
-                  maxTabSwitches < 99
-                    ? `Tab switches: ${tabSwitches}/${maxTabSwitches}`
-                    : `Tab switches: ${tabSwitches}`,
-                tone: limitExceeded ? "danger" : "warn",
-              },
-            ]
-          : []),
-      ];
-
-      return (
-        <>
+    return (
+      <>
+        {snap.test_type === "typing" ? (
+          <div className="flex min-h-screen flex-col bg-[#F4F5F9] text-ink">
+            <ExamHeader title={title} details={details} chips={chips} secondsLeft={secondsLeft} />
+            <ExamBanner tone={bannerTone}>{banner}</ExamBanner>
+            <TypingSheet
+              passage={snap.passage_text}
+              targetWpm={snap.target_wpm || 40}
+              minAccuracy={snap.min_accuracy_percent || 90}
+              value={answers.typed_text || ""}
+              onKeyDown={() => {
+                keystrokeCountRef.current += 1;
+              }}
+              onChange={handleTypingChange}
+              onPasteBlocked={() => setProctorWarning("Pasting is blocked in typing tests.")}
+              note="saved every 15 seconds"
+              side={camera}
+              submitting={submitting}
+              onSubmit={() => setConfirmSubmitOpen(true)}
+            />
+          </div>
+        ) : (
           <ExamRoom
-            title={scorecard.assessment_title}
-            eyebrow={`Attempt #${attempt.attempt_number}`}
-            chips={liveChips}
-            questions={questions}
+            title={title}
+            details={details}
+            chips={chips}
+            questions={snap.questions || []}
             sectionOrder={(snap.categories || []).map((c) => c.name)}
             answers={answers}
             onSelect={handleMcqSelect}
@@ -570,391 +507,91 @@ export default function CandidateExamPage() {
             secondsLeft={secondsLeft}
             onSubmit={() => setConfirmSubmitOpen(true)}
             submitting={submitting}
-            banner={submitting ? uploadStatusText || "Submitting exam..." : proctorWarning}
-            bannerTone={submitting ? "info" : limitExceeded ? "danger" : "warn"}
-            rail={cameraVerified ? <CameraMonitorCard videoRef={liveVideoRef} live /> : null}
+            banner={banner}
+            bannerTone={bannerTone}
+            rail={camera}
           />
-          <ConfirmDialog
-            isOpen={confirmSubmitOpen}
-            onClose={() => setConfirmSubmitOpen(false)}
-            onConfirm={() => handleSubmitAttempt(false)}
-            isPending={submitting}
-            variant="info"
-            title="Submit assessment now?"
-            message="Once submitted, your answers are evaluated immediately and this sitting cannot be reopened."
-            confirmText="Yes, submit assessment"
-          />
-        </>
-      );
-    }
-
-    return (
-      <div className="min-h-screen bg-slate-50 flex flex-col">
-        {/* Top Exam Header */}
-        <header className="bg-white border-b border-slate-200 h-14 px-6 flex items-center justify-between gap-4 sticky top-0 z-20">
-          <div className="min-w-0 flex items-center gap-3">
-            <span className="h-8 w-8 rounded-lg bg-slate-100 border border-slate-200/80 flex items-center justify-center shrink-0">
-              <ShieldCheck className="h-4 w-4 text-slate-700" strokeWidth={1.5} />
-            </span>
-            <div className="min-w-0">
-              <h1 className="text-sm font-medium text-slate-900 truncate">{scorecard.assessment_title}</h1>
-              <div className="flex items-center gap-2 text-xs text-slate-500">
-                <span>Attempt #{attempt.attempt_number}</span>
-                {cameraVerified && (
-                  <span className="inline-flex items-center gap-1.5 text-emerald-600">
-                    <span className="text-slate-300">·</span>
-                    <Video className="h-3.5 w-3.5" strokeWidth={1.5} /> Proctoring active
-                  </span>
-                )}
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3 shrink-0">
-            <div
-              className={`px-3 py-1 rounded-lg border font-mono text-sm font-medium tabular-nums flex items-center gap-2 ${
-                secondsLeft <= 120
-                  ? "bg-rose-50 border-rose-200 text-rose-700"
-                  : "bg-slate-50 border-slate-200/80 text-slate-900"
-              }`}
-            >
-              <Clock className={`h-4 w-4 ${secondsLeft <= 120 ? "text-rose-600" : "text-slate-400"}`} strokeWidth={1.5} />
-              {formatClock(secondsLeft)}
-            </div>
-            <Button
-              variant="primary"
-              size="sm"
-              className="h-9 px-4 rounded-lg shadow-none"
-              disabled={submitting}
-              onClick={() => setConfirmSubmitOpen(true)}
-            >
-              Submit exam
-            </Button>
-          </div>
-        </header>
-
-        {proctorWarning && (
-          <div className="bg-amber-50 border-b border-amber-200 px-6 py-2 text-xs font-medium text-amber-800 flex items-center justify-center gap-2">
-            <ShieldAlert className="h-4 w-4 text-amber-600" />
-            {proctorWarning}
-          </div>
         )}
-
-        {submitting && (
-          <div className="bg-indigo-50 border-b border-indigo-200 px-6 py-2.5 text-xs font-medium text-indigo-800 text-center">
-            {uploadStatusText || "Submitting exam..."}
-          </div>
-        )}
-
-        <main className="flex-1 max-w-5xl w-full mx-auto p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Primary Exam Content */}
-          <div className="lg:col-span-9 space-y-5">
-            {isTyping ? (
-              <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-5">
-                <div className="flex items-center justify-between text-sm">
-                  <span className="inline-flex items-center gap-2 font-semibold text-slate-900">
-                    <Keyboard className="h-4 w-4 text-teal-600" /> Typing Assessment Passage
-                  </span>
-                  <span className="text-xs text-slate-500 tabular-nums">
-                    Target: {snap.target_wpm || 40} WPM · Min Accuracy: {snap.min_accuracy_percent || 90}%
-                  </span>
-                </div>
-
-                <div
-                  onCopy={(e) => e.preventDefault()}
-                  className="rounded-xl border border-slate-200 bg-slate-50 p-5 text-[15px] leading-relaxed text-slate-800 font-mono select-none"
-                >
-                  {snap.passage_text}
-                </div>
-
-                <div>
-                  <textarea
-                    rows={8}
-                    value={answers.typed_text || ""}
-                    onKeyDown={() => {
-                      keystrokeCountRef.current += 1;
-                    }}
-                    onChange={(e) => handleTypingChange(e.target.value)}
-                    onPaste={(e) => {
-                      e.preventDefault();
-                      setProctorWarning("Paste action blocked during typing test.");
-                    }}
-                    onDrop={(e) => e.preventDefault()}
-                    placeholder="Begin typing the passage above accurately..."
-                    className="w-full p-4 rounded-xl border border-slate-300 bg-white text-[15px] font-mono text-slate-900 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
-                  />
-                  <div className="mt-2 flex items-center justify-between text-xs text-slate-400 tabular-nums">
-                    <span>Characters typed: {(answers.typed_text || "").length}</span>
-                    <span>Autosaved monotonically to server</span>
-                  </div>
-                </div>
-              </div>
-            ) : currentQ ? (
-              <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-5">
-                <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 font-medium">
-                    {currentQ.category_name || "Question"}
-                  </span>
-                  <span className="text-slate-400 tabular-nums">
-                    Question {activeQIndex + 1} of {questions.length} · {currentQ.marks || 1} mark(s)
-                  </span>
-                </div>
-
-                <h2 className="text-[16px] font-medium text-slate-900 leading-relaxed">
-                  {currentQ.question}
-                </h2>
-
-                <div className="space-y-2.5">
-                  {(currentQ.options || []).map((opt, idx) => {
-                    const selected = answers[currentQ.question_id] === idx;
-                    return (
-                      <button
-                        key={idx}
-                        type="button"
-                        onClick={() => handleMcqSelect(currentQ.question_id, idx)}
-                        className={`w-full text-left px-4 py-3 rounded-xl border text-sm transition-colors flex items-center gap-3 ${
-                          selected
-                            ? "border-indigo-600 bg-indigo-50/70 text-indigo-950 font-medium"
-                            : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                        }`}
-                      >
-                        <span
-                          className={`w-6 h-6 rounded-full border text-xs font-semibold flex items-center justify-center shrink-0 ${
-                            selected
-                              ? "border-indigo-600 bg-indigo-600 text-white"
-                              : "border-slate-300 text-slate-500"
-                          }`}
-                        >
-                          {String.fromCharCode(65 + idx)}
-                        </span>
-                        <span>{opt}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={activeQIndex <= 0}
-                    onClick={() => setActiveQIndex((i) => Math.max(0, i - 1))}
-                  >
-                    Previous
-                  </Button>
-                  {activeQIndex < questions.length - 1 ? (
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      onClick={() => {
-                        setActiveQIndex((i) => Math.min(questions.length - 1, i + 1));
-                        flushAutosave();
-                      }}
-                    >
-                      Save & Next
-                    </Button>
-                  ) : (
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      onClick={() => setConfirmSubmitOpen(true)}
-                    >
-                      Review & Submit
-                    </Button>
-                  )}
-                </div>
-              </div>
-            ) : null}
-          </div>
-
-          {/* Right Proctoring & Navigation Rail */}
-          <aside className="lg:col-span-3 space-y-4">
-            {cameraVerified && (
-              <div className="bg-white rounded-2xl border border-slate-200 p-3 space-y-2">
-                <div className="text-xs font-medium text-slate-600 flex items-center justify-between">
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-rose-500" /> Camera monitor
-                  </span>
-                  <span className="text-[11px] text-slate-400">WebM</span>
-                </div>
-                <video
-                  ref={liveVideoRef}
-                  muted
-                  autoPlay
-                  playsInline
-                  className="w-full rounded-lg bg-slate-950 aspect-video object-cover scale-x-[-1]"
-                />
-              </div>
-            )}
-
-            {!isTyping && questions.length > 0 && (
-              <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
-                <div className="text-xs font-semibold text-slate-700 tabular-nums">
-                  Questions ({Object.keys(answers).length}/{questions.length} answered)
-                </div>
-                <div className="grid grid-cols-5 gap-1.5">
-                  {questions.map((q, idx) => {
-                    const isAnswered = answers[q.question_id] !== undefined;
-                    const isCurrent = idx === activeQIndex;
-                    return (
-                      <button
-                        key={q.question_id}
-                        type="button"
-                        onClick={() => setActiveQIndex(idx)}
-                        className={`h-8 rounded-lg text-xs font-medium tabular-nums border transition-colors ${
-                          isCurrent
-                            ? "bg-slate-900 text-white border-slate-900"
-                            : isAnswered
-                              ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                              : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
-                        }`}
-                      >
-                        {idx + 1}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          </aside>
-        </main>
-
         <ConfirmDialog
           isOpen={confirmSubmitOpen}
           onClose={() => setConfirmSubmitOpen(false)}
           onConfirm={() => handleSubmitAttempt(false)}
           isPending={submitting}
           variant="info"
-          title="Submit assessment now?"
-          message="Once submitted, your answers are evaluated immediately and this sitting cannot be reopened."
-          confirmText="Yes, submit assessment"
+          title="Submit the test?"
+          message="Your answers are scored right away and you cannot change them after this."
+          confirmText="Submit test"
         />
-      </div>
+      </>
     );
   }
 
-  // Stage 1: Pre-Flight Proctoring & Check Room
+  // Stage 1: rules and camera check
   const hasLiveAttempt = (scorecard.attempts || []).some((a) => a.status === "in_progress");
   const blockedReason =
     scorecard.status === "passed"
-      ? "You have already passed this assessment."
+      ? "You have already passed this test"
       : scorecard.status === "cancelled"
-        ? "This assessment enrollment has been cancelled."
+        ? "This test was cancelled"
         : !hasLiveAttempt && attemptsLeft <= 0
-          ? "You have used all allowed attempts for this assessment."
+          ? "You have used all your attempts"
           : deadlineExpired
-            ? "The submission deadline for this assessment has passed."
+            ? "The deadline has passed"
             : "";
 
   return (
-    <div className="min-h-screen bg-slate-50 py-10 px-4">
-      <div className="max-w-2xl mx-auto bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
-        <div className="px-6 py-5 border-b border-slate-200 flex items-center justify-between">
-          <div>
-            <span className="text-xs font-medium text-indigo-600">
-              Proctored assessment
-            </span>
-            <h1 className="text-xl font-medium text-slate-900 mt-0.5">
-              {scorecard.assessment_title}
-            </h1>
-          </div>
-          <Button variant="ghost" size="sm" onClick={backTarget}>
-            <ArrowLeft className="h-4 w-4 mr-1" /> Back
+    <ExamScreen header={<ExamHeader title={title}>{backButton}</ExamHeader>}>
+      <div className="space-y-5 p-5 sm:p-[29px]">
+        <div>
+          <h2 className="text-[20px] font-semibold tracking-[-0.01em]">Before you begin</h2>
+          {overview?.description && <p className="mt-1 text-[13px] leading-normal text-muted">{overview.description}</p>}
+        </div>
+        <FactTiles
+          items={[
+            { icon: Clock, value: `${scorecard.duration_minutes} min`, label: "time limit", tone: "blue" },
+            { icon: RefreshCw, value: `${attemptsLeft} of ${totalAllowed}`, label: "attempts left", tone: "violet" },
+            { icon: ShieldCheck, value: maxTabSwitches >= 99 ? "No limit" : maxTabSwitches, label: "tab switches", tone: "red" },
+            { icon: Calendar, value: dlDate ? format(dlDate, "d MMM, h:mm a") : "None", label: "deadline", tone: "amber" },
+          ]}
+        />
+        {blockedReason ? (
+          <EmptyState
+            compact
+            icon={ShieldCheck}
+            title={blockedReason}
+            description={scorecard.best_score != null ? `Your best score is ${scorecard.best_score}%` : undefined}
+            className="rounded-control border border-line bg-surface"
+          />
+        ) : (
+          <>
+            <RuleList
+              rules={[
+                { icon: ShieldAlert, text: "Stay on this tab. Switching tabs or leaving the window is recorded." },
+                { icon: scorecard.test_type === "typing" ? Keyboard : ListChecks, text: "Your answers are saved as you go. The test is submitted when the time runs out." },
+                { icon: Camera, text: requireCamera ? "Your camera must be on. It is recorded during the test." : "Your camera is optional. If you turn it on, it is recorded during the test." },
+              ]}
+            />
+            <div className="mx-auto w-full max-w-[340px]">
+              <CameraMonitorCard
+                videoRef={videoPreviewRef}
+                live={cameraVerified}
+                liveLabel="Ready"
+                note={requireCamera ? "Needed to start this test" : "Optional for this test"}
+                onEnable={requestWebcam}
+                error={cameraError}
+              />
+            </div>
+          </>
+        )}
+      </div>
+      {!blockedReason && (
+        <div className="flex justify-end border-t border-line bg-surface px-5 py-4 sm:px-[29px]">
+          <Button className="!min-h-10" isLoading={starting} loadingText="Starting..." disabled={requireCamera && !cameraVerified} onClick={handleStartExam}>
+            <Play className="h-[14px] w-[14px]" strokeWidth={2} aria-hidden="true" />
+            {hasLiveAttempt ? "Continue the test" : "Start the test"}
           </Button>
         </div>
-
-        <div className="p-6 space-y-6">
-          {overview?.description && (
-            <p className="text-sm text-slate-600 leading-relaxed">{overview.description}</p>
-          )}
-
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm tabular-nums">
-            <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
-              <div className="text-xs text-slate-500">Duration</div>
-              <div className="font-semibold text-slate-900 mt-0.5">
-                {scorecard.duration_minutes} mins
-              </div>
-            </div>
-            <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
-              <div className="text-xs text-slate-500">Attempts left</div>
-              <div className="font-semibold text-slate-900 mt-0.5">
-                {attemptsLeft} / {totalAllowed}
-              </div>
-            </div>
-            <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
-              <div className="text-xs text-slate-500">Tab limit</div>
-              <div className="font-semibold text-slate-900 mt-0.5">
-                {maxTabSwitches >= 99 ? "Monitored" : `Max ${maxTabSwitches}`}
-              </div>
-            </div>
-            <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
-              <div className="text-xs text-slate-500">Deadline</div>
-              <div className="font-semibold text-slate-900 mt-0.5">
-                {dlDate ? format(dlDate, "d MMM, HH:mm") : "Open"}
-              </div>
-            </div>
-          </div>
-
-          {blockedReason ? (
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-5 text-center space-y-2">
-              <ShieldCheck className="h-7 w-7 text-slate-400 mx-auto" />
-              <p className="text-sm font-medium text-slate-800">{blockedReason}</p>
-              {scorecard.best_score !== null && scorecard.best_score !== undefined && (
-                <p className="text-xs text-slate-500 tabular-nums">
-                  Best recorded score: {scorecard.best_score}%
-                </p>
-              )}
-            </div>
-          ) : (
-            <div className="rounded-xl border border-slate-200 p-5 space-y-4">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-sm font-medium text-slate-800">
-                  <Camera className="h-4 w-4 text-indigo-600" />
-                  Webcam Proctoring Check {requireCamera ? "(Required)" : "(Optional)"}
-                </div>
-                {!cameraVerified && (
-                  <Button variant="outline" size="sm" onClick={requestWebcam}>
-                    Enable camera
-                  </Button>
-                )}
-              </div>
-
-              {cameraError && (
-                <p className="text-xs text-rose-600">{cameraError}</p>
-              )}
-
-              {cameraVerified && (
-                <div className="rounded-xl overflow-hidden bg-slate-950 max-w-xs aspect-video">
-                  <video
-                    ref={videoPreviewRef}
-                    muted
-                    autoPlay
-                    playsInline
-                    className="w-full h-full object-cover scale-x-[-1]"
-                  />
-                </div>
-              )}
-
-              <p className="text-xs text-slate-500">
-                Keep this browser tab active during your sitting. Tab switches and window focus losses are recorded automatically.
-              </p>
-
-              <div className="pt-2 flex justify-end">
-                <Button
-                  variant="primary"
-                  isLoading={starting}
-                  loadingText="Preparing exam..."
-                  disabled={requireCamera && !cameraVerified}
-                  onClick={handleStartExam}
-                >
-                  <Play className="h-4 w-4 mr-1.5" />
-                  {hasLiveAttempt ? "Resume sitting" : "Start proctored exam"}
-                </Button>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
+      )}
+    </ExamScreen>
   );
 }

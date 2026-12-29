@@ -10,6 +10,7 @@ import useScrollStore from "../store/useScrollStore";
 const HR_ROUTE_LABELS = {
   "/hr/dashboard": "Dashboard",
   "/hr/onboarding-pipeline": "Onboarding Pipeline",
+  "/hr/newly-onboarded": "Newly Onboarded",
   "/hr/employees": "Employees",
   "/hr/leaves": "Leave Queue",
   "/hr/performance": "Performance",
@@ -89,8 +90,6 @@ const HRLayout = () => {
       filterDashboardCrumb
       normalizeLightMode
       chatRole="admin"
-      outerBgClass="bg-gray-200/50"
-      contentWrapperClass="max-w-[1600px] mx-auto space-y-5"
     />
   );
 };

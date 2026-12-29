@@ -1,23 +1,13 @@
-import React, { useState } from "react";
+/* eslint-disable react/prop-types */
 import {
   Edit,
   Trash2,
   Archive,
   RotateCcw,
-  Users,
-  UserCheck,
   Check,
   X,
-  UploadCloud,
   FileText,
   BarChart3,
-  SlidersHorizontal,
-  Clock,
-  Smile,
-  CheckCircle2,
-  XCircle,
-  Eye,
-  PauseCircle,
   Download,
 } from "lucide-react";
 import { format } from "date-fns";
@@ -25,17 +15,8 @@ import { formatDisplayName } from "../../utils/displayName";
 import Dropdown from "../ui/Dropdown";
 import AllocationPopover from "../AllocationPopover";
 import DynamicTooltip from "../ui/DynamicTooltip";
-import { 
-  STATUS_CONFIG, 
-  ARCHIVED_STATUSES, 
-  isArchivedStatus, 
-  getStatusBadgeConfig, 
-  formatCreatedDate, 
-  PROJECT_TYPE_CATEGORIES, 
-  typeLabel, 
-  DEVELOPER_TYPE_KEY, 
-  isDeveloperProject 
-} from "../../utils/projectConstants";
+import Badge from "../ui/Badge";
+import { isArchivedStatus } from "../../utils/projectConstants";
 
 
 // "(2 PM · 1 Lead)" after a manpower count, or nothing when the project has
@@ -54,7 +35,7 @@ const SlotBreakdown = ({ pmSlots = 0, leadSlots = 0, tempSlots = 0 }) => {
   }
   
   return (
-    <span className="ml-1 text-[11px] font-normal text-slate-400">
+    <span className="ml-1 text-[11.5px] font-normal text-muted">
       ({parts.join(' \u00B7 ')})
     </span>
   );
@@ -63,7 +44,7 @@ const SlotBreakdown = ({ pmSlots = 0, leadSlots = 0, tempSlots = 0 }) => {
 // Field label above a value/input inside the card (small uppercase caption).
 const CardField = ({ label, children, className = "" }) => (
   <div className={`min-w-0 ${className}`}>
-    <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+    <span className="mb-0.5 block truncate text-[10.5px] font-semibold uppercase text-muted">
       {label}
     </span>
     {children}
@@ -71,37 +52,36 @@ const CardField = ({ label, children, className = "" }) => (
 );
 
 const cardInputClass =
-  "w-full rounded-md border border-slate-200 px-2 py-1 text-[13px] text-slate-800 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100";
+  "w-full rounded-md border border-line px-2 py-1 text-[13px] text-ink focus:border-brand focus:outline-none focus:ring-[3px] focus:ring-brand/20";
 
-// Status: label inside a soft pill. No leading dot — the pill is already
-// colour-coded, so the bullet repeated that in miniature and cost width the
-// project name needs.
 const STATUS_STYLE = {
-  active: { label: "In Progress", pill: "bg-indigo-50 text-indigo-700" },
-  poc: { label: "POC", pill: "bg-purple-50 text-purple-700" },
-  completed: { label: "Completed", pill: "bg-emerald-50 text-emerald-700" },
-  "on-hold": { label: "On Hold", pill: "bg-amber-50 text-amber-700" },
-  cancelled: { label: "Cancelled", pill: "bg-rose-50 text-rose-700" },
+  active: { label: "In Progress", tone: "brand" },
+  poc: { label: "POC", tone: "violet" },
+  completed: { label: "Completed", tone: "green" },
+  "on-hold": { label: "On Hold", tone: "amber" },
+  cancelled: { label: "Cancelled", tone: "red" },
 };
 
-// Client sentiment: friendly label + pill colors.
 const SENTIMENT_STYLE = {
-  GOOD: { label: "Good", pill: "bg-emerald-50 text-emerald-700" },
-  AVG: { label: "Avg", pill: "bg-amber-50 text-amber-700" },
-  Poor: { label: "Poor", pill: "bg-red-50 text-red-600" },
+  GOOD: { label: "Good", tone: "green" },
+  AVG: { label: "Avg", tone: "amber" },
+  Poor: { label: "Poor", tone: "red" },
 };
 
-// Small title accent bar — a different gradient per project (picked by id).
-const CARD_ACCENTS = [
-  "from-indigo-500 to-violet-500",
-  "from-emerald-500 to-teal-500",
-  "from-amber-500 to-orange-500",
-  "from-rose-500 to-pink-500",
-  "from-sky-500 to-blue-500",
-  "from-fuchsia-500 to-purple-500",
-  "from-lime-500 to-green-500",
-  "from-cyan-500 to-sky-500",
-];
+// The bar beside the name takes the priority's colour, so P0 stands out in the grid.
+const PRIORITY_STYLE = {
+  P0: { bar: "#B01732", background: "#FCE8EB", border: "#EDA9B4" },
+  P1: { bar: "#9A4A00", background: "#FFEFDC", border: "#EDBE8C" },
+  P2: { bar: "#1558A8", background: "#E4F0FD", border: "#A3C8F0" },
+  P3: { bar: "#6D3FC9", background: "#F1EBFE", border: "#CDB9F5" },
+};
+const NO_PRIORITY = { bar: "#7C84A3", background: "#F4F5F9", border: "#C6CCDD" };
+
+const VALUE = "text-[13.5px] font-semibold leading-[1.35] text-ink";
+const FOOT_BUTTON =
+  "inline-flex h-[30px] items-center gap-1.5 rounded-control-sm border border-line bg-white px-[11px] text-[12px] text-ink transition-colors hover:bg-surface-head";
+const FOOT_LINK =
+  "inline-flex h-[30px] items-center gap-[5px] rounded-control-sm px-1.5 text-[12px] text-muted transition-colors hover:bg-surface-head hover:text-ink";
 
 // Truncated text that reveals its full value in a dynamic floating tooltip on hover.
 /** "Eknath Niraj Agrawal, Kisan Kumar Jena" -> "Eknath Agrawal, Kisan Jena". */
@@ -176,62 +156,50 @@ const ProjectCard = ({
 
   const status = STATUS_STYLE[project.project_status] || {
     label: project.project_status,
-    pill: "bg-slate-100 text-slate-600",
+    tone: "neutral",
   };
   const sentiment = SENTIMENT_STYLE[project.sentiment];
-  const accent = CARD_ACCENTS[(project.id || 0) % CARD_ACCENTS.length];
-  const goToAllocations = (e) => {
-    stop(e);
-    navigate(`${prefix}/allocations`, { state: { projectId: project.id } });
-  };
+  const priority = PRIORITY_STYLE[project.priority] || NO_PRIORITY;
+  const understaffed = allocatedManpower < requiredManpower;
 
   return (
     <div
       id={id}
-      className={`group flex flex-col rounded-lg border bg-white p-5 shadow-sm transition-all duration-200 ${isEditing
-        ? "border-indigo-300 ring-2 ring-indigo-100"
-        : "border-slate-200 hover:shadow-md"
-        } ${highlighted ? "ring-2 ring-indigo-400 ring-offset-2" : ""}`}
+      className={`group flex min-w-0 flex-col gap-[13px] rounded-[10px] border bg-white p-5 text-ink ${
+        isEditing ? "border-brand ring-[3px] ring-brand/20" : "border-line"
+      } ${highlighted ? "ring-2 ring-brand ring-offset-2" : ""}`}
     >
       {/* Header */}
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-1 items-start gap-2.5">
-          {/* Small title accent — gradient varies per project */}
-          <span
-            className={`mt-0.5 h-9 w-1.5 shrink-0 rounded-full bg-gradient-to-b ${accent}`}
-          />
-          {/* Name + org reserve the height of a two-line name TOGETHER, not
-              individually. Reserving it on the name alone pushed the org down a
-              blank line on every single-line card; reserving it here keeps the
-              org tight under the name and still lands the divider — and every
-              row below it — at the same height across the row. */}
-          <div className="min-h-[3.9rem] min-w-0 flex-1">
+      <div className="flex min-h-[72px] flex-wrap items-start justify-between gap-2 border-b border-line pb-[11px]">
+        <div className="flex min-w-0 flex-[1_1_160px] items-start gap-2.5">
+          <span aria-hidden="true" className="h-9 w-1.5 shrink-0 rounded-[3px]" style={{ background: priority.bar }} />
+          <div className="min-w-0 flex-1">
             {isEditing ? (
               <input
                 value={draft.name}
                 onChange={(e) => onDraftChange("name", e.target.value)}
                 onClick={stop}
-                className="w-full rounded-md border border-slate-200 px-2 py-1 text-[15px] font-bold text-slate-900 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100"
+                className={`${cardInputClass} !text-[15px] font-semibold`}
               />
             ) : (
               <DynamicTooltip
                 text={project.name}
                 placement="top"
-                className="line-clamp-2 text-[15px] font-bold leading-snug text-slate-900"
+                className="line-clamp-2 break-words text-[15px] font-semibold leading-[1.35] text-ink"
               >
-                <h3 className="line-clamp-2 text-[15px] font-bold leading-snug text-slate-900">
+                <h3 className="line-clamp-2 break-words text-[15px] font-semibold leading-[1.35] text-ink">
                   {project.name}
                 </h3>
               </DynamicTooltip>
             )}
-            <p className="mt-0.5 truncate text-[13px] font-medium text-slate-600">
+            <p className="truncate text-[13px] text-muted">
               {parentProject?.client || "—"}
             </p>
           </div>
         </div>
 
         {/* Project status, with the client sentiment badge sitting right of it */}
-        <div className="flex shrink-0 flex-col items-end gap-1.5">
+        <div className="flex shrink-0 flex-col items-end gap-[5px]">
           {isEditing ? (
             <>
               <div onClick={stop} className="w-36">
@@ -279,50 +247,35 @@ const ProjectCard = ({
               </div>
             </>
           ) : (
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap justify-end gap-[5px]">
               {project.priority && (
                 <span
-                  className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-bold ${project.priority === "P0"
-                    ? "bg-red-50 text-red-700"
-                    : project.priority === "P1"
-                      ? "bg-orange-50 text-orange-700"
-                      : project.priority === "P2"
-                        ? "bg-blue-50 text-blue-700"
-                        : project.priority === "P3"
-                          ? "bg-purple-50 text-purple-700"
-                          : "bg-slate-50 text-slate-700"
-                    }`}
+                  className="inline-flex items-center rounded-full border px-[9px] py-[2px] text-[11.5px] font-semibold leading-[1.45]"
+                  style={{ color: priority.bar, background: priority.background, borderColor: priority.border }}
                 >
                   {project.priority}
                 </span>
               )}
-              <span
-                className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium ${status.pill}`}
-              >
+              <Badge tone={status.tone} className="!py-[2px]">
                 {status.label}
-              </span>
+              </Badge>
               {sentiment && (
-                <span
-                  title="Client sentiment"
-                  className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ${sentiment.pill}`}
-                >
+                <Badge tone={sentiment.tone} className="!py-[2px]" title="Client sentiment">
                   {sentiment.label}
-                </span>
+                </Badge>
               )}
             </div>
           )}
           {project.created_at && (
-            <span className="text-right text-[11px] text-slate-400">
+            <span className="text-right text-[11.5px] text-muted">
               Created {format(new Date(project.created_at), "MMM d, yyyy")}
             </span>
           )}
         </div>
       </div>
 
-      <div className="my-3 border-t border-slate-100" />
-
       {/* PM / Team lead / Type / Vendor */}
-      <div className="grid grid-cols-2 gap-x-4 gap-y-3">
+      <div className="grid grid-cols-2 gap-x-[14px] gap-y-[11px]">
         {/* Both carry stored names: shortened for the label, full in the hover. */}
         <CardField label="Project Manager">
           <TruncTip
@@ -346,7 +299,7 @@ const ProjectCard = ({
                 pmNames.join(", ")
               )
             }
-            className="text-sm font-semibold text-slate-800"
+            className={VALUE}
           />
         </CardField>
 
@@ -372,14 +325,14 @@ const ProjectCard = ({
                 teamLeadNames.join(", ")
               )
             }
-            className="text-sm font-semibold text-slate-800"
+            className={VALUE}
           />
         </CardField>
 
         <CardField label="Type">
           <TruncTip
             text={typeText}
-            className="text-sm font-semibold text-slate-800"
+            className={VALUE}
           />
         </CardField>
 
@@ -395,28 +348,20 @@ const ProjectCard = ({
           ) : (
             <TruncTip
               text={vendorText || "—"}
-              className="text-sm font-semibold text-slate-800"
+              className={VALUE}
             />
           )}
         </CardField>
       </div>
 
-      {/* Delivery figures — how the project is staffed and how long a task
-          takes. Boxed as one block so they read apart from the identity fields
-          above (who runs it, what it is, who supplies it), and paired down the
-          rows: required beside current, annotators beside reviewers, their two
-          per-task times beside each other.
-
-          This replaced a boxed "10 / 12" ratio, which made the reader work out
-          which side was which and framed a derived, read-only figure as though
-          it were editable. */}
-      <div className="mt-3.5 mb-4 rounded-md bg-slate-50/40 p-3.5 ring-1 ring-slate-200">
-        <div className="grid grid-cols-2 gap-x-4 gap-y-3">
+      {/* How the project is staffed and how long a task takes. */}
+      <div className="rounded-[7px] border border-line bg-surface p-[13px]">
+        <div className="grid grid-cols-2 gap-x-[14px] gap-y-[11px]">
           <CardField label="Required Team">
             {/* Both counts spell out their manager and lead slots, because the
                 requirement includes them — otherwise 2 against a project asking
                 for one reviewer reads as wrong. */}
-            <p className="text-sm font-semibold text-slate-800 tabular-nums">
+            <p className={`truncate ${VALUE}`}>
               {requiredManpower}
               <SlotBreakdown pmSlots={pmSlots} leadSlots={leadSlots} />
             </p>
@@ -439,17 +384,10 @@ const ProjectCard = ({
                   state: { projectId: project.id },
                 })
               }
-              triggerClassName="text-sm font-semibold tabular-nums hover:text-indigo-600 transition-colors cursor-pointer"
+              triggerClassName={`${VALUE} flex max-w-full cursor-pointer truncate text-left`}
               badgeContent={
-                <span
-                  className={
-                    allocatedManpower >= requiredManpower &&
-                      requiredManpower > 0
-                      ? "text-emerald-600"
-                      : "text-slate-800"
-                  }
-                >
-                  {allocatedManpower}
+                <span>
+                  <span className={understaffed ? "text-[#B01732]" : "text-[#08664F]"}>{allocatedManpower}</span>
                   <SlotBreakdown pmSlots={pmSlots} leadSlots={leadSlots} tempSlots={tempSlots} />
                 </span>
               }
@@ -472,7 +410,7 @@ const ProjectCard = ({
                   className={cardInputClass}
                 />
               ) : (
-                <p className="text-sm font-semibold text-slate-800 tabular-nums">
+                <p className={`truncate ${VALUE}`}>
                   {project[field] ?? 0}
                 </p>
               )}
@@ -505,14 +443,14 @@ const ProjectCard = ({
                     onWheel={(e) => e.target.blur()}
                     className={cardInputClass}
                   />
-                  <span className="text-[11px] text-slate-400">min</span>
+                  <span className="text-[11.5px] text-muted">min</span>
                 </div>
               ) : (
-                <p className="text-sm font-semibold text-slate-800 tabular-nums">
-                  {hours ? (
+                <p className={`truncate ${VALUE}`}>
+                  {hours != null ? (
                     <>
                       {Math.round(hours * 60)}{" "}
-                      <span className="text-[11px] font-medium text-slate-400">
+                      <span className="text-[11.5px] font-normal text-muted">
                         min
                       </span>
                     </>
@@ -526,10 +464,8 @@ const ProjectCard = ({
         </div>
       </div>
 
-      {/* Footer — mt-auto pins it to the bottom edge. Cards in a row stretch to
-          the tallest, and any slack belongs in one place at the bottom rather
-          than opening a gap above the actions on every short card. */}
-      <div className="mt-auto flex items-center justify-between border-t border-slate-100 pt-3.5">
+      {/* mt-auto pins the actions to the bottom, so they line up across a row. */}
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-line pt-[14px]">
         <div className="flex items-center gap-2">
           {/* Analytics */}
           <div className="group/an relative inline-block">
@@ -540,12 +476,9 @@ const ProjectCard = ({
                 stop(e);
                 navigate(`${prefix}/analytics/${project.id}`);
               }}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${hasEncord
-                ? "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                : "cursor-not-allowed border-slate-100 bg-slate-50 text-slate-400"
-                }`}
+              className={`${FOOT_BUTTON} disabled:cursor-not-allowed disabled:bg-surface-sunken disabled:text-faint`}
             >
-              <BarChart3 className="h-4 w-4" /> Analytics
+              <BarChart3 className={`h-[14px] w-[14px] ${hasEncord ? "text-brand" : ""}`} strokeWidth={2} /> Analytics
             </button>
             {!hasEncord && (
               <div className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 -translate-x-1/2 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 opacity-0 shadow-lg transition-opacity duration-200 group-hover/an:opacity-100">
@@ -562,11 +495,11 @@ const ProjectCard = ({
                 stop(e);
                 onToggleDocs();
               }}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              className={FOOT_BUTTON}
             >
-              <FileText className="h-4 w-4" /> Docs
+              <FileText className="h-[14px] w-[14px] text-brand" strokeWidth={2} /> Docs
               {docs.length > 0 && (
-                <span className="rounded-full bg-indigo-100 px-1.5 text-[10px] font-bold text-indigo-700">
+                <span className="rounded-full bg-brand px-1.5 text-[10.5px] font-semibold text-white">
                   {docs.length}
                 </span>
               )}
@@ -581,10 +514,10 @@ const ProjectCard = ({
                   }}
                 />
                 <div
-                  className="absolute bottom-full left-0 z-40 mb-2 w-64 rounded-xl border border-slate-200 bg-white p-2 shadow-xl"
+                  className="absolute bottom-full left-0 z-40 mb-2 w-64 rounded-xl border border-line bg-white p-2 shadow-pop"
                   onClick={stop}
                 >
-                  <p className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                  <p className="px-2 py-1 text-[11.5px] font-semibold text-ink">
                     Project guidelines
                   </p>
                   {docs.length === 0 ? (
@@ -635,7 +568,7 @@ const ProjectCard = ({
         </div>
 
         {/* Right: tick / cross while editing, else edit / delete (req 5) */}
-        <div className="flex items-center gap-0.5" onClick={stop}>
+        <div className="ml-auto flex items-center gap-[5px]" onClick={stop}>
           {isEditing ? (
             <>
               <button
@@ -669,9 +602,9 @@ const ProjectCard = ({
                   onClick={onAdvanced}
                   title="Edit"
                   aria-label="Edit"
-                  className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-500 hover:bg-indigo-50 hover:text-indigo-600 transition-colors"
+                  className={FOOT_LINK}
                 >
-                  Edit <Edit className="h-3.5 w-3.5" />
+                  Edit <Edit className="h-[13px] w-[13px]" strokeWidth={2} />
                 </button>
               )}
               {isArchivedView || isArchivedStatus(project.project_status) ? (
@@ -681,9 +614,9 @@ const ProjectCard = ({
                     onClick={onRestore}
                     title="Restore"
                     aria-label="Restore"
-                    className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-500 hover:bg-emerald-50 hover:text-emerald-600 transition-colors"
+                    className={FOOT_LINK}
                   >
-                    Restore <RotateCcw className="h-3.5 w-3.5" />
+                    Restore <RotateCcw className="h-[13px] w-[13px]" strokeWidth={2} />
                   </button>
                 )
               ) : (
@@ -693,9 +626,9 @@ const ProjectCard = ({
                     onClick={onArchive}
                     title="Archive"
                     aria-label="Archive"
-                    className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-500 hover:bg-amber-50 hover:text-amber-600 transition-colors"
+                    className={FOOT_LINK}
                   >
-                    Archive <Archive className="h-3.5 w-3.5" />
+                    Archive <Archive className="h-[13px] w-[13px]" strokeWidth={2} />
                   </button>
                 )
               )}
@@ -705,7 +638,7 @@ const ProjectCard = ({
                   onClick={onDelete}
                   title="Delete"
                   aria-label="Delete"
-                  className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-500 hover:bg-red-50 hover:text-red-600 transition-colors"
+                  className={`${FOOT_LINK} hover:!bg-rose-50 hover:!text-[#B01732]`}
                 >
                   Delete <Trash2 className="h-3.5 w-3.5" />
                 </button>

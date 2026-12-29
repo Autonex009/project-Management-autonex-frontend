@@ -18,8 +18,18 @@ import {
   Trash2,
   HeartPulse,
   Star,
+  FileText,
 } from "lucide-react";
-import StatCard from "./dashboard/StatCard";
+import Tabs from "./ui/Tabs";
+import KpiCard, { KpiGrid } from "./ui/KpiCard";
+import Toolbar from "./ui/Toolbar";
+import SearchBar from "./ui/SearchBar";
+import ExportButton from "./ui/ExportButton";
+import Segmented from "./ui/Segmented";
+import Badge from "./ui/Badge";
+import IconTile from "./ui/IconTile";
+import Table from "./ui/Table";
+import { formatDisplayName } from "../utils/displayName";
 import { format, parseISO } from "date-fns";
 import toast from "react-hot-toast";
 import Dropdown from "./ui/Dropdown";
@@ -247,6 +257,12 @@ const MyLeavesPanel = ({
   const employeeId = user.employee_id;
 
   const [activeTab, setActiveTab] = useState("Calendar");
+  const [leaveSearch, setLeaveSearch] = useState("");
+  const [leaveStatusFilter, setLeaveStatusFilter] = useState("all");
+  const [leavePage, setLeavePage] = useState(1);
+  const [wfhSearch, setWfhSearch] = useState("");
+  const [wfhStatusFilter, setWfhStatusFilter] = useState("all");
+  const [wfhPage, setWfhPage] = useState(1);
   const [showLeaveForm, setShowLeaveForm] = useState(false);
   const [showWfhForm, setShowWfhForm] = useState(false);
   const [leaveForm, setLeaveForm] = useState({
@@ -729,75 +745,203 @@ const MyLeavesPanel = ({
     return s.size > 0 ? s : null;
   }, [employeeId]);
 
-  return (
-    <div className="space-y-3">
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-3 gap-4">
-        <div>
-          <h1 className="text-lg font-semibold text-slate-900">{title}</h1>
-          <p className="text-slate-500 text-[13px] mt-0.5">{subtitle}</p>
-        </div>
-        <div className="flex gap-2">
-          {activeTab === "My Leaves" && (
-            <Button variant="success" onClick={() => setShowLeaveForm(true)}>
-              <Plus className="w-4 h-4" /> Request Leave
-            </Button>
-          )}
-          {activeTab === "Work From Home" && (
-            <Button
-              onClick={() => setShowWfhForm(true)}
-              className="bg-purple-600 hover:bg-purple-700"
-            >
-              <Plus className="w-4 h-4" /> Request WFH
-            </Button>
-          )}
-        </div>
-      </div>
+  const leaveCounts = useMemo(() => {
+    const valid = allLeaves.filter((l) => l.start_date && l.end_date);
+    return {
+      all: valid.length,
+      approved: valid.filter((l) => (l.status || "pending") === "approved").length,
+      pending: valid.filter((l) => (l.status || "pending") === "pending").length,
+      rejected: valid.filter((l) => (l.status || "pending") === "rejected").length,
+    };
+  }, [allLeaves]);
 
-      {/* Tabs */}
-      <div className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5 w-fit">
-        {TABS.map((tab) => (
-          <button
-            key={tab}
-            onClick={() => setActiveTab(tab)}
-            className={`px-3 py-1.5 text-[13px] font-semibold rounded-md transition-all whitespace-nowrap ${activeTab === tab
-              ? "bg-white text-slate-900 shadow-sm ring-1 ring-slate-200/70"
-              : "text-slate-500 hover:text-slate-800"
-              }`}
-          >
-            {tab === "Work From Home" ? (
-              <span className="flex items-center gap-1.5">
-                <Home className="w-3.5 h-3.5" />
-                WFH
-              </span>
-            ) : tab === "Calendar" ? (
-              <span className="flex items-center gap-1.5">
-                <Calendar className="w-3.5 h-3.5" />
-                {tab}
-              </span>
-            ) : (
-              tab
-            )}
-          </button>
-        ))}
-      </div>
+  const filteredLeaves = useMemo(() => {
+    const q = leaveSearch.trim().toLowerCase();
+    return allLeaves
+      .filter((l) => l.start_date && l.end_date)
+      .filter((l) => {
+        if (leaveStatusFilter !== "all" && (l.status || "pending") !== leaveStatusFilter) return false;
+        if (!q) return true;
+        const typeLabel = getLeaveTypeLabel(l.leave_type).toLowerCase();
+        return (
+          typeLabel.includes(q) ||
+          (l.reason || "").toLowerCase().includes(q) ||
+          (l.approved_by_name || "").toLowerCase().includes(q) ||
+          (l.start_date || "").includes(q)
+        );
+      });
+  }, [allLeaves, leaveStatusFilter, leaveSearch]);
+
+  const wfhCounts = useMemo(() => ({
+    all: myWfh.length,
+    approved: myWfh.filter((w) => (w.status || "pending") === "approved").length,
+    pending: myWfh.filter((w) => (w.status || "pending") === "pending").length,
+    rejected: myWfh.filter((w) => (w.status || "pending") === "rejected").length,
+  }), [myWfh]);
+
+  const filteredWfh = useMemo(() => {
+    const q = wfhSearch.trim().toLowerCase();
+    return myWfh.filter((w) => {
+      if (wfhStatusFilter !== "all" && (w.status || "pending") !== wfhStatusFilter) return false;
+      if (!q) return true;
+      return (
+        "work from home".includes(q) ||
+        (w.reason || "").toLowerCase().includes(q) ||
+        (w.wfh_date || "").includes(q)
+      );
+    });
+  }, [myWfh, wfhStatusFilter, wfhSearch]);
+
+  const wfhUsedThisMonth = useMemo(() => {
+    const prefix = today.slice(0, 7);
+    return myWfh.filter(
+      (w) => (w.wfh_date || "").startsWith(prefix) && (w.status || "pending") === "approved",
+    ).length;
+  }, [myWfh]);
+  const wfhQuota = serverBalances?.wfh?.quota ?? 4;
+  const wfhLeftThisMonth = serverBalances?.wfh?.remaining ?? Math.max(0, wfhQuota - wfhUsedThisMonth);
+  const latestApprovedWfh = useMemo(
+    () => myWfh.find((w) => (w.status || "pending") === "approved"),
+    [myWfh],
+  );
+
+  const exportLeavesExcel = async () => {
+    try {
+      const XLSX = await import("xlsx");
+      const rows = filteredLeaves.map((l) => ({
+        Request: getLeaveTypeLabel(l.leave_type),
+        "Start Date": l.start_date,
+        "End Date": l.end_date,
+        Reason: l.reason || "",
+        "Decided By": l.approved_by_name ? formatDisplayName(l.approved_by_name) : "",
+        Status: l.status || "pending",
+      }));
+      const ws = XLSX.utils.json_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "My Leaves");
+      XLSX.writeFile(wb, `my_leaves_${today}.xlsx`);
+    } catch {
+      toast.error("Failed to export Excel");
+    }
+  };
+
+  const exportWfhExcel = async () => {
+    try {
+      const XLSX = await import("xlsx");
+      const rows = filteredWfh.map((w) => ({
+        Request: "Work from home",
+        Date: w.wfh_date,
+        "End Date": w.end_date || w.wfh_date,
+        Reason: w.reason || "",
+        Status: w.status || "pending",
+      }));
+      const ws = XLSX.utils.json_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "My WFH");
+      XLSX.writeFile(wb, `my_wfh_${today}.xlsx`);
+    } catch {
+      toast.error("Failed to export Excel");
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <Tabs
+        items={[
+          { key: "Calendar", label: "Calendar", icon: Calendar },
+          { key: "My Leaves", label: "My leaves", icon: FileText },
+          { key: "Work From Home", label: "WFH", icon: Home },
+        ]}
+        value={activeTab}
+        onChange={setActiveTab}
+      />
 
       {/* ── My Leaves ── */}
       {activeTab === "My Leaves" && (
         <>
-          {/* Leave balances */}
-          <div className={`grid grid-cols-1 ${balances.length === 2 ? "sm:grid-cols-2" : "sm:grid-cols-3"} gap-3`}>
-            {balances.map(({ type, quota, used, remaining, period }) => (
-              <StatCard
-                key={type}
-                title={getLeaveTypeLabel(type)}
-                value={remaining}
-                unit={`/ ${quota} ${period === "month" ? "this month" : "days left"}`}
-                icon={BALANCE_ICONS[type] || Calendar}
-                tone={BALANCE_TONES[type] || "slate"}
-                hint={`${used} used ${period === "month" ? "this month" : `in ${currentYear}`}`}
-              />
-            ))}
-          </div>
+          <KpiGrid>
+            {balances.map(({ type, quota, used, remaining, period }) => {
+              const isPaid = type === "paid";
+              const tone = isPaid ? "brand" : "amber";
+              const blocks = Math.max(1, Math.min(6, Math.round(quota || 2)));
+              const filled = Math.min(blocks, Math.ceil(remaining || 0));
+              return (
+                <KpiCard
+                  key={type}
+                  icon={BALANCE_ICONS[type] || Calendar}
+                  tone={tone}
+                  title={isPaid ? "Paid leave" : "Floater leave"}
+                  value={remaining}
+                  unit={`of ${quota} ${period === "month" ? "days this month" : "days left"}`}
+                  footer={`${used} used ${period === "month" ? "this month" : `in ${currentYear}`}`}
+                  visual={
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {Array.from({ length: blocks }, (_, idx) => (
+                        <span
+                          key={idx}
+                          className={`h-8 w-5 rounded-md border ${
+                            idx < filled
+                              ? isPaid
+                                ? "bg-brand border-brand"
+                                : "bg-[#C46A00] border-[#C46A00]"
+                              : "bg-white border-line"
+                          }`}
+                        />
+                      ))}
+                    </div>
+                  }
+                />
+              );
+            })}
+
+            <KpiCard
+              icon={FileText}
+              tone="green"
+              title="My requests"
+              value={leaveCounts.all}
+              unit="in total"
+              footer={`${leaveCounts.approved} approved, ${leaveCounts.rejected} rejected, ${leaveCounts.pending} waiting`}
+            />
+          </KpiGrid>
+
+          <Toolbar
+            right={
+              <>
+                <ExportButton
+                  variant="icon"
+                  size="md"
+                  onClick={exportLeavesExcel}
+                  disabled={filteredLeaves.length === 0}
+                  title="Download leaves as Excel (.xlsx)"
+                />
+                <Segmented
+                  value={leaveStatusFilter}
+                  onChange={(v) => { setLeaveStatusFilter(v); setLeavePage(1); }}
+                  items={[
+                    { key: "all", label: "All", count: leaveCounts.all },
+                    { key: "approved", label: "Approved", count: leaveCounts.approved },
+                    { key: "pending", label: "Pending", count: leaveCounts.pending },
+                    { key: "rejected", label: "Rejected", count: leaveCounts.rejected },
+                  ]}
+                />
+              </>
+            }
+          >
+            <SearchBar
+              value={leaveSearch}
+              onChange={(v) => { setLeaveSearch(v); setLeavePage(1); }}
+              placeholder="Search my requests..."
+              width="w-full sm:w-[240px]"
+            />
+            <button
+              type="button"
+              onClick={() => setShowLeaveForm(true)}
+              className="inline-flex h-[37px] items-center gap-1.5 rounded-control bg-brand px-3.5 text-[13.5px] font-semibold text-white hover:bg-brand-dark transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <Plus className="h-4 w-4" strokeWidth={2} />
+              <span>Request leave</span>
+            </button>
+          </Toolbar>
 
           {/* New leave request modal */}
           {showLeaveForm && (
@@ -1169,155 +1313,130 @@ const MyLeavesPanel = ({
           )
           }
 
-          {
-            isLoading ? (
-              <div className="text-center py-12 text-slate-400 animate-pulse">
-                Loading...
-              </div>
-            ) : allLeaves.length === 0 ? (
-              <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center">
-                <Calendar className="w-12 h-12 text-slate-300 mx-auto mb-4" />
-                <p className="text-slate-500 font-medium">No leave records</p>
-                <p className="text-sm text-slate-400 mt-1">
-                  Click "Request Leave" to submit a new request.
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {allLeaves
-                  .filter((leave) => leave.start_date && leave.end_date)
-                  .map((leave) => {
-                    const status = leave.status || "pending";
-                    const modifiable = canModify(leave);
-                    const isEditing = editingLeave?.leave_id === leave.leave_id;
-                    return (
-                      <div
-                        key={leave.leave_id}
-                        className={`bg-white rounded-xl border shadow-sm p-4 transition-colors ${isEditing ? "border-blue-300" : "border-slate-200/60"}`}
+          <Table
+            loading={isLoading}
+            data={filteredLeaves}
+            currentPage={leavePage}
+            pageSize={10}
+            onPageChange={setLeavePage}
+            emptyState={{
+              title: "No leave requests",
+              description: "Click \"Request leave\" to submit a new request.",
+            }}
+            columns={[
+              {
+                key: "request",
+                label: "Request",
+                width: "w-[18%]",
+                render: (_, leave) => (
+                  <div className="flex items-center gap-2.5">
+                    <IconTile
+                      icon={leave.leave_type === "floater" ? Star : Calendar}
+                      tone={leave.leave_type === "floater" ? "amber" : "brand"}
+                      soft
+                    />
+                    <span className="font-semibold text-ink text-[13px] truncate">
+                      {leave.leave_type === "floater" ? "Floater leave" : "Paid leave"}
+                    </span>
+                  </div>
+                ),
+              },
+              {
+                key: "dates",
+                label: "Dates",
+                width: "w-[16%]",
+                render: (_, leave) => {
+                  const s = format(parseISO(leave.start_date), "d MMM yyyy");
+                  const e = format(parseISO(leave.end_date), "d MMM yyyy");
+                  return (
+                    <span className="font-semibold text-ink text-[13px] tabular-nums">
+                      {leave.start_date === leave.end_date ? s : `${format(parseISO(leave.start_date), "d MMM")} – ${e}`}
+                    </span>
+                  );
+                },
+              },
+              {
+                key: "duration",
+                label: "Duration",
+                width: "w-[17%]",
+                render: (_, leave) => {
+                  if (leave.is_half_day || leave.leave_type === "first_half" || leave.leave_type === "second_half") {
+                    const slot = leave.half_day_slot === "first_half" || leave.leave_type === "first_half" ? "first half" : "second half";
+                    return <span className="text-[13px] text-ink">Half day, {slot}</span>;
+                  }
+                  const days = getWorkingDayCount(leave.start_date, leave.end_date);
+                  return (
+                    <span className="text-[13px] text-ink">
+                      {days} day{days !== 1 ? "s" : ""}
+                    </span>
+                  );
+                },
+              },
+              {
+                key: "reason",
+                label: "Reason",
+                width: "w-[22%]",
+                render: (_, leave) => (
+                  <span className="block truncate text-[13px] text-ink">
+                    {leave.reason || "—"}
+                  </span>
+                ),
+              },
+              {
+                key: "decided_by",
+                label: "Decided by",
+                width: "w-[13%]",
+                render: (_, leave) => (
+                  <span className="text-[13px] text-muted truncate block">
+                    {leave.approved_by_name ? formatDisplayName(leave.approved_by_name) : "Not shown"}
+                  </span>
+                ),
+              },
+              {
+                key: "status",
+                label: "Status",
+                width: "w-[10%]",
+                render: (_, leave) => {
+                  const status = leave.status || "pending";
+                  const tone = status === "approved" ? "green" : status === "rejected" ? "red" : "amber";
+                  return (
+                    <Badge tone={tone} size="md" className="capitalize">
+                      {status}
+                    </Badge>
+                  );
+                },
+              },
+              {
+                key: "actions",
+                label: "Actions",
+                align: "right",
+                width: "w-[8%]",
+                render: (_, leave) => {
+                  if (!canModify(leave)) return null;
+                  return (
+                    <div className="inline-flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => handleEditOpen(leave)}
+                        className="p-1.5 rounded-lg text-muted hover:bg-surface-head hover:text-brand transition-colors cursor-pointer"
+                        title="Edit leave request"
                       >
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-4">
-                            <div
-                              className={`p-2 rounded-lg ${status === "approved" ? "bg-emerald-50" : status === "rejected" ? "bg-red-50" : "bg-amber-50"}`}
-                            >
-                              {status === "approved" && (
-                                <CheckCircle className="w-5 h-5 text-emerald-600" />
-                              )}
-                              {status === "rejected" && (
-                                <XCircle className="w-5 h-5 text-red-500" />
-                              )}
-                              {status === "pending" && (
-                                <Clock className="w-5 h-5 text-amber-600" />
-                              )}
-                            </div>
-                            <div>
-                              <div className="flex items-center gap-2">
-                                <p className="font-medium text-slate-800">
-                                  {getLeaveTypeLabel(leave.leave_type)}
-                                </p>
-                                {leave.flagged && (
-                                  <OverLimitHoverCard leave={leave} allLeaves={allLeaves} employeeType={user.employee_type} />
-                                )}
-                                {leave.is_emergency && (
-                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-red-100 text-red-700 border border-red-200">
-                                    <span className="h-1.5 w-1.5 rounded-full bg-red-600"></span>
-                                    Emergency Leave
-                                  </span>
-                                )}
-                              </div>
-                              <p className="text-xs text-slate-400">
-                                {leave.is_half_day ? (
-                                  <>
-                                    {format(
-                                      parseISO(leave.start_date),
-                                      "MMM dd, yyyy",
-                                    )}{" "}
-                                    (0.5 day —{" "}
-                                    {leave.half_day_slot === "first_half"
-                                      ? "First Half"
-                                      : "Second Half"}
-                                    )
-                                  </>
-                                ) : (
-                                  <>
-                                    {format(parseISO(leave.start_date), "MMM dd")}{" "}
-                                    —{" "}
-                                    {format(
-                                      parseISO(leave.end_date),
-                                      "MMM dd, yyyy",
-                                    )}{" "}
-                                    (
-                                    {getWorkingDayCount(
-                                      leave.start_date,
-                                      leave.end_date,
-                                    )}{" "}
-                                    day
-                                    {getWorkingDayCount(
-                                      leave.start_date,
-                                      leave.end_date,
-                                    ) !== 1
-                                      ? "s"
-                                      : ""}
-                                    )
-                                  </>
-                                )}
-                                {leave.reason && ` • ${leave.reason}`}
-                              </p>
-                              {(leave.approval_remark || leave.approved_by_name) && (
-                                <p className="text-xs text-slate-500 mt-0.5">
-                                  {leave.approval_remark &&
-                                    `Approval remark: ${leave.approval_remark}`}
-                                  {/* Anyone managing a project this person is on can decide, so
-                            name the decider rather than leaving it to be guessed. */}
-                                  {leave.approved_by_name && (
-                                    <span className={leave.approval_remark ? "ml-1" : ""}>
-                                      {leave.approval_remark ? "— " : ""}
-                                      {status === "rejected"
-                                        ? "Rejected"
-                                        : "Actioned"} by {leave.approved_by_name}
-                                    </span>
-                                  )}
-                                </p>
-                              )}
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <span
-                              className={`px-2.5 py-0.5 rounded-full text-xs font-medium border capitalize ${STATUS_STYLES[status]}`}
-                            >
-                              {status}
-                            </span>
-                            {modifiable && (
-                              <>
-                                <button
-                                  onClick={() =>
-                                    isEditing
-                                      ? setEditingLeave(null)
-                                      : handleEditOpen(leave)
-                                  }
-                                  className="p-1.5 rounded-lg text-slate-400 hover:bg-blue-50 hover:text-blue-600 transition-colors"
-                                  title="Edit leave request"
-                                >
-                                  <Pencil className="w-4 h-4" />
-                                </button>
-                                <button
-                                  onClick={() => handleDelete(leave)}
-                                  disabled={deleteLeaveMutation.isPending}
-                                  className="p-1.5 rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-500 transition-colors disabled:opacity-50"
-                                  title="Delete leave request"
-                                >
-                                  <Trash2 className="w-4 h-4" />
-                                </button>
-                              </>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-              </div>
-            )
-          }
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(leave)}
+                        disabled={deleteLeaveMutation.isPending}
+                        className="rounded-lg border border-line bg-white px-2.5 py-1 text-[12px] font-semibold text-ink hover:bg-rose-50 hover:text-[#B01732] hover:border-rose-200 transition-colors cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  );
+                },
+              },
+            ]}
+          />
         </>
       )}
 
@@ -1465,106 +1584,194 @@ const MyLeavesPanel = ({
               </Modal>
             )}
 
-            {myWfh.length === 0 ? (
-              <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center">
-                <Home className="w-12 h-12 text-slate-300 mx-auto mb-4" />
-                <p className="text-slate-500 font-medium">No WFH requests</p>
-                <p className="text-sm text-slate-400 mt-1">
-                  Click "Request WFH" to apply in advance.
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {myWfh.map((w) => {
-                  const status = w.status || "pending";
-                  const modifiable = canModifyWfh(w);
-                  const isEditing = editingWfh?.id === w.id;
-                  return (
-                    <div
-                      key={w.id}
-                      className={`bg-white rounded-xl border shadow-sm p-4 flex items-center justify-between transition-colors ${isEditing ? "border-blue-300" : "border-slate-200/60"}`}
-                    >
-                      <div className="flex items-center gap-4">
-                        <div
-                          className={`p-2 rounded-lg ${status === "approved" ? "bg-purple-50" : status === "rejected" ? "bg-red-50" : "bg-amber-50"}`}
-                        >
-                          {status === "approved" && (
-                            <CheckCircle className="w-5 h-5 text-purple-600" />
-                          )}
-                          {status === "rejected" && (
-                            <XCircle className="w-5 h-5 text-red-500" />
-                          )}
-                          {status === "pending" && (
-                            <Clock className="w-5 h-5 text-amber-600" />
-                          )}
-                        </div>
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <p className="font-medium text-slate-800">
-                              Work From Home
-                            </p>
-                            {w.flagged && (
-                              <div className="relative group flex items-center">
-                                <span className="inline-flex items-center justify-center h-4 w-4 rounded-full bg-orange-100 text-orange-600 border border-orange-200 cursor-help">
-                                  <AlertTriangle className="w-2.5 h-2.5" />
-                                </span>
-                                <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 hidden group-hover:block px-2 py-1 bg-white text-slate-700 shadow border border-slate-100 text-xs rounded whitespace-nowrap z-50">
-                                  Over limit
-                                </div>
-                              </div>
-                            )}
-                          </div>
-                          <p className="text-xs text-slate-400">
-                            {w.end_date && w.end_date !== w.wfh_date
-                              ? `${format(new Date(w.wfh_date + "T00:00:00"), "MMM dd")} — ${format(new Date(w.end_date + "T00:00:00"), "MMM dd, yyyy")}`
-                              : format(
-                                new Date(w.wfh_date + "T00:00:00"),
-                                "MMM dd, yyyy",
-                              )}
-                            {w.reason && ` • ${w.reason}`}
-                          </p>
-                          {w.remark && (
-                            <p className="text-xs text-slate-500 mt-0.5">
-                              Remark: {w.remark}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span
-                          className={`px-2.5 py-0.5 rounded-full text-xs font-medium border capitalize ${STATUS_STYLES[status]}`}
-                        >
+            <KpiGrid>
+              <KpiCard
+                icon={Home}
+                tone="violet"
+                title="Left this month"
+                value={wfhLeftThisMonth}
+                unit={`of ${wfhQuota} days`}
+                footer={`${wfhUsedThisMonth} used in ${format(now, "MMMM")}`}
+                visual={
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {Array.from({ length: Math.min(6, wfhQuota) }, (_, idx) => (
+                      <span
+                        key={idx}
+                        className={`h-8 w-5 rounded-md border ${
+                          idx < Math.min(wfhQuota, wfhLeftThisMonth)
+                            ? "bg-[#6D45DB] border-[#6D45DB]"
+                            : "bg-white border-line"
+                        }`}
+                      />
+                    ))}
+                  </div>
+                }
+              />
+              <KpiCard
+                icon={CheckCircle}
+                tone="green"
+                title="Approved"
+                value={wfhCounts.approved}
+                unit="requests"
+                footer={
+                  latestApprovedWfh?.wfh_date
+                    ? `Latest is ${format(new Date(latestApprovedWfh.wfh_date + "T00:00:00"), "d MMM")}`
+                    : "No approved WFH yet"
+                }
+              />
+              <KpiCard
+                icon={Clock}
+                tone="amber"
+                title="Waiting"
+                value={wfhCounts.pending}
+                unit="requests"
+                footer="Dates that have passed are marked"
+              />
+            </KpiGrid>
+
+            <Toolbar
+              right={
+                <>
+                  <ExportButton
+                    variant="icon"
+                    size="md"
+                    onClick={exportWfhExcel}
+                    disabled={filteredWfh.length === 0}
+                    title="Download WFH requests as Excel (.xlsx)"
+                  />
+                  <Segmented
+                    value={wfhStatusFilter}
+                    onChange={(v) => { setWfhStatusFilter(v); setWfhPage(1); }}
+                    items={[
+                      { key: "all", label: "All", count: wfhCounts.all },
+                      { key: "approved", label: "Approved", count: wfhCounts.approved },
+                      { key: "pending", label: "Pending", count: wfhCounts.pending },
+                      { key: "rejected", label: "Rejected", count: wfhCounts.rejected },
+                    ]}
+                  />
+                </>
+              }
+            >
+              <SearchBar
+                value={wfhSearch}
+                onChange={(v) => { setWfhSearch(v); setWfhPage(1); }}
+                placeholder="Search my requests..."
+                width="w-full sm:w-[240px]"
+              />
+              <button
+                type="button"
+                onClick={() => setShowWfhForm(true)}
+                className="inline-flex h-[37px] items-center gap-1.5 rounded-control bg-brand px-3.5 text-[13.5px] font-semibold text-white hover:bg-brand-dark transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <Plus className="h-4 w-4" strokeWidth={2} />
+                <span>Request WFH</span>
+              </button>
+            </Toolbar>
+
+            <Table
+              data={filteredWfh}
+              currentPage={wfhPage}
+              pageSize={10}
+              onPageChange={setWfhPage}
+              emptyState={{
+                title: "No WFH requests",
+                description: "Click \"Request WFH\" to apply in advance.",
+              }}
+              columns={[
+                {
+                  key: "request",
+                  label: "Request",
+                  width: "w-[22%]",
+                  render: () => (
+                    <div className="flex items-center gap-2.5">
+                      <IconTile icon={Home} tone="violet" soft />
+                      <span className="font-semibold text-ink text-[13px]">
+                        Work from home
+                      </span>
+                    </div>
+                  ),
+                },
+                {
+                  key: "dates",
+                  label: "Dates",
+                  width: "w-[17%]",
+                  render: (_, w) => (
+                    <span className="font-semibold text-ink text-[13px] tabular-nums">
+                      {w.end_date && w.end_date !== w.wfh_date
+                        ? `${format(new Date(w.wfh_date + "T00:00:00"), "d MMM")} – ${format(new Date(w.end_date + "T00:00:00"), "d MMM yyyy")}`
+                        : format(new Date(w.wfh_date + "T00:00:00"), "d MMM yyyy")}
+                    </span>
+                  ),
+                },
+                {
+                  key: "duration",
+                  label: "Duration",
+                  width: "w-[13%]",
+                  render: (_, w) => {
+                    const days = w.end_date && w.end_date !== w.wfh_date
+                      ? getWorkingDayCount(w.wfh_date, w.end_date)
+                      : 1;
+                    return (
+                      <span className="text-[13px] text-ink">
+                        {days} day{days !== 1 ? "s" : ""}
+                      </span>
+                    );
+                  },
+                },
+                {
+                  key: "reason",
+                  label: "Reason",
+                  width: "w-[26%]",
+                  render: (_, w) => (
+                    <span className="block truncate text-[13px] text-ink">
+                      {w.reason || "—"}
+                    </span>
+                  ),
+                },
+                {
+                  key: "status",
+                  label: "Status",
+                  width: "w-[14%]",
+                  render: (_, w) => {
+                    const status = w.status || "pending";
+                    const tone = status === "approved" ? "green" : status === "rejected" ? "red" : "amber";
+                    const passed = status === "pending" && w.wfh_date && w.wfh_date < today;
+                    return (
+                      <div className="flex flex-col items-start gap-1">
+                        <Badge tone={tone} size="md" className="capitalize">
                           {status}
-                        </span>
-                        {modifiable && (
-                          <>
-                            <button
-                              onClick={() =>
-                                isEditing
-                                  ? setEditingWfh(null)
-                                  : handleWfhEditOpen(w)
-                              }
-                              className="p-1.5 rounded-lg text-slate-400 hover:bg-blue-50 hover:text-blue-600 transition-colors"
-                              title="Edit WFH request"
-                            >
-                              <Pencil className="w-4 h-4" />
-                            </button>
-                            <button
-                              onClick={() => handleWfhDelete(w)}
-                              disabled={deleteWfhMutation.isPending}
-                              className="p-1.5 rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-500 transition-colors disabled:opacity-50"
-                              title="Delete WFH request"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          </>
+                        </Badge>
+                        {passed && (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#C46A00]">
+                            <AlertTriangle className="h-3 w-3 shrink-0" />
+                            Date has passed
+                          </span>
                         )}
                       </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
+                    );
+                  },
+                },
+                {
+                  key: "actions",
+                  label: "Actions",
+                  align: "right",
+                  width: "w-[8%]",
+                  render: (_, w) => {
+                    if (!canModifyWfh(w)) return null;
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => handleWfhDelete(w)}
+                        disabled={deleteWfhMutation.isPending}
+                        className="rounded-lg border border-line bg-white px-2.5 py-1 text-[12px] font-semibold text-ink hover:bg-rose-50 hover:text-[#B01732] hover:border-rose-200 transition-colors cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                    );
+                  },
+                },
+              ]}
+            />
           </>
         )
       }

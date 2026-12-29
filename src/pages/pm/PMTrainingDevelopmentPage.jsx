@@ -1,23 +1,17 @@
-import { useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { ClipboardCheck, Eye, Users } from "lucide-react";
-import { assessmentApi } from "../../services/api";
+import { ClipboardCheck, Eye, Users2 } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
 import MyAssessmentsPanel from "../../components/training/MyAssessmentsPanel";
 import ResultsAnalyticsTab from "../../components/training/ResultsAnalyticsTab";
-import { ui } from "../../components/training/trainingStyles";
-
-const VIEWS = [
-  { value: "team", label: "Team progress", icon: Users },
-  { value: "mine", label: "My assessments", icon: ClipboardCheck },
-];
+import Badge from "../../components/ui/Badge";
+import Tabs from "../../components/ui/Tabs";
+import { assessmentApi } from "../../services/api";
 
 /**
- * PM / Team Lead → "Training & Development" (view-only).
- *
- *  - Team progress: scores, integrity flags, proctoring logs and video for the people in the
- *    caller's own project hierarchy. The backend filters the rows (never the caller or peers),
- *    so this screen has no create / assign / retest / extend / remind actions.
- *  - My assessments: the PM's own assigned tests (same panel employees use).
+ * Training and Development for project managers and team leads.
+ *  - Team progress: scores, alerts and recordings of the people on their own
+ *    projects. The server picks the people, and nothing can be changed here.
+ *  - My assessments: the tests assigned to them, as employees see them.
  */
 export default function PMTrainingDevelopmentPage() {
   const [params, setParams] = useSearchParams();
@@ -38,50 +32,24 @@ export default function PMTrainingDevelopmentPage() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-[1280px] px-4 sm:px-6 py-6 space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold text-slate-900">Training &amp; Development</h1>
-          <p className="text-sm text-slate-500 mt-1">
-            {view === "team"
-              ? "Assessment progress and proctoring logs for the people on your teams."
-              : "Tests assigned to you and your own results."}
-          </p>
-        </div>
-
-        <div className={ui.segment} role="tablist" aria-label="Training and development views">
-          {VIEWS.map((v) => {
-            const active = view === v.value;
-            const Icon = v.icon;
-            return (
-              <button
-                key={v.value}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setView(v.value)}
-                className={ui.segmentItem(active)}
-              >
-                <Icon className="h-4 w-4" strokeWidth={1.75} />
-                {v.label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
+    <div className="space-y-4">
+      <Tabs
+        items={[
+          { key: "team", label: "Team progress", icon: Users2 },
+          { key: "mine", label: "My assessments", icon: ClipboardCheck },
+        ]}
+        value={view}
+        onChange={setView}
+        right={
+          view === "team" && (
+            <Badge icon={Eye} title="HR assigns tests, gives retests and extends deadlines">
+              View only
+            </Badge>
+          )
+        }
+      />
       {view === "team" ? (
-        <>
-          <div className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[12.5px] text-slate-600">
-            <Eye className="h-3.5 w-3.5 text-slate-400" />
-            View-only. Contact HR to assign tests, grant retests or extend deadlines.
-          </div>
-          <ResultsAnalyticsTab
-            readOnly
-            assessments={filters?.assessments || []}
-            clusters={filters?.clusters || []}
-          />
-        </>
+        <ResultsAnalyticsTab readOnly assessments={filters?.assessments || []} clusters={filters?.clusters || []} />
       ) : (
         <MyAssessmentsPanel />
       )}

@@ -58,46 +58,48 @@ function parseDateInput(val, type = "date") {
   return null;
 }
 
+// The design has one calendar look: brand blue. "purple" marks work from home and
+// "red" marks an error or an emergency leave.
 const ACCENT_STYLES = {
   emerald: {
-    selected: "bg-emerald-600 text-white font-semibold shadow-md shadow-emerald-600/30",
-    inRangeBg: "bg-emerald-100/70",
-    inRangeText: "text-emerald-900",
-    today: "bg-emerald-50 text-emerald-700 font-semibold",
-    triggerOpen: "border-emerald-500 ring-4 ring-emerald-500/15 bg-white text-slate-900 font-medium",
-    iconOpen: "text-emerald-600",
+    selected: "bg-brand text-white font-semibold",
+    inRangeBg: "bg-brand-soft",
+    inRangeText: "text-brand-dark",
+    today: "bg-brand-soft text-brand-dark font-semibold",
+    triggerOpen: "border-brand ring-[3px] ring-brand/20 bg-white text-ink",
+    iconOpen: "text-brand",
   },
   purple: {
-    selected: "bg-purple-600 text-white font-semibold shadow-md shadow-purple-600/30",
-    inRangeBg: "bg-purple-100/70",
-    inRangeText: "text-purple-900",
-    today: "bg-purple-50 text-purple-700 font-semibold",
-    triggerOpen: "border-purple-500 ring-4 ring-purple-500/15 bg-white text-slate-900 font-medium",
-    iconOpen: "text-purple-600",
+    selected: "bg-violet-600 text-white font-semibold",
+    inRangeBg: "bg-violet-50",
+    inRangeText: "text-violet-700",
+    today: "bg-violet-50 text-violet-700 font-semibold",
+    triggerOpen: "border-brand ring-[3px] ring-brand/20 bg-white text-ink",
+    iconOpen: "text-brand",
   },
   indigo: {
-    selected: "bg-indigo-600 text-white font-semibold shadow-md shadow-indigo-600/30",
-    inRangeBg: "bg-indigo-100/70",
-    inRangeText: "text-indigo-900",
-    today: "bg-indigo-50 text-indigo-700 font-semibold",
-    triggerOpen: "border-indigo-500 ring-4 ring-indigo-500/15 bg-white text-slate-900 font-medium",
-    iconOpen: "text-indigo-600",
+    selected: "bg-brand text-white font-semibold",
+    inRangeBg: "bg-brand-soft",
+    inRangeText: "text-brand-dark",
+    today: "bg-brand-soft text-brand-dark font-semibold",
+    triggerOpen: "border-brand ring-[3px] ring-brand/20 bg-white text-ink",
+    iconOpen: "text-brand",
   },
   blue: {
-    selected: "bg-blue-600 text-white font-semibold shadow-md shadow-blue-600/30",
-    inRangeBg: "bg-blue-100/70",
-    inRangeText: "text-blue-900",
-    today: "bg-blue-50 text-blue-700 font-semibold",
-    triggerOpen: "border-blue-500 ring-4 ring-blue-500/15 bg-white text-slate-900 font-medium",
-    iconOpen: "text-blue-600",
+    selected: "bg-brand text-white font-semibold",
+    inRangeBg: "bg-brand-soft",
+    inRangeText: "text-brand-dark",
+    today: "bg-brand-soft text-brand-dark font-semibold",
+    triggerOpen: "border-brand ring-[3px] ring-brand/20 bg-white text-ink",
+    iconOpen: "text-brand",
   },
   red: {
-    selected: "bg-red-700 text-white font-semibold shadow-md shadow-red-700/30",
-    inRangeBg: "bg-red-100/70",
-    inRangeText: "text-red-900",
-    today: "bg-red-50 text-red-700 font-semibold",
-    triggerOpen: "border-red-500 ring-4 ring-red-500/15 bg-white text-slate-900 font-medium",
-    iconOpen: "text-red-600",
+    selected: "bg-[#D12F49] text-white font-semibold",
+    inRangeBg: "bg-rose-50",
+    inRangeText: "text-[#A3142D]",
+    today: "bg-rose-50 text-[#A3142D] font-semibold",
+    triggerOpen: "border-brand ring-[3px] ring-brand/20 bg-white text-ink",
+    iconOpen: "text-brand",
   },
 };
 ACCENT_STYLES.success = ACCENT_STYLES.emerald;
@@ -170,7 +172,7 @@ export default function DatePicker({
     if (!containerRef.current) return;
     const rect = containerRef.current.getBoundingClientRect();
     const popoverHeight = type === "month" ? 220 : 320;
-    const popoverWidth = type === "month" ? 250 : 292;
+    const popoverWidth = type === "month" ? 224 : 256;
     const spaceBelow = window.innerHeight - rect.bottom;
 
     let top;
@@ -340,23 +342,23 @@ export default function DatePicker({
     const isWeekType = type === "week";
 
     return (
-      <div className={isWeekType ? "w-[296px]" : "w-[260px]"}>
+      <div className={isWeekType ? "w-[256px]" : "w-[224px]"}>
         {/* Header */}
         <div className="flex items-center justify-between mb-3">
           <button
             type="button"
             onClick={() => setCurrentView(subMonths(currentView, 1))}
-            className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-400 hover:text-slate-700 transition-colors focus:outline-none"
+            className="grid h-8 w-8 place-items-center rounded-control-sm border border-line bg-white text-ink transition-colors hover:bg-surface-head"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
-          <span className="text-[14px] font-semibold text-slate-800 tracking-tight">
+          <span className="text-[13px] font-semibold text-ink">
             {format(currentView, "MMMM yyyy")}
           </span>
           <button
             type="button"
             onClick={() => setCurrentView(addMonths(currentView, 1))}
-            className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-400 hover:text-slate-700 transition-colors focus:outline-none"
+            className="grid h-8 w-8 place-items-center rounded-control-sm border border-line bg-white text-ink transition-colors hover:bg-surface-head"
           >
             <ChevronRight className="w-4 h-4" />
           </button>
@@ -364,7 +366,7 @@ export default function DatePicker({
 
         {/* Instructions indicator for range mode */}
         {type === "range" && (
-          <div className="mb-2 text-center text-[11px] font-medium text-slate-500 bg-slate-50 py-1 rounded-md border border-slate-100">
+          <div className="mb-2 text-center text-[11.5px] font-medium text-muted bg-surface py-[5px] rounded-md border border-line-soft">
             {!rangeStart
               ? "Select start date"
               : !rangeEnd
@@ -376,14 +378,14 @@ export default function DatePicker({
         {/* Weekdays */}
         <div className={`grid ${isWeekType ? "grid-cols-8" : "grid-cols-7"} mb-2`}>
           {isWeekType && (
-            <div className="text-center text-[10px] font-semibold text-slate-400 uppercase tracking-wider border-r border-slate-100 pr-1 mr-1">
+            <div className="text-center text-[11px] font-medium text-muted border-r border-slate-100 pr-1 mr-1">
               Wk
             </div>
           )}
           {weekDays.map((wd) => (
             <div
               key={wd}
-              className="text-center text-[10px] font-semibold text-slate-400 uppercase tracking-wider"
+              className="text-center text-[11px] font-medium text-muted"
             >
               {wd}
             </div>
@@ -413,7 +415,7 @@ export default function DatePicker({
                             type="button"
                             onClick={() => handleSelectDate(addDays(cloneDay, 4))}
                             onMouseEnter={() => setHoverDate(addDays(cloneDay, 4))}
-                            className={`w-7 h-7 flex justify-center items-center rounded-md ${isWeekSelected ? accent.selected : (isWeekHovered ? "bg-slate-100 text-slate-900" : "text-slate-400")} text-[11px] font-semibold transition-colors focus:outline-none`}
+                            className={`w-7 h-7 flex justify-center items-center rounded-md ${isWeekSelected ? accent.selected : (isWeekHovered ? "bg-slate-100 text-slate-900" : "text-slate-400")} text-[8.8px] font-semibold transition-colors focus:outline-none`}
                          >
                             {wNum}
                          </button>
@@ -468,8 +470,8 @@ export default function DatePicker({
                     type="button"
                     disabled={disabled}
                     onClick={() => handleSelectDate(cloneDay)}
-                    className={`w-8 h-8 flex items-center justify-center rounded-full text-[13px] transition-all focus:outline-none ${disabled
-                        ? "text-slate-300 cursor-not-allowed bg-transparent hover:bg-transparent"
+                    className={`w-8 h-8 flex items-center justify-center rounded-full text-[12.5px] font-medium transition-colors ${disabled
+                        ? "text-[#A9B0C6] cursor-not-allowed bg-transparent hover:bg-transparent"
                         : (type !== "week" && (rStart || rEnd)) || isSelected
                           ? accent.selected
                           : inRange || isHoveredRow
@@ -477,8 +479,8 @@ export default function DatePicker({
                             : isToday
                               ? accent.today
                               : isCurrentMonth
-                                ? "text-slate-700 hover:bg-slate-200 hover:text-slate-900"
-                                : "text-slate-300 hover:bg-slate-100"
+                                ? "text-ink hover:bg-surface-head"
+                                : "text-faint hover:bg-surface-head"
                       }`}
                   >
                     {format(cloneDay, "d")}
@@ -507,17 +509,17 @@ export default function DatePicker({
           <button
             type="button"
             onClick={() => setCurrentView(subYears(currentView, 1))}
-            className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-400 hover:text-slate-700 transition-colors focus:outline-none"
+            className="grid h-8 w-8 place-items-center rounded-control-sm border border-line bg-white text-ink transition-colors hover:bg-surface-head"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
-          <span className="text-[14px] font-semibold text-slate-800 tracking-tight">
+          <span className="text-[13px] font-semibold text-ink">
             {format(currentView, "yyyy")}
           </span>
           <button
             type="button"
             onClick={() => setCurrentView(addYears(currentView, 1))}
-            className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-400 hover:text-slate-700 transition-colors focus:outline-none"
+            className="grid h-8 w-8 place-items-center rounded-control-sm border border-line bg-white text-ink transition-colors hover:bg-surface-head"
           >
             <ChevronRight className="w-4 h-4" />
           </button>
@@ -535,9 +537,9 @@ export default function DatePicker({
                 key={m}
                 type="button"
                 onClick={() => handleSelectMonth(i)}
-                className={`py-2 text-[13px] rounded-xl transition-all focus:outline-none ${isSelected
+                className={`py-2 text-[12.5px] font-medium rounded-[8px] transition-colors ${isSelected
                     ? accent.selected
-                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                    : "text-ink hover:bg-surface-head"
                   }`}
               >
                 {m}
@@ -595,21 +597,21 @@ export default function DatePicker({
         <button
           type="button"
           onClick={handleToggleOpen}
-          className={`w-full h-9 pl-9 pr-3 rounded-lg border text-[13px] text-left transition-all shadow-sm focus:outline-none flex items-center justify-between ${error
-              ? "border-red-400 bg-red-50 text-red-700 focus:ring-4 focus:ring-red-500/10"
+          className={`w-full h-[37px] pl-[34px] pr-[11px] rounded-control border text-[13px] text-left transition-colors flex items-center justify-between ${error
+              ? "border-[#D12F49] bg-rose-50 text-[#A3142D]"
               : isOpen
                 ? accent.triggerOpen
-                : "border-slate-200 bg-white hover:border-slate-300 text-slate-700 hover:text-slate-900"
+                : "border-line bg-white hover:bg-surface text-ink"
             }`}
           {...props}
         >
           <div
-            className={`absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none transition-colors ${isOpen ? accent.iconOpen : "text-slate-400"
+            className={`absolute left-[11px] top-1/2 -translate-y-1/2 pointer-events-none transition-colors ${isOpen ? accent.iconOpen : "text-brand"
               }`}
           >
-            <CalendarIcon className="w-4 h-4" />
+            <CalendarIcon className="w-[14px] h-[14px]" />
           </div>
-          <span className={displayValue ? "" : "text-slate-400"}>
+          <span className={displayValue ? "truncate" : "truncate text-muted"}>
             {displayValue ||
               placeholder ||
               (type === "range"
@@ -635,7 +637,7 @@ export default function DatePicker({
               left: `${popoverPos.left}px`,
               zIndex: 99999,
             }}
-            className="p-4 bg-white/95 backdrop-blur-xl border border-slate-200/80 rounded-2xl shadow-[0_16px_48px_-12px_rgba(0,0,0,0.18)] animate-in fade-in zoom-in-95 duration-150"
+            className="p-4 bg-white border border-line rounded-2xl shadow-pop animate-scale-in"
           >
             {type === "month" ? renderMonths() : renderDays()}
           </div>,

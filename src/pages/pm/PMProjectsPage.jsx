@@ -44,7 +44,7 @@ const PMProjectsPage = () => {
 
       {scopedProjects.length === 0 ? (
         <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center">
-          <Layers className="w-12 h-12 mx-auto text-slate-300 mb-4" />
+          <Layers className="w-12 h-12 mx-auto text-slate-400 mb-4" />
           <h3 className="text-lg font-semibold text-slate-700 mb-2">
             No Projects Assigned
           </h3>
@@ -61,7 +61,7 @@ const PMProjectsPage = () => {
             >
               <div className="flex items-start justify-between mb-4">
                 <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-xl bg-blue-600 flex items-center justify-center shadow-lg shadow-blue-200">
+                  <div className="w-12 h-12 rounded-xl bg-brand flex items-center justify-center shadow-lg shadow-blue-200">
                     <FolderTree className="w-6 h-6 text-white" />
                   </div>
                   <div>

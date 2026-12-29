@@ -161,7 +161,7 @@ export default function ModuleSectionCard({
       {/* Header — number, title, delete */}
       <div className="flex items-center gap-3 border-b border-slate-100 py-3 pl-3 pr-3">
         <GripVertical
-          className="h-4 w-4 shrink-0 cursor-move text-slate-300"
+          className="h-4 w-4 shrink-0 cursor-move text-slate-400"
           strokeWidth={1.5}
           aria-hidden="true"
         />
@@ -334,7 +334,7 @@ export default function ModuleSectionCard({
                       type="button"
                       onClick={handleAddDocument}
                       disabled={!docTitle.trim() || !docUrl.trim()}
-                      className="inline-flex h-8 items-center rounded-lg bg-slate-900 px-3 text-[13px] font-medium text-white transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
+                      className="inline-flex h-8 items-center rounded-control-sm bg-slate-900 px-3 text-[13px] font-medium text-white transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       Attach
                     </button>
@@ -461,7 +461,7 @@ export default function ModuleSectionCard({
                             <CheckCircle2 className="h-[18px] w-[18px] text-emerald-600" strokeWidth={1.5} />
                           ) : (
                             <Circle
-                              className="h-[18px] w-[18px] text-slate-300 transition-colors hover:text-slate-500"
+                              className="h-[18px] w-[18px] text-slate-400 transition-colors hover:text-slate-500"
                               strokeWidth={1.5}
                             />
                           )}

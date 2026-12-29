@@ -16,8 +16,8 @@ export default function TimingTab() {
   if (isLoading && !data) {
     return (
       <div className="h-56 flex flex-col items-center justify-center space-y-2">
-        <div className="w-6 h-6 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin" />
-        <span className="text-[11px] text-slate-400 font-medium">Loading check-in distribution...</span>
+        <div className="w-6 h-6 border-2 border-brand border-t-transparent rounded-full animate-spin" />
+        <span className="text-[11.5px] text-muted font-medium">Loading check-in distribution...</span>
       </div>
     );
   }
@@ -44,22 +44,22 @@ export default function TimingTab() {
   };
 
   return (
-    <div className="space-y-2 text-slate-800">
+    <div className="space-y-2 text-ink">
       {/* Header with Title and WFO / WFH Legend */}
-      <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-slate-400">
+      <div className="flex items-center justify-between text-[10.5px] font-mono font-semibold text-muted">
         <span>Check-ins by Hour</span>
-        <div className="flex items-center gap-3 lowercase font-medium text-slate-500">
+        <div className="flex items-center gap-3 font-medium text-muted">
           <span className="inline-flex items-center gap-1">
-            <span className="w-2 h-2 rounded-full bg-indigo-600" /> wfo
+            <span className="w-2 h-2 rounded-full bg-[#6370F0]" /> WFO
           </span>
           <span className="inline-flex items-center gap-1">
-            <span className="w-2 h-2 rounded-full bg-amber-500" /> wfh
+            <span className="w-2 h-2 rounded-full bg-[#2733C2]" /> WFH
           </span>
         </div>
       </div>
 
       {/* Stacked Histogram Chart with Explicit Height Container */}
-      <div className="rounded-xl border border-stone-200/80 bg-white p-3 pt-3 shadow-xs">
+      <div className="rounded-[13px] border border-line bg-surface p-3">
         <div className="h-28 flex items-end justify-between gap-2 px-1">
           {buckets.map((bucket) => {
             const isSelected = bucket.id === selectedBucketId;
@@ -73,16 +73,16 @@ export default function TimingTab() {
                 key={bucket.id}
                 type="button"
                 onClick={() => setSelectedBucketId(bucket.id)}
-                className="group flex-1 h-full flex flex-col justify-end items-center gap-1 focus:outline-none cursor-pointer"
+                className="group flex-1 h-full flex flex-col justify-end items-center gap-1 cursor-pointer"
               >
                 {/* Total count badge above bar */}
                 <span
-                  className={`text-[11px] font-bold tabular-nums transition-colors ${
+                  className={`text-[11.5px] font-bold tabular-nums transition-colors ${
                     bucket.is_late
                       ? "text-rose-600"
                       : isSelected
-                      ? "text-slate-900"
-                      : "text-slate-500"
+                      ? "text-ink"
+                      : "text-muted"
                   }`}
                 >
                   {bucket.total}
@@ -94,27 +94,27 @@ export default function TimingTab() {
                     style={{ height: `${heightPct}%` }}
                     className={`w-full rounded-md overflow-hidden flex flex-col-reverse transition-all duration-300 ${
                       isSelected
-                        ? "ring-2 ring-indigo-500 ring-offset-1 shadow-sm"
+                        ? "ring-2 ring-brand ring-offset-1"
                         : "opacity-85 group-hover:opacity-100"
                     }`}
                   >
                     {/* WFO bottom portion */}
                     <div
                       style={{ height: `${wfoRatio * 100}%` }}
-                      className={`${isSelected ? "bg-indigo-600" : "bg-indigo-500"} w-full transition-colors`}
+                      className={`w-full bg-[#6370F0]`}
                     />
                     {/* WFH top portion */}
                     <div
                       style={{ height: `${wfhRatio * 100}%` }}
-                      className={`${isSelected ? "bg-amber-500" : "bg-amber-400"} w-full transition-colors`}
+                      className={`w-full bg-[#2733C2]`}
                     />
                   </div>
                 </div>
 
                 {/* Bucket label */}
                 <span
-                  className={`text-[11px] font-medium transition-colors ${
-                    isSelected ? "font-bold text-indigo-700" : "text-slate-500"
+                  className={`text-[11.5px] font-medium transition-colors ${
+                    isSelected ? "font-bold text-brand-dark" : "text-muted"
                   }`}
                 >
                   {bucket.label}
@@ -126,24 +126,24 @@ export default function TimingTab() {
       </div>
 
       {/* Selected Bucket Detail Banner */}
-      <div className="rounded-xl border border-stone-200/80 bg-white p-2.5 flex items-center justify-between text-[11px] font-semibold shadow-xs">
-        <div className="text-slate-800">
+      <div className="rounded-[10px] border border-line bg-white px-2.5 py-2 flex items-center justify-between text-[11.5px] font-semibold">
+        <div className="text-ink">
           {formatBucketTimeTitle(selectedBucket)} ·{" "}
-          <span className="font-bold text-slate-900">{selectedBucket?.total} PEOPLE</span>
+          <span className="font-bold text-ink">{selectedBucket?.total} people</span>
         </div>
-        <div className="text-slate-500 font-medium">
-          WFO <span className="font-bold text-slate-800">{selectedBucket?.wfo}</span> · WFH{" "}
-          <span className="font-bold text-slate-800">{selectedBucket?.wfh}</span>
+        <div className="text-muted font-medium">
+          WFO <span className="font-bold text-ink">{selectedBucket?.wfo}</span> · WFH{" "}
+          <span className="font-bold text-ink">{selectedBucket?.wfh}</span>
         </div>
       </div>
 
       {/* Employee List for Selected Hour: 4 items visible, rest scrollable */}
       <div className="space-y-1.5 pt-0.5">
-        <div className="flex items-center justify-between text-[11px] px-0.5">
-          <span className="font-semibold text-slate-700">
+        <div className="flex items-center justify-between text-[11.5px] px-0.5">
+          <span className="font-semibold text-muted">
             Arrivals ({selectedBucket?.employees?.length || 0})
           </span>
-          <span className="text-[10px] text-slate-400 font-mono">
+          <span className="text-[10.5px] text-muted font-mono">
             Tap any bar to switch
           </span>
         </div>
@@ -152,31 +152,31 @@ export default function TimingTab() {
           {(selectedBucket?.employees || []).map((emp) => (
             <div
               key={emp.id}
-              className="flex items-center justify-between p-2 rounded-xl border border-stone-200/80 bg-white hover:bg-stone-50/60 transition-colors"
+              className="flex items-center justify-between gap-2 rounded-[10px] border border-line bg-white px-2 py-[7px] hover:bg-stone-50/60 transition-colors"
             >
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-7 h-7 rounded-full bg-slate-100 text-slate-700 flex items-center justify-center font-bold text-[11px] shrink-0 border border-slate-200/60">
+                <div className="w-7 h-7 rounded-[7px] bg-brand-soft text-brand-dark flex items-center justify-center font-bold text-[10.5px] shrink-0">
                   {emp.initials}
                 </div>
                 <div className="min-w-0">
-                  <div className="text-[12px] font-semibold text-slate-800 truncate">
+                  <div className="text-[12px] font-semibold text-ink truncate">
                     {emp.name}
                   </div>
-                  <div className="text-[10px] text-slate-400 truncate">
+                  <div className="text-[10.5px] text-muted truncate">
                     {emp.designation || "Employee"}
                   </div>
                 </div>
               </div>
 
               <div className="flex items-center gap-2 shrink-0">
-                <span className="text-[11px] font-mono font-semibold text-slate-600">
+                <span className="text-[11.5px] font-mono font-semibold text-muted">
                   {emp.time}
                 </span>
                 <span
-                  className={`text-[10px] font-semibold px-2 py-0.5 rounded-md border ${
+                  className={`text-[10.5px] font-semibold px-2 py-0.5 rounded-full border ${
                     emp.work_mode === "WFO"
-                      ? "text-indigo-700 bg-indigo-50 border-indigo-200/60"
-                      : "text-amber-700 bg-amber-50 border-amber-200/60"
+                      ? "text-[#3442D9] bg-[#EEF0FC] border-brand-line"
+                      : "text-brand-dark bg-brand-soft border-brand-line"
                   }`}
                 >
                   {emp.work_mode} {emp.office_floor ? `· F${emp.office_floor}` : ""}
@@ -186,7 +186,7 @@ export default function TimingTab() {
           ))}
 
           {(!selectedBucket?.employees || selectedBucket.employees.length === 0) && (
-            <div className="text-[11px] text-slate-400 text-center py-6 bg-stone-50/40 rounded-xl border border-stone-100">
+            <div className="text-[11.5px] text-muted text-center py-6 bg-surface rounded-[10px]">
               No check-ins recorded in this time window.
             </div>
           )}

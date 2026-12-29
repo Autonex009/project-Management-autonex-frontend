@@ -15,9 +15,12 @@ import {
   UserCog,
   Star,
   ChevronDown,
-  History as HistoryIcon,
+  ChevronLeft,
+  ChevronRight,
+  Calendar,
+  ArrowUpRight,
+  Users,
   CheckCircle2,
-  Clock,
   Filter,
   Lock,
 } from "lucide-react";
@@ -40,14 +43,10 @@ const getISTDate = () => {
   };
 };
 import StarRating, { formatPeriod, currentPeriod, shiftPeriod } from "../../components/perf/StarRating";
-import { StatusPill, fmtDate, RatingCell, MonthStepper } from "../../components/perf/perfTableCells";
+import { normalizeParamValues } from "../../components/perf/perfParams";
 import EvaluationDetail from "../../components/perf/EvaluationDetail";
 import EvalReviewCard from "../../components/perf/EvalReviewCard";
-import StatCard from "../../components/dashboard/StatCard";
-import CustomKPICards from "./CustomKPICards";
 import Table from "../../components/ui/Table";
-import MetricDots from "../../components/ui/MetricDots";
-import Dropdown from "../../components/ui/Dropdown";
 import MultiSelect from "../../components/ui/MultiSelect";
 import UserAvatar from "../../components/ui/UserAvatar";
 import { formatDisplayName } from "../../utils/displayName";
@@ -90,77 +89,219 @@ const matchesRole = (emp, key) => {
 
 const ReviewsStatCard = ({ totalReviews, totalEmployees, reviewed = 0, pending = 0, multiCount = 0, multiNames = [] }) => {
   const pct = totalEmployees > 0 ? Math.round((totalReviews / totalEmployees) * 100) : 0;
-  const radius = 20;
-  const circumference = 2 * Math.PI * radius;
-  const strokeDashoffset = circumference - (pct / 100) * circumference;
 
   return (
-    <div className="group relative rounded-xl border bg-white p-3 flex flex-col h-full shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-colors focus:outline-none border-slate-200 hover:border-slate-300">
-      <div className="flex items-start justify-between">
-        <div className="flex items-center gap-2.5">
-          <span className="flex shrink-0 items-center justify-center bg-gradient-to-br from-indigo-500 to-indigo-600 text-white shadow-sm h-9 w-9 rounded-xl">
-            <ClipboardList className="h-[18px] w-[18px]" />
-          </span>
-          <span className="truncate font-medium text-slate-600 text-[13px]">
-            Reviews
-          </span>
+    <div className="rounded-2xl border border-slate-200 bg-white flex flex-col justify-between overflow-hidden">
+      <div className="px-5 pt-4 pb-3.5">
+        <div className="flex items-center justify-between mb-3">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-indigo-600 text-white">
+              <ClipboardList className="h-4 w-4" />
+            </span>
+            <span className="text-[13px] font-semibold text-slate-800">
+              Reviews
+            </span>
+          </div>
+          <ArrowUpRight className="h-3.5 w-3.5 text-slate-400" />
         </div>
 
-        <div className="relative flex h-[48px] w-[48px] shrink-0 items-center justify-center -mr-1 -mt-1">
-          <svg className="absolute inset-0 h-full w-full -rotate-90">
-            <circle
-              cx="24" cy="24" r={radius}
-              stroke="currentColor" strokeWidth="4.5" fill="none"
-              className="text-slate-100"
-            />
-            <circle
-              cx="24" cy="24" r={radius}
-              stroke="currentColor" strokeWidth="4.5" fill="none"
-              strokeDasharray={circumference}
-              strokeDashoffset={strokeDashoffset}
-              strokeLinecap="round"
-              className="text-indigo-500 transition-all duration-1000 ease-out"
-            />
-          </svg>
-          <span className="absolute inset-0 flex items-center justify-center pt-0.5 text-[11px] font-bold tracking-tight text-indigo-600 tabular-nums">
-            {pct}%
-          </span>
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex items-baseline gap-1.5">
+              <span className="text-[28px] font-bold leading-none tracking-tight text-slate-900 tabular-nums">
+                {totalReviews}
+              </span>
+              <span className="text-[13px] text-slate-500">reviews</span>
+            </div>
+            {multiCount > 0 ? (
+              <div className="group/multi relative inline-block mt-1.5 cursor-pointer">
+                <span className="text-[12px] text-slate-500 hover:text-slate-700 transition-colors">
+                  {multiCount} people on 2+ projects
+                </span>
+                {multiNames.length > 0 && (
+                  <div className="absolute left-0 top-full pt-2 z-50 hidden group-hover/multi:block">
+                    <div className="min-w-[200px] whitespace-normal rounded-xl border border-slate-200 bg-white p-3 text-xs leading-relaxed text-slate-700 shadow-xl">
+                      <div className="font-semibold text-slate-900 mb-1 border-b border-slate-100 pb-1">
+                        Employees in multiple projects:
+                      </div>
+                      <ul className="list-disc pl-4 space-y-1 text-slate-600 max-h-48 overflow-y-auto pr-2 custom-scrollbar">
+                        {multiNames.map((name) => (
+                          <li key={name}>{name}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <p className="mt-1.5 text-[12px] text-slate-500">
+                Across active projects
+              </p>
+            )}
+          </div>
+
+          <div className="flex flex-col gap-1.5 min-w-[144px] shrink-0">
+            <div className="flex items-center justify-between gap-4 rounded-lg bg-emerald-50/70 px-2.5 py-1 text-[12px]">
+              <span className="flex items-center gap-1.5 text-slate-600">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                Reviewed
+              </span>
+              <span className="font-semibold text-slate-800 tabular-nums">{reviewed}</span>
+            </div>
+            <div className="flex items-center justify-between gap-4 rounded-lg bg-amber-50/70 px-2.5 py-1 text-[12px]">
+              <span className="flex items-center gap-1.5 text-slate-600">
+                <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+                Pending review
+              </span>
+              <span className="font-semibold text-slate-800 tabular-nums">{pending}</span>
+            </div>
+          </div>
         </div>
       </div>
 
-      <div className="mt-2">
-        <div className="flex items-baseline gap-1 min-w-0 pb-0.5 flex-wrap">
-          <span className="font-bold leading-normal tracking-tight text-slate-900 tabular-nums truncate text-[24px]">
-            {totalReviews}
-          </span>
-          {multiCount > 0 && (
-            <div className="group/multi relative cursor-pointer inline-flex items-center">
-              <span className="text-[10px] font-semibold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded-md border border-slate-200 ml-1">
-                ({multiCount} emp in &gt;1 proj)
+      <div className="border-t border-slate-100 px-5 py-2.5 text-[12px] text-slate-500">
+        <span className="font-semibold text-indigo-600 tabular-nums">{pct}%</span> of {totalEmployees} employees
+      </div>
+    </div>
+  );
+};
+
+const AvgRatingStatCard = ({ avgRating, prevAvgRating, prevPeriodName, totalReviews, showDelta }) => {
+  const filledStars = avgRating != null ? Math.round(avgRating) : 0;
+  const delta = showDelta && avgRating != null && prevAvgRating != null ? avgRating - prevAvgRating : null;
+
+  return (
+    <div className="rounded-2xl border border-slate-200 bg-white flex flex-col justify-between overflow-hidden">
+      <div className="px-5 pt-4 pb-3.5">
+        <div className="flex items-center justify-between mb-3">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-amber-500 text-white">
+              <Star className="h-4 w-4" />
+            </span>
+            <span className="text-[13px] font-semibold text-slate-800">
+              Average rating
+            </span>
+          </div>
+          <ArrowUpRight className="h-3.5 w-3.5 text-slate-400" />
+        </div>
+
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex items-baseline gap-1.5">
+              <span className="text-[28px] font-bold leading-none tracking-tight text-slate-900 tabular-nums">
+                {avgRating != null ? avgRating.toFixed(2) : "--"}
               </span>
-              <div className="absolute left-0 top-full pt-2 z-50 hidden group-hover/multi:block">
+              <span className="text-[13px] text-slate-500">out of 5</span>
+            </div>
+            <p className="mt-1.5 text-[12px] text-slate-500">
+              across all reviews
+            </p>
+          </div>
+
+          <div className="flex items-center gap-1 shrink-0">
+            {[1, 2, 3, 4, 5].map((star) => (
+              <Star
+                key={star}
+                className={`h-4 w-4 ${
+                  star <= filledStars
+                    ? "text-amber-400 fill-amber-400"
+                    : "text-slate-200 fill-slate-200"
+                }`}
+              />
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="border-t border-slate-100 px-5 py-2.5 text-[12px] text-slate-500">
+        {delta != null ? (
+          delta === 0 ? (
+            <>Same as {prevPeriodName}</>
+          ) : (
+            <>{Math.abs(delta).toFixed(2)} {delta < 0 ? "lower" : "higher"} than {prevPeriodName}</>
+          )
+        ) : (
+          <>From {totalReviews} reviews</>
+        )}
+      </div>
+    </div>
+  );
+};
+
+const BonusStatCard = ({ bonusCount, uniquePeople, totalReviews, multiBonusCount = 0, multiBonusNames = [] }) => {
+  const pct = totalReviews > 0 ? ((bonusCount / totalReviews) * 100).toFixed(1) : "0.0";
+
+  return (
+    <div className="rounded-2xl border border-slate-200 bg-white flex flex-col justify-between overflow-hidden">
+      <div className="px-5 pt-4 pb-3.5">
+        <div className="flex items-center justify-between mb-3">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-violet-600 text-white">
+              <Gift className="h-4 w-4" />
+            </span>
+            <span className="text-[13px] font-semibold text-slate-800">
+              Bonus suggested
+            </span>
+          </div>
+          <ArrowUpRight className="h-3.5 w-3.5 text-slate-400" />
+        </div>
+
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex items-baseline gap-1.5">
+              <span className="text-[28px] font-bold leading-none tracking-tight text-slate-900 tabular-nums">
+                {bonusCount}
+              </span>
+              <span className="text-[13px] text-slate-500">reviews</span>
+            </div>
+            <p className="mt-1.5 text-[12px] text-slate-500">
+              flagged by PMs
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="rounded-xl border border-violet-200/80 bg-violet-50/70 px-3 py-1.5 min-w-[68px]">
+              <Users className="h-3.5 w-3.5 text-violet-600 mb-0.5" />
+              <div className="text-[15px] font-bold leading-tight text-violet-700 tabular-nums">
+                {uniquePeople}
+              </div>
+              <div className="text-[11px] text-violet-600">People</div>
+            </div>
+            <div className="rounded-xl border border-blue-200/80 bg-blue-50/70 px-3 py-1.5 min-w-[68px]">
+              <ClipboardList className="h-3.5 w-3.5 text-blue-600 mb-0.5" />
+              <div className="text-[15px] font-bold leading-tight text-blue-700 tabular-nums">
+                {pct}%
+              </div>
+              <div className="text-[11px] text-blue-600 whitespace-nowrap">Of reviews</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="border-t border-slate-100 px-5 py-2.5 text-[12px] text-slate-500">
+        {multiBonusCount > 0 ? (
+          <div className="group/bmulti relative inline-block cursor-pointer">
+            <span className="hover:text-slate-700 transition-colors">
+              {multiBonusCount} people flagged on 2+ projects
+            </span>
+            {multiBonusNames.length > 0 && (
+              <div className="absolute left-0 top-full pt-2 z-50 hidden group-hover/bmulti:block">
                 <div className="min-w-[200px] whitespace-normal rounded-xl border border-slate-200 bg-white p-3 text-xs leading-relaxed text-slate-700 shadow-xl">
-                  <div className="font-semibold text-slate-900 mb-1 border-b border-slate-100 pb-1">Employees in multiple projects:</div>
+                  <div className="font-semibold text-slate-900 mb-1 border-b border-slate-100 pb-1">
+                    Bonus in multiple projects:
+                  </div>
                   <ul className="list-disc pl-4 space-y-1 text-slate-600 max-h-48 overflow-y-auto pr-2 custom-scrollbar">
-                    {multiNames.map(name => <li key={name}>{name}</li>)}
+                    {multiBonusNames.map((name) => (
+                      <li key={name}>{name}</li>
+                    ))}
                   </ul>
                 </div>
               </div>
-            </div>
-          )}
-          <span className="text-sm font-medium text-slate-400">/ {totalEmployees}</span>
-        </div>
-      </div>
-
-      <div className="flex items-center gap-4 text-xs mt-auto border-t border-slate-100 pt-2">
-        <div className="flex items-center gap-1.5">
-          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-          <span className="font-semibold text-slate-700">{reviewed} <span className="text-slate-400 font-normal">Reviewed</span></span>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <Clock className="w-3.5 h-3.5 text-amber-500" />
-          <span className="font-semibold text-slate-700">{pending} <span className="text-slate-400 font-normal">Pending Review</span></span>
-        </div>
+            )}
+          </div>
+        ) : (
+          <span>Each on one project</span>
+        )}
       </div>
     </div>
   );
@@ -313,6 +454,28 @@ const AdminPerformancePage = () => {
     enabled: ready,
   });
 
+  const prevPeriod = shiftPeriod(activePeriod, -1);
+  const prevPeriodMonthName = useMemo(() => {
+    const [y, m] = prevPeriod.split("-").map(Number);
+    if (!y || !m) return "";
+    return new Date(y, m - 1, 1).toLocaleDateString("en-US", { month: "long" });
+  }, [prevPeriod]);
+
+  const { data: prevKpiData = {} } = useQuery({
+    queryKey: ["perf-evals-kpi", prevPeriod, projectFilter, roleFilter, search, tab],
+    queryFn: () => {
+      const params = { period: prevPeriod };
+      if (search.trim()) params.search = search.trim();
+      const rf = formatFilterVal(roleFilter);
+      if (rf) params.role_filter = rf;
+      const pf = formatFilterVal(projectFilter);
+      if (pf) params.project_id = pf;
+      return perfEvalApi.getAdminKpi(params);
+    },
+    staleTime: 1000 * 60 * 5,
+    enabled: ready && topTab === "active",
+  });
+
   const { data: evaluationsData = {}, isLoading: evalLoading, isFetching: evalFetching } = useQuery({
     queryKey: ["perf-evals", "paginated", perfPage, PAGE_SIZE, tab, currentPeriodQuery, debouncedSearch, roleFilter, projectFilter, statusFilter, pmFilter],
     queryFn: () => {
@@ -396,14 +559,19 @@ const AdminPerformancePage = () => {
   // We still need the pending count for the PM tab badge
   const { data: pmSelfData } = useQuery({
     queryKey: ["perf-evals", "pm-pending", currentPeriodQuery, search, roleFilter, projectFilter],
-    queryFn: () => perfEvalApi.getAll({
-      period: currentPeriodQuery,
-      type: "pm",
-      limit: 500,
-      search: search.trim() || undefined,
-      project_id: projectFilter === "all" ? undefined : projectFilter,
-      role: roleFilter === "all" ? undefined : roleFilter,
-    }),
+    queryFn: () => {
+      const params = {
+        period: currentPeriodQuery,
+        type: "pm",
+        limit: 500,
+      };
+      if (search.trim()) params.search = search.trim();
+      const pf = formatFilterVal(projectFilter);
+      if (pf) params.project_id = pf;
+      const rf = formatFilterVal(roleFilter);
+      if (rf) params.role = rf;
+      return perfEvalApi.getAll(params);
+    },
     staleTime: 1000 * 60 * 5,
     enabled: tab !== "pm" && ready,
   });
@@ -416,8 +584,10 @@ const AdminPerformancePage = () => {
     queryFn: () => {
       const params = { period: currentPeriodQuery, type: "bonus", limit: 100 };
       if (search.trim()) params.search = search.trim();
-      if (roleFilter !== "all") params.role_filter = roleFilter;
-      if (projectFilter !== "all") params.project_id = projectFilter;
+      const rf = formatFilterVal(roleFilter);
+      if (rf) params.role_filter = rf;
+      const pf = formatFilterVal(projectFilter);
+      if (pf) params.project_id = pf;
       return perfEvalApi.getAll(params);
     },
     staleTime: 1000 * 60 * 5,
@@ -540,6 +710,15 @@ const AdminPerformancePage = () => {
   const filteredHistory = tab === "history" ? evaluations : [];
 
 
+  const formatSubmittedDate = (v) =>
+    v
+      ? new Date(v).toLocaleDateString("en-GB", {
+          day: "numeric",
+          month: "short",
+          year: "numeric",
+        })
+      : "—";
+
   // Shared row shape for the active-cycle table — the only difference call-to-call is
   // which rows/page they're handed (for the reporting-manager popover's positioning).
   const makeReviewColumns = (rowsAll, page) => [
@@ -552,7 +731,7 @@ const AdminPerformancePage = () => {
           <UserAvatar
             src={empById.get(ev.employee_id)?.avatar_url}
             name={empName(ev.employee_id)}
-            size="w-8 h-8 text-[13px]"
+            size="w-8 h-8 text-[12px]"
           />
           <span className="truncate font-medium text-slate-800">
             {empName(ev.employee_id)}
@@ -573,17 +752,17 @@ const AdminPerformancePage = () => {
     {
       key: "period",
       label: "Period",
-      width: "w-[10%]",
+      width: "w-[11%]",
       render: (_, ev) => (
-        <span className="whitespace-nowrap text-slate-500">
+        <span className="whitespace-nowrap text-slate-600">
           {formatPeriod(ev.period)}
         </span>
       ),
     },
     {
       key: "pm",
-      label: "Program Manager",
-      width: "w-[18%]",
+      label: "Program manager",
+      width: "w-[17%]",
       render: (_, ev) => {
         const managers = managersOfProject(ev.project_id);
         if (managers.length === 0)
@@ -602,7 +781,7 @@ const AdminPerformancePage = () => {
         const extra = managers.length - 1;
 
         return (
-          <div className="group/pm relative flex cursor-default items-center gap-1 whitespace-nowrap">
+          <div className="group/pm relative flex cursor-default items-center gap-1.5 whitespace-nowrap">
             <span
               className="truncate text-slate-600"
               title={managers.join(", ")}
@@ -610,7 +789,7 @@ const AdminPerformancePage = () => {
               {managers[0]}
             </span>
             {extra > 0 && (
-              <span className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-slate-100 px-1 text-[10px] font-semibold text-slate-500">
+              <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-slate-50 px-1.5 text-[11px] font-medium text-slate-600">
                 +{extra}
               </span>
             )}
@@ -640,10 +819,10 @@ const AdminPerformancePage = () => {
     {
       key: "submitted",
       label: "Submitted",
-      width: "w-[12%]",
+      width: "w-[11%]",
       render: (_, ev) => (
-        <span className="whitespace-nowrap text-slate-500 tabular-nums">
-          {fmtDate(ev.submitted_at || ev.created_at)}
+        <span className="whitespace-nowrap text-slate-600 tabular-nums">
+          {formatSubmittedDate(ev.submitted_at || ev.created_at)}
         </span>
       ),
     },
@@ -653,7 +832,15 @@ const AdminPerformancePage = () => {
       width: "w-[12%]",
       render: (_, ev) => (
         <span className="inline-flex items-center gap-1.5">
-          <StatusPill status={ev.status} />
+          {ev.status === "reviewed" ? (
+            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[12px] font-medium text-emerald-700">
+              <CheckCircle2 className="h-3 w-3" /> Reviewed
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[12px] font-medium text-amber-700">
+              <Lock className="h-3 w-3" /> Submitted
+            </span>
+          )}
           {ev.bonus_suggested && (
             <Gift
               className="h-3.5 w-3.5 text-amber-500"
@@ -667,8 +854,52 @@ const AdminPerformancePage = () => {
       key: "rating",
       label: "Rating",
       align: "right",
-      width: "w-[8%]",
-      render: (_, ev) => <RatingCell evaluation={ev} />,
+      width: "w-[9%]",
+      render: (_, ev) => {
+        const rating = ev.overall_rating ?? ev.employee_overall_rating;
+        const reviewed = ev.status === "reviewed";
+        const params = normalizeParamValues(ev.parameter_values);
+        return (
+          <div className="group/rt relative inline-flex cursor-help items-center justify-end gap-1.5">
+            <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400 shrink-0" />
+            <span className="text-[13px] font-semibold tabular-nums text-slate-800">
+              {rating != null ? Number(rating).toFixed(1) : "—"}
+              <span className="font-normal text-slate-400 ml-0.5">/ 5</span>
+            </span>
+            <div className="pointer-events-none absolute right-0 top-full z-40 mt-2 hidden w-64 rounded-xl border border-slate-200 bg-white p-3 text-left shadow-xl group-hover/rt:block">
+              <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                {reviewed ? "PM rating breakdown" : "Self rating breakdown"}
+              </p>
+              <div className="space-y-1.5">
+                {params.length === 0 && (
+                  <p className="text-xs text-slate-400">No parameter ratings</p>
+                )}
+                {params.map((p) => (
+                  <div
+                    key={p.name}
+                    className="flex items-center justify-between gap-2"
+                  >
+                    <div className="flex min-w-0 items-center gap-1.5 truncate">
+                      {p.category && (
+                        <span className="shrink-0 rounded bg-indigo-50 px-1 py-0.5 text-[9px] font-semibold text-indigo-700">
+                          {p.category}
+                        </span>
+                      )}
+                      <span className="truncate text-xs text-slate-600">{p.name}</span>
+                    </div>
+                    <StarRating
+                      value={Math.round((reviewed ? p.pm_rating : p.employee_rating) || 0)}
+                      readOnly
+                      showLabel={false}
+                      size="text-xs"
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        );
+      },
     },
   ];
 
@@ -871,38 +1102,63 @@ const AdminPerformancePage = () => {
   ];
 
   return (
-    <div className="space-y-6">
-      {/* NEW TOP-LEVEL NAVIGATION */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-1.5">
-        <div className="flex items-center gap-0.5 bg-slate-100/70 p-1 rounded-xl w-max">
+    <div className="space-y-4">
+      {/* TOP-LEVEL NAVIGATION: Current Cycle / Past Cycles + Month Stepper */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200">
+        <div className="flex items-center gap-6">
           <button
+            type="button"
             onClick={() => { setTopTab("active"); setTab("employees"); }}
-            className={`px-4 py-1.5 rounded-lg text-[13px] font-semibold transition-all ${topTab === "active" ? "bg-white text-indigo-700 shadow-sm ring-1 ring-slate-200" : "text-slate-500 hover:text-slate-700"}`}
+            className={`-mb-px border-b-2 pb-2.5 px-1 text-[13.5px] font-semibold transition-colors cursor-pointer ${
+              topTab === "active"
+                ? "border-indigo-600 text-indigo-700"
+                : "border-transparent text-slate-600 hover:text-slate-900"
+            }`}
           >
             Current Cycle
           </button>
           <button
+            type="button"
             onClick={() => { setTopTab("history"); setTab("employees"); }}
-            className={`px-4 py-1.5 rounded-lg text-[13px] font-semibold transition-all flex items-center gap-1.5 ${topTab === "history" ? "bg-white text-indigo-700 shadow-sm ring-1 ring-slate-200" : "text-slate-500 hover:text-slate-700"}`}
+            className={`-mb-px border-b-2 pb-2.5 px-1 text-[13.5px] font-semibold transition-colors cursor-pointer ${
+              topTab === "history"
+                ? "border-indigo-600 text-indigo-700"
+                : "border-transparent text-slate-600 hover:text-slate-900"
+            }`}
           >
-            <HistoryIcon className="w-3.5 h-3.5" />
             Past Cycles
           </button>
         </div>
 
         {topTab === "history" && (
-          <div className="shrink-0 mt-2 sm:mt-0">
-            <MonthStepper
-              period={historyMonth}
-              onChange={setHistoryMonth}
-              max={maxHistoryMonth}
-            />
+          <div className="flex items-center gap-1.5 pb-2 sm:pb-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setHistoryMonth(shiftPeriod(historyMonth, -1))}
+              aria-label="Previous month"
+              className="flex h-8 w-8 items-center justify-center rounded-control-sm border border-slate-200 bg-white text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-700 cursor-pointer"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <div className="flex h-8 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-[13px] font-medium text-slate-800">
+              <Calendar className="h-3.5 w-3.5 text-slate-500" />
+              <span>{formatPeriod(historyMonth)}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setHistoryMonth(shiftPeriod(historyMonth, 1))}
+              disabled={historyMonth >= maxHistoryMonth}
+              aria-label="Next month"
+              className="flex h-8 w-8 items-center justify-center rounded-control-sm border border-slate-200 bg-white text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
           </div>
         )}
       </div>
 
       {/* KPIs */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
         <ReviewsStatCard
           totalReviews={kpiData.total ?? 0}
           totalEmployees={filteredEmployeesCount}
@@ -911,202 +1167,209 @@ const AdminPerformancePage = () => {
           multiCount={kpiData.multiEvalCount ?? 0}
           multiNames={kpiData.multiEvalNames ?? []}
         />
-        <StatCard
-          title="Avg Rating"
-          value={kpiData.avgRating != null ? kpiData.avgRating.toFixed(2) : "--"}
-          unit={kpiData.avgRating != null ? "/ 5" : undefined}
-          icon={Star}
-          tone="amber"
-          hint="across all reviews"
+        <AvgRatingStatCard
+          avgRating={kpiData.avgRating}
+          prevAvgRating={prevKpiData.avgRating}
+          prevPeriodName={prevPeriodMonthName}
+          totalReviews={kpiData.total ?? 0}
+          showDelta={topTab === "active"}
         />
-        <StatCard
-          title="Bonus Suggested"
-          value={kpiData.bonusCount ?? 0}
-          icon={Gift}
-          tone="violet"
-          hint={
-            (kpiData.multiBonusCount ?? 0) > 0 ? (
-              <span className="group/bmulti relative cursor-pointer flex items-center">
-                <span>flagged by PMs</span>
-                <span className="text-[10px] font-semibold text-violet-500 bg-violet-50 px-1.5 py-0.5 rounded-md border border-violet-200/60 ml-1.5">
-                  ({kpiData.multiBonusCount} emp in &gt;1 proj)
-                </span>
-                <div className="absolute left-0 top-full pt-2 z-50 hidden group-hover/bmulti:block">
-                  <div className="min-w-[200px] whitespace-normal rounded-xl border border-slate-200 bg-white p-3 text-xs leading-relaxed text-slate-700 shadow-xl">
-                    <div className="font-semibold text-slate-900 mb-1 border-b border-slate-100 pb-1">Bonus in multiple projects:</div>
-                    <ul className="list-disc pl-4 space-y-1 text-slate-600 max-h-48 overflow-y-auto pr-2 custom-scrollbar">
-                      {(kpiData.multiBonusNames || []).map(name => <li key={name}>{name}</li>)}
-                    </ul>
-                  </div>
-                </div>
-              </span>
-            ) : (
-              "flagged by PMs"
-            )
-          }
+        <BonusStatCard
+          bonusCount={kpiData.bonusCount ?? 0}
+          uniquePeople={groupedBonusEvals.length}
+          totalReviews={kpiData.total ?? 0}
+          multiBonusCount={kpiData.multiBonusCount ?? 0}
+          multiBonusNames={kpiData.multiBonusNames ?? []}
         />
       </div>
 
-      {/* Tabs + (employee) controls on one row */}
-      <div className="flex flex-col gap-3 border-b border-slate-200 sm:min-h-[44px] sm:flex-row sm:items-end sm:justify-between">
-        <div className="flex items-center gap-4">
-          <button
-            type="button"
-            onClick={() => setTab("employees")}
-            className={`-mb-px border-b-2 pb-2.5 text-[13px] font-semibold transition-colors ${tab === "employees" ? "border-indigo-600 text-slate-900" : "border-transparent text-slate-500 hover:text-slate-800"}`}
-          >
-            Employees
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab("pm")}
-            className={`-mb-px flex items-center gap-1.5 border-b-2 pb-2.5 text-[13px] font-semibold transition-colors ${tab === "pm" ? "border-indigo-600 text-slate-900" : "border-transparent text-slate-500 hover:text-slate-800"}`}
-          >
-            PM Approvals
-            {pmPendingCount > 0 && (
-              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-700">
-                {pmPendingCount}
-              </span>
-            )}
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab("hr")}
-            className={`-mb-px flex items-center gap-1.5 border-b-2 pb-2.5 text-[13px] font-semibold transition-colors ${tab === "hr" ? "border-indigo-600 text-slate-900" : "border-transparent text-slate-500 hover:text-slate-800"}`}
-          >
-            HR Approvals
-          </button>
-        </div>
-
-        <div className="flex flex-col gap-2 pb-2.5 sm:flex-row sm:items-center">
-          <ExportButton
-            size="sm"
-            onClick={handleExportExcel}
-            isExporting={isExporting}
-            disabled={evalLoading || evaluationsTotal === 0}
-            title="Download filtered evaluations as Excel (.xlsx)"
-          />
-
+      {/* Controls Toolbar (single row) */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           {(tab === "employees" || tab === "history") && (
-          <>
-            <div className="relative w-full sm:w-60">
+            <div className="relative w-full sm:w-56">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search by employee name..."
-                className="h-8 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-[13px] text-slate-700 outline-none transition focus:border-indigo-300 focus:ring-2 focus:ring-indigo-100"
+                placeholder="Search employees..."
+                className="h-9 w-full rounded-control border border-slate-200 bg-white pl-9 pr-3 text-[13px] text-slate-700 placeholder:text-slate-400 outline-none transition focus:border-indigo-300 focus:ring-2 focus:ring-indigo-100"
               />
             </div>
+          )}
 
-            <div className="relative z-10">
-              <button
-                type="button"
-                onClick={() => setShowFilters((prev) => !prev)}
-                className={`flex h-8 items-center gap-2 rounded-lg border px-3 text-[13px] font-medium transition-colors ${showFilters || projectFilter.length > 0 || statusFilter.length > 0 || pmFilter.length > 0 ? "border-indigo-300 bg-indigo-50 text-indigo-700" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"}`}
-              >
-                <Filter className="h-4 w-4" />
-                Filters
-                {(projectFilter.length > 0 || statusFilter.length > 0 || pmFilter.length > 0) && (
-                  <span className="flex h-4 w-4 items-center justify-center rounded-full bg-indigo-600 text-[10px] font-bold text-white">
-                    {(projectFilter.length > 0 ? 1 : 0) + (statusFilter.length > 0 ? 1 : 0) + (pmFilter.length > 0 ? 1 : 0)}
-                  </span>
-                )}
-              </button>
-
-              {showFilters && (
-                <>
-                  <div className="fixed inset-0 z-40" onClick={() => setShowFilters(false)} />
-                  <div className="absolute left-0 top-full mt-2 z-50 w-72 rounded-xl border border-slate-200 bg-white p-4 shadow-xl">
-                    <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-2">
-                      <h3 className="font-semibold text-slate-800">Filters</h3>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setProjectFilter([]);
-                          setStatusFilter([]);
-                          setPmFilter([]);
-                        }}
-                        className="text-xs font-medium text-indigo-600 hover:text-indigo-700 cursor-pointer"
-                      >
-                        Reset
-                      </button>
-                    </div>
-
-                    <div className="space-y-4">
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-medium text-slate-500">Project</label>
-                        <MultiSelect
-                          className="w-full"
-                          value={projectFilter}
-                          onChange={(val) => setProjectFilter(val)}
-                          options={projects.map((p) => ({ value: String(p.id), label: p.name }))}
-                          placeholder="Select projects"
-                          searchable
-                        />
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-medium text-slate-500">Status</label>
-                        <MultiSelect
-                          className="w-full"
-                          value={statusFilter}
-                          onChange={(val) => setStatusFilter(val)}
-                          options={[
-                            { value: "submitted", label: "Pending Review" },
-                            { value: "reviewed", label: "Reviewed" },
-                          ]}
-                          placeholder="Select statuses"
-                        />
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-medium text-slate-500">Program Manager</label>
-                        <MultiSelect
-                          className="w-full"
-                          value={pmFilter}
-                          onChange={(val) => setPmFilter(val)}
-                          options={pmOptions}
-                          placeholder="Select PMs"
-                          searchable
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </>
+          <div className="seg inline-flex items-center bg-slate-50/80">
+            <button
+              type="button"
+              onClick={() => setTab("employees")}
+              className={`rounded-md px-3 py-1.5 text-[13px] transition-all cursor-pointer ${
+                tab === "employees"
+                  ? "bg-white font-semibold text-indigo-700 shadow-sm"
+                  : "font-medium text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              Employees
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab("pm")}
+              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] transition-all cursor-pointer ${
+                tab === "pm"
+                  ? "bg-white font-semibold text-indigo-700 shadow-sm"
+                  : "font-medium text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              PM Approvals
+              {pmPendingCount > 0 && (
+                <span className="min-w-[18px] rounded-[9px] border border-[#EBC06A] bg-[#FFEFCF] px-[5.6px] text-center text-[10.4px] font-bold leading-[1.45] text-[#6B4100] tabular-nums">
+                  {pmPendingCount}
+                </span>
               )}
-            </div>
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab("hr")}
+              className={`rounded-md px-3 py-1.5 text-[13px] transition-all cursor-pointer ${
+                tab === "hr"
+                  ? "bg-white font-semibold text-indigo-700 shadow-sm"
+                  : "font-medium text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              HR Approvals
+            </button>
+          </div>
+        </div>
 
-            <div className="inline-flex items-center gap-0.5 overflow-x-auto rounded-lg border border-slate-200 bg-slate-50 p-0.5">
-              {ROLE_FILTERS.map((r) => {
-                const active = r.key === "all"
-                  ? (roleFilter.length === 0 || roleFilter.includes("all"))
-                  : roleFilter.includes(r.key);
-                return (
-                  <button
-                    key={r.key}
-                    type="button"
-                    onClick={() => {
-                      if (r.key === "all") {
-                        setRoleFilter([]);
-                      } else {
-                        setRoleFilter((prev) => {
-                          const current = Array.isArray(prev) ? prev : [];
-                          return current.includes(r.key)
-                            ? current.filter((k) => k !== r.key)
-                            : [...current, r.key];
-                        });
-                      }
-                    }}
-                    className={`whitespace-nowrap rounded-md px-3 py-1 text-[13px] font-semibold transition-all cursor-pointer ${active ? "bg-white text-slate-900 shadow-sm ring-1 ring-slate-200/70" : "text-slate-500 hover:text-slate-800"}`}
-                  >
-                    {r.label}
-                  </button>
-                );
-              })}
-            </div>
-          </>
+        <div className="flex flex-wrap items-center gap-2">
+          <ExportButton
+            variant="icon"
+            size="sm"
+            onClick={handleExportExcel}
+            isExporting={isExporting}
+            disabled={evalLoading || evaluationsTotal === 0}
+            title="Download filtered evaluations as Excel (.xlsx)"
+            className="!h-9 !w-9 !rounded-control"
+          />
+
+          {(tab === "employees" || tab === "history") && (
+            <>
+              <div className="seg inline-flex items-center gap-0.5 overflow-x-auto bg-slate-50/80">
+                {ROLE_FILTERS.map((r) => {
+                  const active = r.key === "all"
+                    ? (roleFilter.length === 0 || roleFilter.includes("all"))
+                    : roleFilter.includes(r.key);
+                  return (
+                    <button
+                      key={r.key}
+                      type="button"
+                      onClick={() => {
+                        if (r.key === "all") {
+                          setRoleFilter([]);
+                        } else {
+                          setRoleFilter((prev) => {
+                            const current = Array.isArray(prev) ? prev : [];
+                            return current.includes(r.key)
+                              ? current.filter((k) => k !== r.key)
+                              : [...current, r.key];
+                          });
+                        }
+                      }}
+                      className={`whitespace-nowrap rounded-md px-2.5 py-1.5 text-[12.5px] transition-all cursor-pointer ${
+                        active
+                          ? "bg-white font-semibold text-indigo-700 shadow-sm"
+                          : "font-medium text-slate-600 hover:text-slate-900"
+                      }`}
+                    >
+                      {r.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="relative z-10">
+                <button
+                  type="button"
+                  onClick={() => setShowFilters((prev) => !prev)}
+                  className={`flex h-9 items-center gap-1.5 rounded-control border px-3 text-[13px] font-medium transition-colors cursor-pointer ${
+                    showFilters || projectFilter.length > 0 || statusFilter.length > 0 || pmFilter.length > 0
+                      ? "border-indigo-300 bg-indigo-50 text-indigo-700"
+                      : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
+                  }`}
+                >
+                  <Filter className="h-3.5 w-3.5" />
+                  Filters
+                  {(projectFilter.length > 0 || statusFilter.length > 0 || pmFilter.length > 0) && (
+                    <span className="flex h-4 w-4 items-center justify-center rounded-full bg-indigo-600 text-[10px] font-bold text-white">
+                      {(projectFilter.length > 0 ? 1 : 0) + (statusFilter.length > 0 ? 1 : 0) + (pmFilter.length > 0 ? 1 : 0)}
+                    </span>
+                  )}
+                  <ChevronDown className={`h-3.5 w-3.5 text-slate-400 transition-transform ${showFilters ? "rotate-180" : ""}`} />
+                </button>
+
+                {showFilters && (
+                  <>
+                    <div className="fixed inset-0 z-40" onClick={() => setShowFilters(false)} />
+                    <div className="absolute right-0 top-full mt-2 z-50 w-72 rounded-xl border border-slate-200 bg-white p-4 shadow-xl">
+                      <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-2">
+                        <h3 className="font-semibold text-slate-800">Filters</h3>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setProjectFilter([]);
+                            setStatusFilter([]);
+                            setPmFilter([]);
+                          }}
+                          className="text-xs font-medium text-indigo-600 hover:text-indigo-700 cursor-pointer"
+                        >
+                          Reset
+                        </button>
+                      </div>
+
+                      <div className="space-y-4">
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-medium text-slate-500">Project</label>
+                          <MultiSelect
+                            className="w-full"
+                            value={projectFilter}
+                            onChange={(val) => setProjectFilter(val)}
+                            options={projects.map((p) => ({ value: String(p.id), label: p.name }))}
+                            placeholder="Select projects"
+                            searchable
+                          />
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-medium text-slate-500">Status</label>
+                          <MultiSelect
+                            className="w-full"
+                            value={statusFilter}
+                            onChange={(val) => setStatusFilter(val)}
+                            options={[
+                              { value: "submitted", label: "Pending Review" },
+                              { value: "reviewed", label: "Reviewed" },
+                            ]}
+                            placeholder="Select statuses"
+                          />
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-medium text-slate-500">Program Manager</label>
+                          <MultiSelect
+                            className="w-full"
+                            value={pmFilter}
+                            onChange={(val) => setPmFilter(val)}
+                            options={pmOptions}
+                            placeholder="Select PMs"
+                            searchable
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+            </>
           )}
         </div>
       </div>
@@ -1118,7 +1381,7 @@ const AdminPerformancePage = () => {
           </div>
         ) : pmSelfEvals.length === 0 ? (
           <div className="rounded-3xl border border-dashed border-slate-200 bg-white p-12 text-center shadow-sm">
-            <UserCog className="mx-auto h-10 w-10 text-slate-300" />
+            <UserCog className="mx-auto h-10 w-10 text-slate-400" />
             <h2 className="mt-4 text-lg font-semibold text-slate-800">
               No {tab === "pm" ? "PM" : "HR"} self-evaluations yet
             </h2>
@@ -1141,36 +1404,101 @@ const AdminPerformancePage = () => {
         )
       ) : (
         <>
-          {/* Suggested for Bonus — collapsible; click header to reveal the table */}
+          {/* Suggested for bonus — collapsible */}
           {!isLoading && bonusEvals.length > 0 && (
-            <section className="rounded-3xl border border-amber-200 bg-amber-50/50 shadow-sm">
+            <section className="rounded-2xl border border-amber-200/90 bg-white overflow-hidden">
               <button
                 type="button"
                 onClick={() => setBonusOpen((o) => !o)}
-                className="flex w-full items-center gap-2 px-5 py-4 text-left"
+                className="flex w-full items-center justify-between px-4 py-3 text-left bg-gradient-to-r from-amber-50/90 via-amber-50/40 to-white hover:from-amber-50 transition-colors cursor-pointer"
               >
-                <Gift className="h-5 w-5 text-amber-600" />
-                <h2 className="text-base font-semibold text-slate-800">
-                  Suggested for Bonus
-                </h2>
-                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">
-                  {groupedBonusEvals.length}
-                </span>
-                <ChevronDown
-                  className={`ml-auto h-4 w-4 text-amber-600 transition-transform ${bonusOpen ? "rotate-180" : ""}`}
-                />
-              </button>
-              {bonusOpen && (
-                <div className="px-3 pb-3">
-                  <Table
-                    variant="untitled"
-                    allowOverflow
-                    columns={bonusColumns}
-                    data={groupedBonusEvals}
-                    getRowId={(row) => row.employee_id}
-                    currentPage={bonusPage}
-                    onPageChange={setBonusPage}
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-amber-600 text-white">
+                    <Gift className="h-4 w-4" />
+                  </span>
+                  <h2 className="text-[14px] font-semibold text-slate-900">
+                    Suggested for bonus
+                  </h2>
+                  <span className="rounded-full border border-amber-200/80 bg-amber-100/80 px-2 py-0.5 text-[11px] font-semibold text-amber-800 tabular-nums">
+                    {groupedBonusEvals.length}
+                  </span>
+                </div>
+                <span className="inline-flex items-center gap-1 text-[13px] font-medium text-amber-800">
+                  {bonusOpen ? "Hide" : "Show"}
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 transition-transform ${bonusOpen ? "rotate-180" : ""}`}
                   />
+                </span>
+              </button>
+
+              {bonusOpen && (
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse text-left">
+                    <thead>
+                      <tr className="border-y border-slate-200/80 bg-slate-50/80 text-[12px] font-medium text-slate-500">
+                        <th className="py-2.5 pl-5 pr-3 w-[22%]">Employee</th>
+                        <th className="py-2.5 px-3 w-[26%]">Project</th>
+                        <th className="py-2.5 px-3 w-[36%]">Feedback</th>
+                        <th className="py-2.5 pl-3 pr-5 text-right w-[16%]">Rating</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 bg-white">
+                      {bonusEvals.map((ev) => {
+                        const ratingVal = ev.overall_rating ?? ev.employee_overall_rating;
+                        const filledStars = ratingVal != null ? Math.round(ratingVal) : 0;
+                        return (
+                          <tr key={ev.id} className="hover:bg-slate-50/60 transition-colors">
+                            <td className="py-3 pl-5 pr-3">
+                              <div className="flex min-w-0 items-center gap-2.5">
+                                <UserAvatar
+                                  src={empById.get(ev.employee_id)?.avatar_url}
+                                  name={empName(ev.employee_id)}
+                                  size="w-8 h-8 text-[12px]"
+                                />
+                                <span className="truncate text-[13px] font-medium text-slate-800">
+                                  {empName(ev.employee_id)}
+                                </span>
+                              </div>
+                            </td>
+                            <td className="py-3 px-3">
+                              <span className="inline-flex max-w-full items-center truncate rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-[12px] font-medium text-slate-700">
+                                {projName(ev.project_id)}
+                              </span>
+                            </td>
+                            <td className="py-3 px-3">
+                              {ev.bonus_note ? (
+                                <p className="text-[13px] leading-snug text-slate-600">
+                                  {ev.bonus_note}
+                                </p>
+                              ) : (
+                                <span className="text-[13px] text-slate-400">No feedback</span>
+                              )}
+                            </td>
+                            <td className="py-3 pl-3 pr-5 text-right">
+                              <div className="inline-flex items-center justify-end gap-2">
+                                <div className="flex items-center gap-0.5">
+                                  {[1, 2, 3, 4, 5].map((star) => (
+                                    <Star
+                                      key={star}
+                                      className={`h-3.5 w-3.5 ${
+                                        star <= filledStars
+                                          ? "text-amber-400 fill-amber-400"
+                                          : "text-slate-200 fill-slate-200"
+                                      }`}
+                                    />
+                                  ))}
+                                </div>
+                                <span className="text-[13px] font-semibold tabular-nums text-slate-800">
+                                  {ratingVal != null ? Number(ratingVal).toFixed(1) : "—"}
+                                  <span className="font-normal text-slate-400 ml-0.5">/ 5</span>
+                                </span>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
                 </div>
               )}
             </section>
@@ -1186,7 +1514,7 @@ const AdminPerformancePage = () => {
             />
           ) : istInfo.isBeforeOpen && evaluationsTotal === 0 && topTab === "active" ? (
             <div className="rounded-3xl border border-dashed border-slate-200 bg-white p-12 text-center shadow-sm">
-              <Lock className="mx-auto h-10 w-10 text-slate-300" />
+              <Lock className="mx-auto h-10 w-10 text-slate-400" />
               <h2 className="mt-4 text-lg font-semibold text-slate-800">
                 Self-Evaluation Window Not Open
               </h2>
@@ -1194,9 +1522,9 @@ const AdminPerformancePage = () => {
                 The current cycle submission window opens on the 20th of the month.
               </p>
             </div>
-          ) : evaluationsTotal === 0 && !search.trim() && roleFilter === "all" && projectFilter === "all" && statusFilter === "all" && pmFilter === "all" ? (
+          ) : evaluationsTotal === 0 && !search.trim() && roleFilter.length === 0 && projectFilter.length === 0 && statusFilter.length === 0 && pmFilter.length === 0 ? (
             <div className="rounded-3xl border border-dashed border-slate-200 bg-white p-12 text-center shadow-sm">
-              <ClipboardList className="mx-auto h-10 w-10 text-slate-300" />
+              <ClipboardList className="mx-auto h-10 w-10 text-slate-400" />
               <h2 className="mt-4 text-lg font-semibold text-slate-800">
                 No evaluations yet
               </h2>
@@ -1206,7 +1534,7 @@ const AdminPerformancePage = () => {
             </div>
           ) : filtered.length === 0 ? (
             <div className="rounded-3xl border border-dashed border-slate-200 bg-white p-12 text-center shadow-sm">
-              <Search className="mx-auto h-10 w-10 text-slate-300" />
+              <Search className="mx-auto h-10 w-10 text-slate-400" />
               <h2 className="mt-4 text-lg font-semibold text-slate-800">
                 No results match your filters
               </h2>

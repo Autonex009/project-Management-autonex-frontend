@@ -119,7 +119,7 @@ const EvaluationDetail = ({ evaluation, showBonus }) => {
         </p>
         <p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">
           {evaluation.overall_comment || (
-            <span className="text-slate-300">—</span>
+            <span className="text-slate-400">—</span>
           )}
         </p>
       </div>

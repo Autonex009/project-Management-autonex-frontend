@@ -550,7 +550,7 @@ const PMLeavesPage = () => {
 
       {/* Tabs · Filters · Sort · Search · Add Leave */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5 w-fit">
+        <div className="seg inline-flex items-center bg-slate-50 w-fit">
           {TABS.map((tab) => {
             const isActive = activeTab === tab;
             return (
@@ -592,7 +592,7 @@ const PMLeavesPage = () => {
                 <button
                   type="button"
                   onClick={() => setFiltersOpen((o) => !o)}
-                  className="inline-flex items-center gap-2 h-9 px-3 rounded-lg border border-slate-200 bg-white text-[13px] font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+                  className="inline-flex items-center gap-2 h-9 px-3 rounded-control border border-slate-200 bg-white text-[13px] font-medium text-slate-700 hover:bg-slate-50 transition-colors"
                 >
                   <Filter className="w-4 h-4 text-slate-500" />
                   Filters
@@ -706,7 +706,7 @@ const PMLeavesPage = () => {
             <button
               type="button"
               onClick={() => setIsModalOpen(true)}
-              className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-indigo-600 text-white text-[13px] font-semibold hover:bg-indigo-700 shadow-sm transition-colors shrink-0"
+              className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-control bg-indigo-600 text-white text-[13px] font-semibold hover:bg-indigo-700 shadow-sm transition-colors shrink-0"
             >
               <Plus className="w-4 h-4" /> Add Leave
             </button>
@@ -895,7 +895,7 @@ const PMLeavesPage = () => {
               width: "w-[7%]",
               render: (_, leave) => {
                 if (!canAct)
-                  return <span className="text-xs text-slate-300">—</span>;
+                  return <span className="text-xs text-slate-400">—</span>;
                 const isPending = !leave.status || leave.status === "pending";
                 return (
                   <div className="flex items-center justify-center">
@@ -1084,7 +1084,7 @@ const PMLeavesPage = () => {
               width: "w-[11%]",
               render: (_, w) => {
                 if (!canAct)
-                  return <span className="text-xs text-slate-300">—</span>;
+                  return <span className="text-xs text-slate-400">—</span>;
                 return (
                   <div className="flex items-center justify-center">
                     <RowActionMenu

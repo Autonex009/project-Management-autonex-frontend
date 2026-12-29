@@ -50,8 +50,8 @@ export default function AttentionTab() {
   if (isLoading && !data) {
     return (
       <div className="h-56 flex flex-col items-center justify-center space-y-2">
-        <div className="w-6 h-6 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin" />
-        <span className="text-[11px] text-slate-400 font-medium">Loading attention alerts...</span>
+        <div className="w-6 h-6 border-2 border-brand border-t-transparent rounded-full animate-spin" />
+        <span className="text-[11.5px] text-muted font-medium">Loading attention alerts...</span>
       </div>
     );
   }
@@ -73,21 +73,21 @@ export default function AttentionTab() {
   const selectedStreakGroup = consecutive[selectedStreakKey] || consecutive.streak_2_days;
 
   return (
-    <div className="space-y-2 text-slate-800">
+    <div className="space-y-2 text-ink">
       {/* Sub-Tab Navigation Switcher (Compact w-fit style) */}
-      <div className="inline-flex items-center gap-1 rounded-lg bg-slate-100 p-0.5 ring-1 ring-inset ring-slate-200/60 text-[11px] font-semibold w-fit">
+      <div className="seg seg-sm inline-flex items-center bg-surface-track text-[11.5px] font-semibold w-fit">
         <button
           type="button"
           onClick={() => setSubTab("unaccounted")}
           className={`flex items-center justify-center gap-1.5 px-2.5 py-1 rounded-md transition-all whitespace-nowrap cursor-pointer ${
             subTab === "unaccounted"
-              ? "bg-white text-slate-900 shadow-[0_1px_2px_rgba(0,0,0,0.06)]"
-              : "text-slate-500 hover:text-slate-800"
+              ? "bg-white text-ink"
+              : "text-muted hover:text-ink"
           }`}
         >
           <span>No Check-in</span>
           {unaccounted.count > 0 && (
-            <span className="px-1.5 py-0.2 rounded-full bg-rose-600 text-white text-[9px] font-bold">
+            <span className="px-1.5 py-0.2 rounded-full bg-[#C8263C] text-white text-[9px] font-bold">
               {unaccounted.count}
             </span>
           )}
@@ -98,13 +98,13 @@ export default function AttentionTab() {
           onClick={() => setSubTab("consecutive")}
           className={`flex items-center justify-center gap-1.5 px-2.5 py-1 rounded-md transition-all whitespace-nowrap cursor-pointer ${
             subTab === "consecutive"
-              ? "bg-white text-slate-900 shadow-[0_1px_2px_rgba(0,0,0,0.06)]"
-              : "text-slate-500 hover:text-slate-800"
+              ? "bg-white text-ink"
+              : "text-muted hover:text-ink"
           }`}
         >
           <span>Consecutive</span>
           {totalConsecutive > 0 && (
-            <span className="px-1.5 py-0.2 rounded-full bg-amber-500 text-white text-[9px] font-bold">
+            <span className="px-1.5 py-0.2 rounded-full bg-[#F2A51F] text-[#2E1D00] text-[9px] font-bold">
               {totalConsecutive}
             </span>
           )}
@@ -115,8 +115,8 @@ export default function AttentionTab() {
           onClick={() => setSubTab("habitual")}
           className={`flex items-center justify-center gap-1.5 px-2.5 py-1 rounded-md transition-all whitespace-nowrap cursor-pointer ${
             subTab === "habitual"
-              ? "bg-white text-slate-900 shadow-[0_1px_2px_rgba(0,0,0,0.06)]"
-              : "text-slate-500 hover:text-slate-800"
+              ? "bg-white text-ink"
+              : "text-muted hover:text-ink"
           }`}
         >
           <span>Late (&gt;11 AM)</span>
@@ -138,19 +138,19 @@ export default function AttentionTab() {
 
         return (
           <div className="space-y-2">
-            <div className="flex items-center justify-between text-[11px] px-0.5">
-              <span className="font-semibold text-slate-700">
+            <div className="flex items-center justify-between text-[11.5px] px-0.5">
+              <span className="font-semibold text-muted">
                 Not Checked In · No Leave
               </span>
               <div className="flex items-center gap-2">
-                <span className="font-bold text-rose-600 text-[11px]">
-                  {unaccounted.count} PEOPLE
+                <span className="font-bold text-rose-600 text-[11.5px]">
+                  {unaccounted.count} people
                 </span>
                 {unaccounted.count > 0 && (
                   allAlreadyNudged ? (
                     <span
                       title="All unaccounted employees have already received their daily reminder (Limit: 1 per day)"
-                      className="text-[10px] font-semibold text-slate-400 bg-slate-100 px-2 py-0.5 rounded border border-slate-200 cursor-not-allowed select-none"
+                      className="text-[10.5px] font-semibold text-muted bg-slate-100 px-2 py-0.5 rounded border border-slate-200 cursor-not-allowed select-none"
                     >
                       All Nudged ✓
                     </span>
@@ -160,7 +160,7 @@ export default function AttentionTab() {
                       onClick={() => nudgeAllMutation.mutate()}
                       disabled={nudgeAllMutation.isPending}
                       title={`Send check-in reminder to ${unnudgedCount} employee(s) (Limit: 1 per day)`}
-                      className="text-[10px] font-semibold text-indigo-600 hover:text-indigo-800 underline disabled:opacity-50 cursor-pointer"
+                      className="text-[10.5px] font-semibold text-brand-dark underline disabled:opacity-50 cursor-pointer"
                     >
                       {nudgeAllMutation.isPending ? "Sending..." : `Nudge All (${unnudgedCount})`}
                     </button>
@@ -170,7 +170,7 @@ export default function AttentionTab() {
             </div>
 
             {/* List: 4 items visible, rest on internal scroll */}
-            <div className="space-y-1.5 max-h-[225px] overflow-y-auto pr-1 slick-scrollbar">
+            <div className="space-y-1.5 max-h-[225px] overflow-y-auto pr-1">
               {unaccounted.employees.map((emp) => {
                 const isNudged = nudgedEmpIds.has(emp.id) || Boolean(emp.is_nudged_today);
                 const hasSlack = Boolean(emp.slack_user_id);
@@ -178,16 +178,16 @@ export default function AttentionTab() {
 
                 let btnLabel = "Nudge";
                 let btnTitle = "Send daily check-in reminder via Slack (Limit: 1 per day)";
-                let btnClasses = "bg-white text-slate-700 border-stone-200 hover:bg-stone-50 hover:border-stone-300 shadow-xs cursor-pointer active:scale-95";
+                let btnClasses = "bg-white text-brand-dark border-line hover:bg-brand-soft cursor-pointer active:scale-95";
 
                 if (isNudged) {
                   btnLabel = "Nudged ✓";
                   btnTitle = "Already nudged today (Limit: 1 nudge per day)";
-                  btnClasses = "bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed";
+                  btnClasses = "bg-slate-100 text-muted border-slate-200 cursor-not-allowed";
                 } else if (!hasSlack) {
                   btnLabel = "No Slack";
                   btnTitle = "Employee has no linked Slack account";
-                  btnClasses = "bg-slate-50 text-slate-400 border-slate-200/60 cursor-not-allowed";
+                  btnClasses = "bg-slate-50 text-muted border-slate-200/60 cursor-not-allowed";
                 } else if (isPendingThis) {
                   btnLabel = "Sending...";
                   btnClasses = "bg-indigo-50 text-indigo-600 border-indigo-200 cursor-wait";
@@ -196,17 +196,17 @@ export default function AttentionTab() {
                 return (
                   <div
                     key={emp.id}
-                    className="flex items-center justify-between p-2 rounded-xl border border-stone-200/80 bg-white hover:bg-stone-50/60 transition-colors"
+                    className="flex items-center justify-between gap-2 rounded-[10px] border border-line bg-white px-2 py-[7px] hover:bg-stone-50/60 transition-colors"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="w-7 h-7 rounded-full bg-slate-100 text-slate-700 flex items-center justify-center font-bold text-[11px] shrink-0 border border-slate-200/60">
+                      <div className="w-7 h-7 rounded-[7px] bg-brand-soft text-brand-dark flex items-center justify-center font-bold text-[10.5px] shrink-0">
                         {emp.initials}
                       </div>
                       <div className="min-w-0">
-                        <div className="text-[12px] font-semibold text-slate-800 truncate" title={emp.name}>
+                        <div className="text-[12px] font-semibold text-ink truncate" title={emp.name}>
                           {formatDisplayName(emp.name)}
                         </div>
-                        <div className="text-[10px] text-slate-400 truncate">
+                        <div className="text-[10.5px] text-muted truncate">
                           {emp.designation} · PM: {emp.pm_name}
                         </div>
                       </div>
@@ -217,7 +217,7 @@ export default function AttentionTab() {
                       onClick={() => nudgeMutation.mutate(emp.id)}
                       disabled={isNudged || !hasSlack || nudgeMutation.isPending}
                       title={btnTitle}
-                      className={`px-2.5 py-1 text-[11px] font-semibold rounded-lg border transition-all ${btnClasses}`}
+                      className={`px-2.5 py-1 text-[11.5px] font-semibold rounded-lg border transition-all ${btnClasses}`}
                     >
                       {btnLabel}
                     </button>
@@ -226,7 +226,7 @@ export default function AttentionTab() {
               })}
 
               {unaccounted.employees.length === 0 && (
-                <div className="text-[11px] text-emerald-600 font-semibold text-center py-6 bg-stone-50/50 rounded-xl border border-stone-100">
+                <div className="text-[11.5px] text-emerald-600 font-semibold text-center py-6 bg-surface rounded-[10px]">
                   ✓ All active employees accounted for today!
                 </div>
               )}
@@ -246,14 +246,14 @@ export default function AttentionTab() {
               onClick={() => setSelectedStreakKey("streak_2_days")}
               className={`p-2 rounded-xl border text-center transition-all cursor-pointer ${
                 selectedStreakKey === "streak_2_days"
-                  ? "border-indigo-600 bg-indigo-50/40 ring-1 ring-indigo-600 shadow-xs"
-                  : "border-stone-200/80 bg-white hover:border-stone-300"
+                  ? "border-brand bg-brand-soft ring-1 ring-brand"
+                  : "border-line bg-white hover:border-brand"
               }`}
             >
-              <div className="text-base font-bold text-amber-500">
+              <div className="font-mono text-base font-bold text-[#8F5200]">
                 {consecutive.streak_2_days?.count || 0}
               </div>
-              <div className="text-[10px] font-semibold text-slate-500 mt-0.5">2 days</div>
+              <div className="text-[10.5px] font-semibold text-muted mt-0.5">2 days</div>
             </button>
 
             {/* 3 Days */}
@@ -262,14 +262,14 @@ export default function AttentionTab() {
               onClick={() => setSelectedStreakKey("streak_3_days")}
               className={`p-2 rounded-xl border text-center transition-all cursor-pointer ${
                 selectedStreakKey === "streak_3_days"
-                  ? "border-indigo-600 bg-indigo-50/40 ring-1 ring-indigo-600 shadow-xs"
-                  : "border-stone-200/80 bg-white hover:border-stone-300"
+                  ? "border-brand bg-brand-soft ring-1 ring-brand"
+                  : "border-line bg-white hover:border-brand"
               }`}
             >
-              <div className="text-base font-bold text-amber-600">
+              <div className="font-mono text-base font-bold text-[#8F5200]">
                 {consecutive.streak_3_days?.count || 0}
               </div>
-              <div className="text-[10px] font-semibold text-slate-500 mt-0.5">3 days</div>
+              <div className="text-[10.5px] font-semibold text-muted mt-0.5">3 days</div>
             </button>
 
             {/* 5+ Days */}
@@ -278,40 +278,40 @@ export default function AttentionTab() {
               onClick={() => setSelectedStreakKey("streak_5_plus_days")}
               className={`p-2 rounded-xl border text-center transition-all cursor-pointer ${
                 selectedStreakKey === "streak_5_plus_days"
-                  ? "border-indigo-600 bg-indigo-50/40 ring-1 ring-indigo-600 shadow-xs"
-                  : "border-stone-200/80 bg-white hover:border-stone-300"
+                  ? "border-brand bg-brand-soft ring-1 ring-brand"
+                  : "border-line bg-white hover:border-brand"
               }`}
             >
-              <div className="text-base font-bold text-rose-600">
+              <div className="font-mono text-base font-bold text-[#B01732]">
                 {consecutive.streak_5_plus_days?.count || 0}
               </div>
-              <div className="text-[10px] font-semibold text-slate-500 mt-0.5">5+ days</div>
+              <div className="text-[10.5px] font-semibold text-muted mt-0.5">5+ days</div>
             </button>
           </div>
 
           {/* List of employees in this streak: 4 items visible, rest on internal scroll */}
-          <div className="space-y-1.5 max-h-[175px] overflow-y-auto pr-1 slick-scrollbar">
+          <div className="space-y-1.5 max-h-[175px] overflow-y-auto pr-1">
             {(selectedStreakGroup?.items || []).map((emp) => (
               <div
                 key={emp.id}
-                className="flex items-center justify-between p-2 rounded-xl border border-stone-200/80 bg-white"
+                className="flex items-center justify-between gap-2 rounded-[10px] border border-line bg-white px-2 py-[7px]"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-7 h-7 rounded-full bg-slate-100 text-slate-700 flex items-center justify-center font-bold text-[11px] shrink-0 border border-slate-200/60">
+                  <div className="w-7 h-7 rounded-[7px] bg-brand-soft text-brand-dark flex items-center justify-center font-bold text-[10.5px] shrink-0">
                     {emp.initials}
                   </div>
                   <div className="min-w-0">
-                    <div className="text-[12px] font-semibold text-slate-900 truncate" title={emp.name}>
+                    <div className="text-[12px] font-semibold text-ink truncate" title={emp.name}>
                       {formatDisplayName(emp.name)}
                     </div>
-                    <div className="text-[10px] text-slate-400 truncate">
+                    <div className="text-[10.5px] text-muted truncate">
                       {emp.designation} · Last seen {emp.last_seen}
                     </div>
                   </div>
                 </div>
 
                 <span
-                  className={`text-[10px] font-semibold px-2 py-0.5 rounded-md border shrink-0 ${
+                  className={`text-[10.5px] font-semibold px-2 py-0.5 rounded-full border shrink-0 ${
                     emp.days >= 5
                       ? "text-rose-600 bg-rose-50 border-rose-200/60"
                       : "text-amber-600 bg-amber-50 border-amber-200/60"
@@ -323,7 +323,7 @@ export default function AttentionTab() {
             ))}
 
             {(selectedStreakGroup?.items || []).length === 0 && (
-              <div className="text-[11px] text-slate-400 italic text-center py-5 bg-stone-50/40 rounded-xl border border-stone-100">
+              <div className="text-[11.5px] text-muted italic text-center py-5 bg-surface rounded-[10px]">
                 No employees with this streak.
               </div>
             )}
@@ -334,37 +334,37 @@ export default function AttentionTab() {
       {/* VIEW 3: HABITUAL LATE */}
       {subTab === "habitual" && (
         <div className="space-y-2">
-          <div className="flex items-center justify-between text-[11px] px-0.5">
-            <span className="font-semibold text-slate-700">
+          <div className="flex items-center justify-between text-[11.5px] px-0.5">
+            <span className="font-semibold text-muted">
               Habitual Late · After 11:00 AM
             </span>
-            <span className="text-[10px] text-slate-400 font-mono">
+            <span className="text-[10.5px] text-muted font-mono">
               {habitual.description}
             </span>
           </div>
 
-          <div className="space-y-1.5 max-h-[225px] overflow-y-auto pr-1 slick-scrollbar">
+          <div className="space-y-1.5 max-h-[225px] overflow-y-auto pr-1">
             {habitual.employees.map((emp) => (
               <div
                 key={emp.id}
-                className="flex items-center justify-between p-2 rounded-xl border border-stone-200/80 bg-white"
+                className="flex items-center justify-between gap-2 rounded-[10px] border border-line bg-white px-2 py-[7px]"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-7 h-7 rounded-full bg-slate-100 text-slate-700 flex items-center justify-center font-bold text-[11px] shrink-0 border border-slate-200/60">
+                  <div className="w-7 h-7 rounded-[7px] bg-brand-soft text-brand-dark flex items-center justify-center font-bold text-[10.5px] shrink-0">
                     {emp.initials}
                   </div>
                   <div className="min-w-0">
-                    <div className="text-[12px] font-semibold text-slate-800 truncate" title={emp.name}>
+                    <div className="text-[12px] font-semibold text-ink truncate" title={emp.name}>
                       {formatDisplayName(emp.name)}
                     </div>
-                    <div className="text-[10px] text-slate-400 truncate">
+                    <div className="text-[10.5px] text-muted truncate">
                       {emp.designation} · {emp.note}
                     </div>
                   </div>
                 </div>
 
                 <span
-                  className={`text-[10px] font-bold px-2 py-0.5 rounded-md border shrink-0 ${
+                  className={`text-[10.5px] font-bold px-2 py-0.5 rounded-full border shrink-0 ${
                     emp.late_count >= 5
                       ? "bg-rose-50 text-rose-600 border-rose-200/80"
                       : "bg-amber-50 text-amber-600 border-amber-200/80"
@@ -376,7 +376,7 @@ export default function AttentionTab() {
             ))}
 
             {habitual.employees.length === 0 && (
-              <div className="text-[11px] text-slate-400 text-center py-6 bg-stone-50/40 rounded-xl border border-stone-100">
+              <div className="text-[11.5px] text-muted text-center py-6 bg-surface rounded-[10px]">
                 No habitual tardiness patterns detected in past 30 days.
               </div>
             )}

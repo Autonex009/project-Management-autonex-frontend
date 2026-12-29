@@ -2,40 +2,46 @@ import { useMemo, useState, useRef, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import {
-  Edit2,
+  Pencil,
+  Plus,
   Save,
   X,
-  Search,
-  AlertTriangle,
   ArrowUpDown,
-  ArrowUp,
-  ArrowDown,
   ChevronDown,
-  Filter,
   Check,
   Users,
-  UserCheck,
-  UserX,
+  IndianRupee,
+  Wallet,
+  Gift,
+  CheckCircle2,
+  AlertCircle,
+  Building2,
 } from "lucide-react";
 import { payrollApi } from "../services/api";
 import { usePayrollStore } from "../store/usePayrollStore";
 import { Table } from "../components/ui/Table";
-import Dropdown from "../components/ui/Dropdown";
+import KpiCard, { KpiGrid, KpiRows, KpiTiles } from "../components/ui/KpiCard";
+import Toolbar from "../components/ui/Toolbar";
+import SearchBar from "../components/ui/SearchBar";
+import ExportButton from "../components/ui/ExportButton";
+import Badge from "../components/ui/Badge";
 import UserAvatar from "../components/ui/UserAvatar";
 import { formatDisplayName } from "../utils/displayName";
 import { useDynamicPopover } from "../hooks/useDynamicPopover";
 
 const SORT_OPTIONS = [
-  { value: "name-asc", label: "Name A → Z" },
-  { value: "name-desc", label: "Name Z → A" },
-  { value: "base-high", label: "Base Pay: High → Low" },
-  { value: "base-low", label: "Base Pay: Low → High" },
+  { value: "name-asc", label: "Name A to Z" },
+  { value: "name-desc", label: "Name Z to A" },
+  { value: "base-high", label: "Base pay: High to Low" },
+  { value: "base-low", label: "Base pay: Low to High" },
 ];
 
 const toNum = (s) => Number(String(s ?? "").replace(/[^0-9.]/g, "")) || 0;
 const isActive = (status) => (status || "").trim().toLowerCase() !== "inactive";
 const rowKey = (row) =>
   row.id != null ? `s-${row.id}` : `e-${row.employee_id}`;
+const fmtCurrencyWhole = (n) =>
+  `₹${Math.round(Number(n) || 0).toLocaleString("en-IN")}`;
 
 const PayTab = () => {
   const queryClient = useQueryClient();
@@ -56,6 +62,7 @@ const PayTab = () => {
   } = usePayrollStore();
 
   const [savingKey, setSavingKey] = useState(null);
+  const [payFilter, setPayFilter] = useState(""); // "" | "added" | "missing"
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["salary-records"],
@@ -111,20 +118,19 @@ const PayTab = () => {
     mutationFn: ({ id, status }) =>
       payrollApi.setSalaryRecordStatus(id, status),
     onSuccess: (_res, vars) => {
-      // Immediate in-memory cache surgery so the pill reflects the toggle instantly
       queryClient.setQueryData(["salary-records"], (old) => {
         if (!old?.salaries) return old;
         return {
           ...old,
           salaries: old.salaries.map((s) =>
-            s.id === vars.id ? { ...s, status: vars.status } : s
+            s.id === vars.id ? { ...s, status: vars.status } : s,
           ),
         };
       });
       toast.success(
         vars.status === "Active"
           ? "Marked active"
-          : "Marked inactive — excluded from Monthly Pay",
+          : "Marked inactive — excluded from Monthly pay",
       );
       invalidate();
     },
@@ -133,26 +139,44 @@ const PayTab = () => {
   });
 
   const totals = useMemo(() => {
-    const active = salaries.filter((r) => isActive(r.status)).length;
+    const activeRows = salaries.filter((r) => isActive(r.status));
+    const addedRows = activeRows.filter(
+      (r) => r.id != null && toNum(r.base_pay_monthly) > 0,
+    );
+    const totalBase = addedRows.reduce(
+      (sum, r) => sum + toNum(r.base_pay_monthly),
+      0,
+    );
+    const totalBonus = addedRows.reduce(
+      (sum, r) => sum + toNum(r.opt_bonus_monthly),
+      0,
+    );
+    const activeCount = activeRows.length;
+    const totalCount = salaries.length;
     return {
-      total: salaries.length,
-      active,
-      inactive: salaries.length - active,
+      total: totalCount,
+      active: activeCount,
+      inactive: totalCount - activeCount,
+      activePct: totalCount > 0 ? Math.round((activeCount / totalCount) * 100) : 0,
+      added: addedRows.length,
+      missing: activeCount - addedRows.length,
+      totalBase,
+      totalBonus,
     };
   }, [salaries]);
 
   const PAGE_SIZE = 12;
   const [sortOpen, setSortOpen] = useState(false);
-  const [filterOpen, setFilterOpen] = useState(false);
+  const [typeOpen, setTypeOpen] = useState(false);
   const sortRef = useRef(null);
-  const filterRef = useRef(null);
+  const typeRef = useRef(null);
   const sortAlignClass = useDynamicPopover(sortRef, sortOpen, 208);
-  const filterAlignClass = useDynamicPopover(filterRef, filterOpen, 224);
+  const typeAlignClass = useDynamicPopover(typeRef, typeOpen, 192);
 
   useEffect(() => {
     const handler = (e) => {
       if (sortRef.current && !sortRef.current.contains(e.target)) setSortOpen(false);
-      if (filterRef.current && !filterRef.current.contains(e.target)) setFilterOpen(false);
+      if (typeRef.current && !typeRef.current.contains(e.target)) setTypeOpen(false);
     };
     document.addEventListener("mousedown", handler);
     return () => document.removeEventListener("mousedown", handler);
@@ -163,13 +187,10 @@ const PayTab = () => {
     return [...types].sort();
   }, [salaries]);
 
-  const activeFilterCount = [typeFilter, statusFilter].filter(Boolean).length;
-
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     let result = salaries;
 
-    // text search
     if (q) {
       result = result.filter(
         (r) =>
@@ -178,19 +199,24 @@ const PayTab = () => {
       );
     }
 
-    // type filter
     if (typeFilter) {
       result = result.filter((r) => r.employment_type === typeFilter);
     }
 
-    // status filter
     if (statusFilter === "Active") {
       result = result.filter((r) => isActive(r.status));
     } else if (statusFilter === "Inactive") {
       result = result.filter((r) => !isActive(r.status));
     }
 
-    // sort: active first within each sort order
+    if (payFilter === "added") {
+      result = result.filter((r) => r.id != null && toNum(r.base_pay_monthly) > 0);
+    } else if (payFilter === "missing") {
+      result = result.filter(
+        (r) => isActive(r.status) && (r.id == null || toNum(r.base_pay_monthly) <= 0),
+      );
+    }
+
     result = [...result].sort((a, b) => {
       const aActive = isActive(a.status) ? 0 : 1;
       const bActive = isActive(b.status) ? 0 : 1;
@@ -210,17 +236,17 @@ const PayTab = () => {
     });
 
     return result;
-  }, [salaries, search, sortBy, typeFilter, statusFilter]);
+  }, [salaries, search, sortBy, typeFilter, statusFilter, payFilter]);
 
   const startEdit = (row) =>
     setEdits((p) => ({
       ...p,
       [rowKey(row)]: {
         base: toNum(row.base_pay_monthly) || "",
-        bonus: toNum(row.opt_bonus_monthly) || "",
+        bonus: row.opt_bonus_monthly != null ? toNum(row.opt_bonus_monthly) : "",
       },
     }));
-    
+
   const cancelEdit = (row) =>
     setEdits((p) => {
       const n = { ...p };
@@ -241,12 +267,12 @@ const PayTab = () => {
     if (row.id != null) {
       updateMutation.mutate(
         { id: row.id, key, baseMonthly: base, bonusMonthly: bonus },
-        { onSuccess: () => toast.success("Salary saved") }
+        { onSuccess: () => toast.success("Salary saved") },
       );
     } else {
       createMutation.mutate(
         { employeeId: row.employee_id, key, baseMonthly: base, bonusMonthly: bonus },
-        { onSuccess: () => toast.success("Salary saved") }
+        { onSuccess: () => toast.success("Salary saved") },
       );
     }
   };
@@ -255,7 +281,7 @@ const PayTab = () => {
     const keys = Object.keys(edits);
     if (keys.length === 0) return;
 
-    const invalidKeys = keys.filter(key => {
+    const invalidKeys = keys.filter((key) => {
       const base = parseFloat(edits[key].base);
       return !base || base <= 0;
     });
@@ -266,26 +292,30 @@ const PayTab = () => {
     }
 
     const toastId = toast.loading("Saving all edits...");
-
     try {
       for (const key of keys) {
         const e = edits[key];
         const base = parseFloat(e.base);
         const bonus = e.bonus === "" ? null : parseFloat(e.bonus);
-        
-        const row = salaries.find(r => rowKey(r) === key);
+        const row = salaries.find((r) => rowKey(r) === key);
         if (!row) continue;
-        
+
         if (row.id != null) {
-          await payrollApi.updateSalaryRecord(row.id, { baseMonthly: base, bonusMonthly: bonus });
+          await payrollApi.updateSalaryRecord(row.id, {
+            baseMonthly: base,
+            bonusMonthly: bonus,
+          });
         } else {
-          await payrollApi.createSalaryRecord(row.employee_id, { baseMonthly: base, bonusMonthly: bonus });
+          await payrollApi.createSalaryRecord(row.employee_id, {
+            baseMonthly: base,
+            bonusMonthly: bonus,
+          });
         }
       }
       toast.success("All edits saved successfully", { id: toastId });
       setEdits({});
       invalidate();
-    } catch (err) {
+    } catch {
       toast.error("Failed to save some edits", { id: toastId });
     }
   };
@@ -298,27 +328,33 @@ const PayTab = () => {
     });
   };
 
+  const handleExportCsv = () => {
+    const headers = ["Employee", "Employment type", "Status", "Base pay a month", "Bonus a month"];
+    const lines = [
+      headers.join(","),
+      ...filtered.map((r) => {
+        const name = `"${String(r.full_name || "").replace(/"/g, '""')}"`;
+        const type = `"${String(r.employment_type || "").replace(/"/g, '""')}"`;
+        const status = isActive(r.status) ? "Active" : "Inactive";
+        const base = r.id != null && toNum(r.base_pay_monthly) > 0 ? toNum(r.base_pay_monthly) : "";
+        const bonus = r.opt_bonus_monthly != null ? toNum(r.opt_bonus_monthly) : "";
+        return [name, type, status, base, bonus].join(",");
+      }),
+    ];
+    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "payroll-salaries.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   const columns = [
     {
       key: "employee",
-      label: (
-        <button
-          type="button"
-          onClick={() => setSortBy(sortBy === "name-asc" ? "name-desc" : "name-asc")}
-          className="inline-flex items-center gap-1 hover:text-slate-900"
-          title="Sort by name"
-        >
-          Employee
-          {sortBy === "name-asc" ? (
-            <ArrowUp className="w-3.5 h-3.5 text-indigo-600" />
-          ) : sortBy === "name-desc" ? (
-            <ArrowDown className="w-3.5 h-3.5 text-indigo-600" />
-          ) : (
-            <ArrowUpDown className="w-3.5 h-3.5 text-slate-400" />
-          )}
-        </button>
-      ),
-      width: "w-[24%]",
+      label: "Employee",
+      width: "w-[26%]",
       render: (_, row) => {
         const active = isActive(row.status);
         const shortName = formatDisplayName(row.full_name) || row.full_name;
@@ -328,17 +364,19 @@ const PayTab = () => {
               src={row.avatar_url}
               name={shortName}
               size="sm"
-              className="w-8 h-8"
+              className="w-[30px] h-[30px]"
             />
             <div className="group relative min-w-0">
-              <div 
-                className={`font-semibold truncate ${active ? "text-slate-800" : "text-slate-500"}`}
+              <div
+                className={`font-semibold truncate text-[13px] ${
+                  active ? "text-ink" : "text-muted"
+                }`}
               >
                 {shortName}
               </div>
               {row.full_name !== shortName && (
                 <div className="absolute left-0 bottom-full mb-1.5 hidden group-hover:block z-50 pointer-events-none">
-                  <div className="px-2.5 py-1.5 bg-white text-slate-700 text-xs font-medium rounded-lg shadow-lg border border-slate-200 whitespace-nowrap">
+                  <div className="px-2.5 py-1.5 bg-white text-ink text-xs font-medium rounded-lg shadow-lg border border-line whitespace-nowrap">
                     {row.full_name}
                   </div>
                 </div>
@@ -346,64 +384,58 @@ const PayTab = () => {
             </div>
           </div>
         );
-      }
+      },
     },
     {
       key: "employment_type",
-      label: "Employment Type",
-      width: "w-[16%]",
+      label: "Employment type",
+      width: "w-[18%]",
       render: (_, row) => (
-        <span className="text-slate-600">
+        <span className="text-[13px] text-ink-soft">
           {row.employment_type || "—"}
         </span>
-      )
+      ),
     },
     {
       key: "status",
       label: "Status",
-      width: "w-[12%]",
+      width: "w-[14%]",
       render: (_, row) => {
         const active = isActive(row.status);
-        const unset = row.id == null;
-        if (unset) {
+        if (row.id == null) {
           return (
-            <span
-              title="Save a base pay below to create this person's salary record"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-400"
-            >
-              <span className="w-1.5 h-1.5 rounded-full bg-slate-300" />
-              Not set
-            </span>
+            <Badge tone={active ? "green" : "red"} size="md">
+              {active ? "Active" : "Inactive"}
+            </Badge>
           );
         }
         return (
           <button
+            type="button"
             onClick={() => toggleStatus(row)}
             disabled={statusMutation.isPending}
             title={active ? "Click to mark Inactive" : "Click to mark Active"}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-colors disabled:opacity-50 ${
-              active ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100" : "bg-slate-200 text-slate-500 hover:bg-slate-300"
-            }`}
+            className="disabled:opacity-50 cursor-pointer"
           >
-            <span className={`w-1.5 h-1.5 rounded-full ${active ? "bg-emerald-500" : "bg-slate-400"}`} />
-            {active ? "Active" : "Inactive"}
+            <Badge tone={active ? "green" : "red"} size="md">
+              {active ? "Active" : "Inactive"}
+            </Badge>
           </button>
         );
-      }
+      },
     },
     {
       key: "base_pay",
-      label: "Base Pay (Monthly)",
-      align: "right",
-      width: "w-[18%]",
+      label: "Base pay a month",
+      width: "w-[16%]",
       render: (_, row) => {
         const key = rowKey(row);
         const editing = edits[key] !== undefined;
-        const unset = row.id == null;
+        const unset = row.id == null || toNum(row.base_pay_monthly) <= 0;
         if (editing) {
           return (
-            <div className="flex items-center justify-end gap-1.5">
-              <span className="text-slate-400">₹</span>
+            <div className="flex items-center gap-1.5">
+              <span className="text-muted text-[13px]">₹</span>
               <input
                 type="number"
                 autoFocus
@@ -416,42 +448,40 @@ const PayTab = () => {
                 }
                 onWheel={(e) => e.target.blur()}
                 placeholder="Base pay"
-                className="w-28 px-2 py-1 border border-indigo-300 rounded-lg text-sm text-right focus:outline-none focus:ring-2 focus:ring-indigo-200 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                className="w-28 px-2.5 py-1 border border-brand rounded-lg text-[13px] text-ink focus:outline-none focus:ring-2 focus:ring-brand/20 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
               />
             </div>
           );
         }
         if (unset) {
           return (
-            <span className="inline-flex items-center justify-end gap-1 text-xs font-medium text-amber-600">
-              <AlertTriangle className="w-3 h-3" />
+            <Badge tone="amber" size="md">
               Not set
-            </span>
+            </Badge>
           );
         }
         return (
-          <span 
-            className="font-mono text-slate-700 cursor-pointer select-none inline-block w-full text-right"
+          <span
+            className="font-semibold text-[13px] text-ink cursor-pointer select-none"
             onDoubleClick={() => startEdit(row)}
             title="Double click to edit"
           >
-            {row.base_pay_monthly ?? "—"}
+            {fmtCurrencyWhole(toNum(row.base_pay_monthly))}
           </span>
         );
-      }
+      },
     },
     {
       key: "bonus",
-      label: "Bonus (Monthly)",
-      align: "right",
-      width: "w-[16%]",
+      label: "Bonus a month",
+      width: "w-[14%]",
       render: (_, row) => {
         const key = rowKey(row);
         const editing = edits[key] !== undefined;
         if (editing) {
           return (
-            <div className="flex items-center justify-end gap-1.5">
-              <span className="text-slate-400">₹</span>
+            <div className="flex items-center gap-1.5">
+              <span className="text-muted text-[13px]">₹</span>
               <input
                 type="number"
                 value={edits[key].bonus}
@@ -463,44 +493,58 @@ const PayTab = () => {
                 }
                 onWheel={(e) => e.target.blur()}
                 placeholder="0"
-                className="w-24 px-2 py-1 border border-indigo-300 rounded-lg text-sm text-right focus:outline-none focus:ring-2 focus:ring-indigo-200 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                className="w-24 px-2.5 py-1 border border-brand rounded-lg text-[13px] text-ink focus:outline-none focus:ring-2 focus:ring-brand/20 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
               />
             </div>
           );
         }
+        const unset = row.id == null && row.opt_bonus_monthly == null;
+        if (unset || row.opt_bonus_monthly == null) {
+          return (
+            <span
+              className="text-[13px] text-muted cursor-pointer select-none"
+              onDoubleClick={() => startEdit(row)}
+              title="Double click to edit"
+            >
+              None
+            </span>
+          );
+        }
         return (
-          <span 
-            className="font-mono text-slate-500 cursor-pointer select-none inline-block w-full text-right"
+          <span
+            className="font-medium text-[13px] text-ink cursor-pointer select-none"
             onDoubleClick={() => startEdit(row)}
             title="Double click to edit"
           >
-            {row.opt_bonus_monthly ?? "—"}
+            {fmtCurrencyWhole(toNum(row.opt_bonus_monthly))}
           </span>
         );
-      }
+      },
     },
     {
       key: "actions",
       label: "Actions",
-      align: "center",
-      width: "w-[14%]",
+      width: "w-[12%]",
       render: (_, row) => {
         const key = rowKey(row);
         const editing = edits[key] !== undefined;
+        const unset = row.id == null || toNum(row.base_pay_monthly) <= 0;
         if (editing) {
           return (
-            <div className="flex items-center justify-center gap-1.5">
+            <div className="flex items-center gap-1.5">
               <button
+                type="button"
                 onClick={() => saveEdit(row)}
                 disabled={savingKey === key}
-                className="px-2.5 py-1.5 bg-emerald-100 text-emerald-700 rounded-lg hover:bg-emerald-200 transition-colors disabled:opacity-50 text-xs font-semibold"
+                className="px-2.5 py-1 bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg hover:bg-emerald-200/70 transition-colors disabled:opacity-50 text-[12px] font-semibold"
                 title="Save"
               >
                 Save
               </button>
               <button
+                type="button"
                 onClick={() => cancelEdit(row)}
-                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg"
+                className="p-1 text-muted hover:text-ink rounded-lg hover:bg-surface-head"
                 title="Cancel"
               >
                 <X className="w-3.5 h-3.5" />
@@ -508,181 +552,295 @@ const PayTab = () => {
             </div>
           );
         }
-        return (
-          <div className="flex items-center justify-center">
+        if (unset) {
+          return (
             <button
+              type="button"
               onClick={() => startEdit(row)}
-              className="p-1.5 text-slate-300 hover:text-indigo-600 rounded-lg transition-colors"
-              title="Edit pay"
+              className="inline-flex h-[30px] items-center gap-1.5 rounded-control-sm border border-brand-line bg-brand-soft/60 px-3 text-[12.5px] font-semibold text-brand-dark transition-colors hover:bg-brand-soft whitespace-nowrap"
             >
-              <Edit2 className="w-3.5 h-3.5" />
+              <Plus className="w-3.5 h-3.5" strokeWidth={2.2} />
+              Add pay
             </button>
-          </div>
+          );
+        }
+        return (
+          <button
+            type="button"
+            onClick={() => startEdit(row)}
+            className="inline-flex h-[30px] items-center gap-1.5 rounded-control-sm border border-line bg-white px-3 text-[12.5px] font-semibold text-ink transition-colors hover:bg-surface-head whitespace-nowrap"
+          >
+            <Pencil className="w-3.5 h-3.5 text-muted" strokeWidth={2} />
+            Edit
+          </button>
         );
-      }
-    }
+      },
+    },
   ];
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between w-full px-1">
-        {/* Left: Search + Save All */}
-        <div className="flex items-center gap-3">
-          <div className="relative w-64">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by name or type…"
-              className="w-full h-9 pl-9 pr-3 rounded-lg border border-slate-200 bg-white text-[13px] text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 focus:border-indigo-300 transition-all"
+      {/* KPI Cards */}
+      <KpiGrid>
+        <KpiCard
+          icon={Users}
+          tone="brand"
+          title="All people"
+          loading={isLoading}
+          value={totals.total}
+          unit="people"
+          sub="in payroll"
+          onClick={() => {
+            setStatusFilter("");
+            setPayFilter("");
+          }}
+          visual={
+            <KpiRows
+              rows={[
+                {
+                  label: "Active",
+                  value: totals.active,
+                  tone: "green",
+                  active: statusFilter === "Active",
+                  onClick: () =>
+                    setStatusFilter(statusFilter === "Active" ? "" : "Active"),
+                },
+                {
+                  label: "Inactive",
+                  value: totals.inactive,
+                  tone: "red",
+                  active: statusFilter === "Inactive",
+                  onClick: () =>
+                    setStatusFilter(
+                      statusFilter === "Inactive" ? "" : "Inactive",
+                    ),
+                },
+              ]}
             />
-          </div>
+          }
+          footer={
+            <>
+              <b className="text-emerald-700">{totals.activePct}%</b> are active
+            </>
+          }
+        />
 
-          {Object.keys(edits).length > 1 && (
-            <button
-              onClick={saveAllEdits}
-              className="flex items-center gap-1.5 h-9 px-3 bg-indigo-50 text-indigo-600 hover:bg-indigo-100 rounded-lg transition-colors text-[13px] font-semibold border border-indigo-100/50"
-            >
-              <Save className="w-3.5 h-3.5" /> Save All
-            </button>
-          )}
-        </div>
+        <KpiCard
+          icon={IndianRupee}
+          tone="amber"
+          title="Pay added"
+          loading={isLoading}
+          value={totals.added}
+          unit={`of ${totals.active}`}
+          sub="active people"
+          onClick={() => setPayFilter("")}
+          visual={
+            <KpiTiles
+              tiles={[
+                {
+                  icon: CheckCircle2,
+                  value: totals.added,
+                  label: "Added",
+                  tone: "green",
+                  active: payFilter === "added",
+                  onClick: () =>
+                    setPayFilter(payFilter === "added" ? "" : "added"),
+                },
+                {
+                  icon: AlertCircle,
+                  value: totals.missing,
+                  label: "Missing",
+                  tone: "amber",
+                  active: payFilter === "missing",
+                  onClick: () =>
+                    setPayFilter(payFilter === "missing" ? "" : "missing"),
+                },
+              ]}
+            />
+          }
+          footer={
+            totals.missing > 0 ? (
+              <>
+                <b className="text-amber-700">{totals.missing}</b> people still
+                need base pay
+              </>
+            ) : (
+              <span className="font-semibold text-emerald-700">
+                All active people have base pay
+              </span>
+            )
+          }
+        />
 
-        {/* Right: Filter + Sort + Stats */}
-        <div className="flex items-center gap-3">
-          {/* Filter */}
-          <div ref={filterRef} className="relative">
-            <button
-              type="button"
-              onClick={() => setFilterOpen((o) => !o)}
-              className="inline-flex items-center gap-2 h-9 px-3 rounded-lg border border-slate-200 bg-white text-[13px] font-medium text-slate-700 hover:bg-slate-50 transition-colors"
-            >
-              <Filter className="w-4 h-4 text-slate-500" />
-              Filters
-              {activeFilterCount > 0 && (
-                <span className="inline-flex items-center justify-center h-4 min-w-4 px-1 rounded-full bg-indigo-600 text-white text-[10px] font-semibold">
-                  {activeFilterCount}
-                </span>
-              )}
-            </button>
+        <KpiCard
+          icon={Wallet}
+          tone="green"
+          title="Monthly base pay"
+          loading={isLoading}
+          value={fmtCurrencyWhole(totals.totalBase)}
+          sub={`for ${totals.added} of ${totals.active} people`}
+          onClick={() => setSortBy("base-high")}
+          visual={
+            <KpiTiles
+              minWidth={78}
+              tiles={[
+                {
+                  icon: Gift,
+                  value: fmtCurrencyWhole(totals.totalBonus),
+                  label: "Bonus",
+                  tone: "violet",
+                },
+              ]}
+            />
+          }
+          footer="Before leave deductions"
+        />
+      </KpiGrid>
 
-            {filterOpen && (
-              <div className={`absolute ${filterAlignClass} mt-1.5 z-40 w-56 bg-white rounded-xl shadow-xl border border-slate-200 p-3`}>
-                <div className="flex flex-col gap-2.5">
-                  <div className="space-y-1">
-                    <label className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-                      Employment Type
-                    </label>
-                    <Dropdown
-                      options={[
-                        { value: "", label: "All Types" },
-                        ...typeOptions.map((t) => ({ value: t, label: t })),
-                      ]}
-                      value={typeFilter}
-                      onChange={(val) => setTypeFilter(val)}
-                      placeholder="All Types"
-                      optionsClassName="w-full"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-                      Status
-                    </label>
-                    <Dropdown
-                      options={[
-                        { value: "", label: "All" },
-                        { value: "Active", label: "Active" },
-                        { value: "Inactive", label: "Inactive" },
-                      ]}
-                      value={statusFilter}
-                      onChange={(val) => setStatusFilter(val)}
-                      placeholder="All"
-                      optionsClassName="w-full"
-                    />
-                  </div>
-                </div>
-                {activeFilterCount > 0 && (
+      {/* Toolbar */}
+      <Toolbar
+        right={
+          <>
+            <ExportButton
+              variant="icon"
+              size="md"
+              title="Export CSV"
+              onClick={handleExportCsv}
+            />
+
+            {/* Employment Type Dropdown */}
+            <div ref={typeRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setTypeOpen((o) => !o)}
+                className="inline-flex h-[37px] items-center gap-2 rounded-control border border-line bg-white px-3 text-[13px] font-medium text-ink hover:bg-surface-head transition-colors"
+              >
+                <Building2 className="w-4 h-4 text-muted" strokeWidth={2} />
+                <span>{typeFilter || "All types"}</span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 text-muted transition-transform ${
+                    typeOpen ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+
+              {typeOpen && (
+                <div
+                  className={`absolute ${typeAlignClass} mt-1.5 z-40 w-48 bg-white rounded-xl shadow-lg border border-line py-1`}
+                >
                   <button
                     type="button"
                     onClick={() => {
                       setTypeFilter("");
-                      setStatusFilter("");
+                      setTypeOpen(false);
                     }}
-                    className="w-full text-center mt-2.5 pt-2.5 text-xs font-medium text-indigo-600 hover:text-indigo-700 border-t border-slate-100"
+                    className="w-full flex items-center justify-between gap-2 px-3 py-2 text-[13px] text-ink hover:bg-surface-head transition-colors"
                   >
-                    Clear filters
+                    All types
+                    {!typeFilter && <Check className="w-4 h-4 text-brand" />}
                   </button>
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* Sort Menu */}
-          <div ref={sortRef} className="relative">
-            <button
-              type="button"
-              onClick={() => setSortOpen((o) => !o)}
-              className="inline-flex items-center gap-2 h-9 px-3 rounded-lg border border-slate-200 bg-white text-[13px] font-medium text-slate-700 hover:bg-slate-50 transition-colors"
-            >
-              <ArrowUpDown className="w-4 h-4 text-slate-500" />
-              <span className="hidden sm:inline">
-                Sort: {SORT_OPTIONS.find((o) => o.value === sortBy)?.label}
-              </span>
-              <ChevronDown
-                className={`w-3.5 h-3.5 text-slate-400 transition-transform ${sortOpen ? "rotate-180" : ""}`}
-              />
-            </button>
-
-            {sortOpen && (
-              <div className={`absolute ${sortAlignClass} mt-1.5 z-40 w-52 bg-white rounded-xl shadow-xl border border-slate-200 py-1`}>
-                {SORT_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    onClick={() => { setSortBy(opt.value); setSortOpen(false); }}
-                    className="w-full flex items-center justify-between gap-2 px-3 py-2 text-[13px] text-slate-700 hover:bg-slate-50 transition-colors"
-                  >
-                    {opt.label}
-                    {sortBy === opt.value && <Check className="w-4 h-4 text-indigo-600" />}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Stats pills */}
-          <div className="inline-flex items-center h-9 rounded-lg border border-slate-200 bg-white overflow-hidden text-[13px]">
-            <div className="flex items-center gap-1.5 px-3 border-r border-slate-200">
-              <Users className="w-3.5 h-3.5 text-slate-400" />
-              <span className="font-semibold text-slate-700">{totals.total}</span>
+                  {typeOptions.map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => {
+                        setTypeFilter(t);
+                        setTypeOpen(false);
+                      }}
+                      className="w-full flex items-center justify-between gap-2 px-3 py-2 text-[13px] text-ink hover:bg-surface-head transition-colors"
+                    >
+                      {t}
+                      {typeFilter === t && (
+                        <Check className="w-4 h-4 text-brand" />
+                      )}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
-            <div className="flex items-center gap-1.5 px-3 border-r border-slate-200">
-              <UserCheck className="w-3.5 h-3.5 text-emerald-500" />
-              <span className="font-semibold text-emerald-600">{totals.active}</span>
-            </div>
-            <div className="flex items-center gap-1.5 px-3">
-              <UserX className="w-3.5 h-3.5 text-rose-400" />
-              <span className="font-semibold text-rose-500">{totals.inactive}</span>
-            </div>
-          </div>
-        </div>
-      </div>
 
-      <Table 
+            {/* Sort Dropdown */}
+            <div ref={sortRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setSortOpen((o) => !o)}
+                className="inline-flex h-[37px] items-center gap-2 rounded-control border border-line bg-white px-3 text-[13px] font-medium text-ink hover:bg-surface-head transition-colors"
+              >
+                <ArrowUpDown className="w-4 h-4 text-muted" strokeWidth={2} />
+                <span>
+                  {SORT_OPTIONS.find((o) => o.value === sortBy)?.label ||
+                    "Name A to Z"}
+                </span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 text-muted transition-transform ${
+                    sortOpen ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+
+              {sortOpen && (
+                <div
+                  className={`absolute ${sortAlignClass} mt-1.5 z-40 w-52 bg-white rounded-xl shadow-lg border border-line py-1`}
+                >
+                  {SORT_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => {
+                        setSortBy(opt.value);
+                        setSortOpen(false);
+                      }}
+                      className="w-full flex items-center justify-between gap-2 px-3 py-2 text-[13px] text-ink hover:bg-surface-head transition-colors"
+                    >
+                      {opt.label}
+                      {sortBy === opt.value && (
+                        <Check className="w-4 h-4 text-brand" />
+                      )}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </>
+        }
+      >
+        <SearchBar
+          value={search}
+          onChange={setSearch}
+          placeholder="Search by name or type..."
+          width="w-72"
+          size="md"
+        />
+
+        {Object.keys(edits).length > 1 && (
+          <button
+            type="button"
+            onClick={saveAllEdits}
+            className="inline-flex h-[37px] items-center gap-1.5 rounded-control border border-brand-line bg-brand-soft px-3 text-[13px] font-semibold text-brand-dark hover:bg-brand-soft/80 transition-colors"
+          >
+            <Save className="w-3.5 h-3.5" /> Save All
+          </button>
+        )}
+      </Toolbar>
+
+      {/* Table */}
+      <Table
         columns={columns}
         data={filtered}
         currentPage={page}
         pageSize={PAGE_SIZE}
         onPageChange={setPage}
         loading={isLoading}
-        variant="untitled"
         emptyState={
-          isError ? (
-            <div className="flex items-center justify-center py-16 text-red-400 text-sm">Failed to load salary records.</div>
-          ) : (
-            <div className="flex items-center justify-center py-16 text-slate-400 text-sm">No records found.</div>
-          )
+          isError
+            ? {
+                title: "Failed to load salary records",
+                description: "Please try refreshing the page.",
+              }
+            : {
+                title: "No records found",
+                description: "Try adjusting your search or filters.",
+              }
         }
       />
     </div>

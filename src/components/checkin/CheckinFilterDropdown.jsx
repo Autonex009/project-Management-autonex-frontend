@@ -1,7 +1,8 @@
 import React, { useState, useRef, useEffect } from "react";
-import { Filter, ChevronDown, RotateCcw, X } from "lucide-react";
+import { SlidersHorizontal, RotateCcw, X } from "lucide-react";
 import { MultiSelect } from "../ui/MultiSelect";
 import Button from "../ui/Button";
+import FilterButton from "../ui/FilterButton";
 
 const CheckinFilterDropdown = ({
   projectIds,
@@ -24,6 +25,7 @@ const CheckinFilterDropdown = ({
   sentimentFilters,
   setSentimentFilters,
   onClearAll,
+  align = "left",
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const ref = useRef(null);
@@ -54,29 +56,22 @@ const CheckinFilterDropdown = ({
 
   return (
     <div ref={ref} className="relative inline-block text-left">
-      <button
-        type="button"
+      <FilterButton
+        icon={SlidersHorizontal}
+        open={isOpen}
+        active={activeCount > 0}
+        count={activeCount}
         onClick={() => setIsOpen(!isOpen)}
-        className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border text-sm font-medium transition-all shadow-sm cursor-pointer ${activeCount > 0
-          ? "bg-indigo-50/80 border-indigo-200 text-indigo-700 shadow-indigo-100"
-          : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-slate-300"
-          }`}
       >
-        <Filter className={`w-4 h-4 ${activeCount > 0 ? "text-indigo-600" : "text-slate-400"}`} />
-        <span>Filters</span>
-        {activeCount > 0 && (
-          <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 text-xs font-bold bg-indigo-600 text-white rounded-full">
-            {activeCount}
-          </span>
-        )}
-        <ChevronDown
-          className={`w-4 h-4 text-slate-400 transition-transform ${isOpen ? "rotate-180" : ""
-            }`}
-        />
-      </button>
+        Filters
+      </FilterButton>
 
       {isOpen && (
-        <div className="absolute left-0 mt-2 w-[340px] sm:w-[420px] bg-white border border-slate-200 rounded-2xl shadow-xl z-[999] p-4 space-y-3.5 origin-top-left animate-in fade-in zoom-in-95 duration-100">
+        <div
+          className={`absolute mt-2 w-[340px] sm:w-[420px] bg-white border border-line rounded-2xl shadow-pop z-[999] p-4 space-y-3.5 animate-fade-in ${
+            align === "right" ? "right-0 origin-top-right" : "left-0 origin-top-left"
+          }`}
+        >
           <div className="flex items-center justify-between pb-2.5 border-b border-slate-100">
             <div className="flex items-center gap-2">
               <h3 className="font-semibold text-slate-800 text-sm">Filter Roster</h3>

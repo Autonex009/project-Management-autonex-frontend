@@ -242,7 +242,7 @@ const PerformanceReviewsPage = () => {
             </div>
           ) : historyRows.length === 0 ? (
             <div className="rounded-3xl border border-dashed border-slate-200 bg-white p-12 text-center shadow-sm">
-              <HistoryIcon className="mx-auto h-10 w-10 text-slate-300" />
+              <HistoryIcon className="mx-auto h-10 w-10 text-slate-400" />
               <h2 className="mt-4 text-lg font-semibold text-slate-800">
                 No reviews for {formatPeriod(historyMonth)}
               </h2>
@@ -288,7 +288,7 @@ const PerformanceReviewsPage = () => {
         </div>
       ) : projects.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-slate-200 bg-white p-12 text-center shadow-sm">
-          <ClipboardList className="mx-auto h-10 w-10 text-slate-300" />
+          <ClipboardList className="mx-auto h-10 w-10 text-slate-400" />
           <h2 className="mt-4 text-lg font-semibold text-slate-800">
             No projects in your scope
           </h2>

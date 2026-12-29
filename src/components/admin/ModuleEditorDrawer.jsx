@@ -256,7 +256,7 @@ export default function ModuleEditorDrawer({ moduleId = null, onClose, onSaved }
           <button
             type="button"
             onClick={requestClose}
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/30"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-control-sm text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/30"
             aria-label="Close"
           >
             <X className="h-4 w-4" strokeWidth={1.5} />
@@ -332,7 +332,7 @@ export default function ModuleEditorDrawer({ moduleId = null, onClose, onSaved }
                     <span>Status</span>
                   </p>
                   <div
-                    className="inline-flex items-center rounded-lg bg-slate-100 p-0.5"
+                    className="seg inline-flex items-center bg-slate-100"
                     role="radiogroup"
                     aria-label="Status"
                   >
@@ -417,7 +417,7 @@ export default function ModuleEditorDrawer({ moduleId = null, onClose, onSaved }
                 <button
                   type="button"
                   onClick={close}
-                  className="inline-flex h-9 items-center rounded-lg bg-rose-600 px-4 text-[13px] font-medium text-white transition-colors hover:bg-rose-700"
+                  className="inline-flex h-9 items-center rounded-control bg-rose-600 px-4 text-[13px] font-medium text-white transition-colors hover:bg-rose-700"
                 >
                   Discard
                 </button>
@@ -442,7 +442,7 @@ export default function ModuleEditorDrawer({ moduleId = null, onClose, onSaved }
                   type="button"
                   onClick={save}
                   disabled={isSaving || isLoading || (isEdit && !dirty)}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-indigo-600 px-4 text-[13px] font-medium text-white transition-colors hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-control bg-indigo-600 px-4 text-[13px] font-medium text-white transition-colors hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {isSaving && <Loader2 className="h-4 w-4 animate-spin" />}
                   {isSaving ? "Saving" : isEdit ? "Save changes" : "Create module"}

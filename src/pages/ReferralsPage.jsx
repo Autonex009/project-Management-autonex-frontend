@@ -1,77 +1,182 @@
-import { useState, useEffect, useRef } from "react";
+/* eslint-disable react/prop-types */
+import { useEffect, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  Briefcase,
+  ChevronDown,
+  Clock,
+  Link2,
+  Mail,
+  MessageSquare,
+  Phone,
+  Search,
+  TrendingUp,
+  UserCheck,
+  UserX,
+  Users2,
+} from "lucide-react";
+import toast from "react-hot-toast";
+import { employeeApi, referralApi } from "../services/api";
 import usePageStateStore from "../store/usePageStateStore";
 import { usePageScroll } from "../hooks/usePageScroll";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { referralApi, employeeApi } from "../services/api";
-import Spinner from "../components/ui/LoadingSpinner";
+import { longDate } from "../components/leaves/leaveFormat";
+import Badge from "../components/ui/Badge";
 import Button from "../components/ui/Button";
-import toast from "react-hot-toast";
+import DetailField from "../components/ui/DetailField";
+import IconButton from "../components/ui/IconButton";
+import KpiCard, { KpiDots, KpiGrid, KpiRows, KpiTiles } from "../components/ui/KpiCard";
 import SearchBar from "../components/ui/SearchBar";
+import Table from "../components/ui/Table";
+import Tabs from "../components/ui/Tabs";
+import { toneOf } from "../components/ui/tones";
 import UserAvatar from "../components/ui/UserAvatar";
-import {
-  Users2,
-  Briefcase,
-  Mail,
-  Phone,
-  Linkedin,
-  ChevronDown,
-  ChevronUp,
-  Clock,
-  UserCheck,
-  TrendingUp,
-} from "lucide-react";
-import Dropdown from "../components/ui/Dropdown";
-import Modal from "../components/ui/Modal";
-import StatCard from "../components/dashboard/StatCard";
-import StatusBadge from "../components/referrals/StatusBadge";
-import { STATUS_OPTIONS } from "../components/referrals/statusConfig";
 
-const TABS = ["All", "Pending", "Reviewing", "Interview", "Hired", "Rejected"];
-const TAB_STATUS = {
-  All: null,
-  Pending: "pending",
-  Reviewing: "reviewing",
-  Interview: "interview_scheduled",
-  Hired: "hired",
-  Rejected: "rejected",
+const PAGE_KEY = "referrals";
+const PAGE_SIZE = 5;
+
+// `key` is what the server stores, `tab` the tab name and the "Move to" button.
+const STAGES = [
+  { key: "pending", tab: "Pending", label: "Pending review", tone: "amber" },
+  { key: "reviewing", tab: "Reviewing", label: "Reviewing", tone: "blue" },
+  { key: "interview_scheduled", tab: "Interview", label: "Interview", tone: "violet" },
+  { key: "hired", tab: "Hired", label: "Hired", tone: "green" },
+  { key: "rejected", tab: "Rejected", label: "Rejected", tone: "red" },
+];
+const TABS = ["All", ...STAGES.map((s) => s.tab)];
+const stageOf = (status) => STAGES.find((s) => s.key === status) || { key: status, label: status, tone: "neutral" };
+
+/** The opened row: contact details, notes and the buttons that change the stage. */
+const ReferralDetails = ({ referral, isSaving, onMove }) => {
+  const [next, setNext] = useState(null);
+  const [note, setNote] = useState("");
+  const stage = STAGES.find((s) => s.key === next);
+  const current = next || referral.status;
+
+  return (
+    <div className="flex animate-rise flex-col gap-4 whitespace-normal border-b border-line-soft bg-surface px-5 pb-[18px] pt-4">
+      <div className="grid gap-[14px] [grid-template-columns:repeat(auto-fit,minmax(176px,1fr))]">
+        <DetailField label="Relationship">{referral.relationship || "Not given"}</DetailField>
+        <DetailField label="Department">{referral.department || "Not given"}</DetailField>
+        <DetailField label="Phone" icon={Phone}>
+          {referral.candidate_phone || "Not given"}
+        </DetailField>
+        <DetailField label="LinkedIn">
+          {referral.candidate_linkedin ? (
+            <a
+              href={referral.candidate_linkedin}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-1.5 text-brand-dark underline hover:text-[#232C94]"
+            >
+              <Link2 className="h-[14px] w-[14px]" strokeWidth={2} aria-hidden="true" />
+              View profile
+            </a>
+          ) : (
+            "Not given"
+          )}
+        </DetailField>
+        <DetailField label="Referrer email" icon={Mail}>
+          <span className="truncate" title={referral.referrer_email}>
+            {referral.referrer_email || "Not given"}
+          </span>
+        </DetailField>
+      </div>
+
+      {(referral.note || referral.status_note) && (
+        <div className="grid gap-[14px] md:grid-cols-2">
+          {referral.note && (
+            <DetailField label="Note from the referrer">
+              <span className="font-medium">{referral.note}</span>
+            </DetailField>
+          )}
+          {referral.status_note && (
+            <DetailField label="Status note">
+              <span className="font-medium">{referral.status_note}</span>
+            </DetailField>
+          )}
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center gap-[7px] border-t border-line pt-[14px]">
+        <span className="mr-1 text-[12px] font-semibold text-ink">Move to</span>
+        {STAGES.map((s) => {
+          const on = s.key === current;
+          const tone = toneOf(s.tone);
+          return (
+            <button
+              key={s.key}
+              type="button"
+              aria-pressed={on}
+              disabled={isSaving}
+              onClick={() => setNext(s.key === referral.status ? null : s.key)}
+              className={`flex h-8 cursor-pointer items-center gap-1.5 rounded-control-sm border px-3 text-[12px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+                on ? tone.soft : "border-line bg-white text-ink hover:bg-surface-head"
+              }`}
+            >
+              <i className={`h-1.5 w-1.5 rounded-full ${tone.dot}`} />
+              {s.tab}
+            </button>
+          );
+        })}
+      </div>
+
+      {stage && (
+        <form
+          className="flex flex-wrap items-center gap-[7px]"
+          onSubmit={(e) => {
+            e.preventDefault();
+            onMove(stage.key, note.trim());
+          }}
+        >
+          <input
+            autoFocus
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            aria-label="Note for the referrer"
+            placeholder="Note for the referrer (optional)"
+            className="input !h-8 min-w-[200px] max-w-[440px] flex-1 !text-[12px]"
+          />
+          <Button type="submit" isLoading={isSaving} loadingText="Saving..." className="!min-h-8 !px-3 !text-[12px]">
+            Move to {stage.tab}
+          </Button>
+          <Button variant="cancel" disabled={isSaving} onClick={() => setNext(null)} className="!min-h-8 !px-3 !text-[12px]">
+            Cancel
+          </Button>
+        </form>
+      )}
+    </div>
+  );
 };
 
 const ReferralsPage = () => {
   const queryClient = useQueryClient();
-  
-    // ── Persist tab / search / scroll ──────────────────────────
-  const PAGE_KEY = "referrals";
   const setPageState = usePageStateStore((s) => s.setPageState);
   const getPageState = usePageStateStore((s) => s.getPageState);
 
   const [activeTab, setActiveTab] = useState("All");
   const [searchQuery, setSearchQuery] = useState("");
-  const [expandedId, setExpandedId] = useState(null); // transient — not persisted
-  const [statusModal, setStatusModal] = useState(null);
-  const [newStatus, setNewStatus] = useState("");
-  const [statusNote, setStatusNote] = useState("");
-
+  const [page, setPage] = useState(1);
+  const [openId, setOpenId] = useState(null); // not kept between visits
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
     const restore = () => {
-      const s = getPageState(PAGE_KEY);
-      if (s.activeTab && TABS.includes(s.activeTab)) setActiveTab(s.activeTab);
-      if (s.searchQuery != null) setSearchQuery(s.searchQuery);
+      const saved = getPageState(PAGE_KEY);
+      if (TABS.includes(saved.activeTab)) setActiveTab(saved.activeTab);
+      if (saved.searchQuery != null) setSearchQuery(saved.searchQuery);
+      if (saved.page) setPage(saved.page);
       setReady(true);
     };
-
     if (usePageStateStore.persist.hasHydrated()) {
       restore();
-      return;
+      return undefined;
     }
     return usePageStateStore.persist.onFinishHydration(restore);
   }, [getPageState]);
 
   useEffect(() => {
-    if (!ready) return;
-    setPageState(PAGE_KEY, { activeTab, searchQuery });
-  }, [ready, activeTab, searchQuery, setPageState]);
+    if (ready) setPageState(PAGE_KEY, { activeTab, searchQuery, page });
+  }, [ready, activeTab, searchQuery, page, setPageState]);
 
   usePageScroll(PAGE_KEY);
 
@@ -81,392 +186,282 @@ const ReferralsPage = () => {
     refetchInterval: 60_000,
   });
 
-  // Only the REFERRER has a picture to show — they're an employee. Candidates are
-  // outside the company, and a referral stores nothing but their name, email,
-  // phone and LinkedIn, so their monogram is the most the data allows.
+  // Only the referrer is an employee, so only the referrer can have a photo.
   const { data: employees = [] } = useQuery({
     queryKey: ["employees"],
     queryFn: () => employeeApi.getAll(),
   });
-  const referrerAvatar = (referrerId) =>
-    employees.find((e) => e.id === referrerId)?.avatar_url;
+  const photoOf = (id) => employees.find((e) => e.id === id)?.avatar_url;
 
   const statusMutation = useMutation({
-    mutationFn: ({ id, status, note }) =>
-      referralApi.updateStatus(id, status, note),
+    mutationFn: ({ id, status, note }) => referralApi.updateStatus(id, status, note),
     onSuccess: () => {
-      queryClient.invalidateQueries(["referrals"]);
+      queryClient.invalidateQueries({ queryKey: ["referrals"] });
       toast.success("Status updated");
-      setStatusModal(null);
-      setNewStatus("");
-      setStatusNote("");
+      setOpenId(null);
     },
-    onError: (err) =>
-      toast.error(err.response?.data?.detail || "Failed to update status"),
+    onError: (err) => toast.error(err.response?.data?.detail || "Failed to update status"),
   });
 
-  const handleTabChange = (tab) => {
+  const openTab = (tab) => {
     setActiveTab(tab);
-    setExpandedId(null);
+    setPage(1);
+    setOpenId(null);
   };
+  const toggle = (id) => setOpenId(openId === id ? null : id);
 
-  const filtered = referrals.filter((r) => {
-    const target = TAB_STATUS[activeTab];
-    if (target && r.status !== target) return false;
+  // ── Numbers for the tabs and cards ───────────────────────────────────────
+  const count = Object.fromEntries(STAGES.map((s) => [s.key, referrals.filter((r) => r.status === s.key).length]));
+  const total = referrals.length;
+  const inProgress = count.reviewing + count.interview_scheduled;
+  const decided = count.hired + count.rejected;
+  const share = (n) => `${total ? Math.round((n / total) * 100) : 0}%`;
+  const people = (n) => (n === 1 ? "candidate" : "candidates");
 
-    const q = searchQuery.toLowerCase();
-    const candidateName = (r.candidate_name || "").toLowerCase();
-    const position = (r.position_applied || "").toLowerCase();
-    const referrer = (r.referrer_name || "").toLowerCase();
-    return (
-      candidateName.includes(q) || position.includes(q) || referrer.includes(q)
-    );
-  });
+  const term = searchQuery.trim().toLowerCase();
+  const target = STAGES.find((s) => s.tab === activeTab)?.key;
+  const shown = referrals.filter(
+    (r) =>
+      (!target || r.status === target) &&
+      (!term ||
+        [r.candidate_name, r.position_applied, r.referrer_name].some((text) => (text || "").toLowerCase().includes(term))),
+  );
+  const lastPage = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
 
-  const stats = {
-    total: referrals.length,
-    pending: referrals.filter((r) => r.status === "pending").length,
-    active: referrals.filter((r) =>
-      ["reviewing", "interview_scheduled"].includes(r.status),
-    ).length,
-    hired: referrals.filter((r) => r.status === "hired").length,
-  };
-
-  const openStatusModal = (ref) => {
-    setStatusModal(ref);
-    setNewStatus(ref.status);
-    setStatusNote("");
-  };
+  const columns = [
+    {
+      key: "candidate_name",
+      label: "Candidate",
+      width: "w-[28%]",
+      render: (name, r) => (
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span
+            aria-hidden="true"
+            className="grid h-[37px] w-[37px] shrink-0 place-items-center rounded-[9px] border border-brand-line bg-brand-soft text-[12.8px] font-bold text-brand-dark"
+          >
+            {(name || "?").charAt(0).toUpperCase()}
+          </span>
+          <div className="min-w-0 leading-[1.4]">
+            <p className="truncate text-[12.8px] font-semibold" title={name}>
+              {name}
+            </p>
+            <p className="truncate text-[11.2px] text-muted" title={r.candidate_email}>
+              {r.candidate_email}
+            </p>
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: "position_applied",
+      label: "Role",
+      width: "w-[12%]",
+      render: (role) => (
+        <span className="flex min-w-0 items-center gap-1.5">
+          <Briefcase className="h-[14px] w-[14px] shrink-0 text-brand" strokeWidth={2} aria-hidden="true" />
+          <span className="truncate" title={role}>
+            {role || "Not given"}
+          </span>
+        </span>
+      ),
+    },
+    {
+      key: "referrer_name",
+      label: "Referred by",
+      width: "w-[19%]",
+      render: (name, r) =>
+        name ? (
+          <div className="flex min-w-0 items-center gap-2">
+            <UserAvatar src={photoOf(r.referrer_id)} name={name} size="w-[27px] h-[27px] text-[9.6px]" />
+            <span className="truncate font-semibold" title={name}>
+              {name}
+            </span>
+          </div>
+        ) : (
+          <span className="text-faint">Not recorded</span>
+        ),
+    },
+    {
+      key: "created_at",
+      label: "Referred on",
+      width: "w-[12%]",
+      render: (value) => longDate(value) || <span className="text-faint">Not recorded</span>,
+    },
+    {
+      key: "status",
+      label: "Status",
+      width: "w-[14%]",
+      render: (status) => {
+        const stage = stageOf(status);
+        return (
+          <Badge tone={stage.tone} dot className="min-w-[109px] justify-center !gap-1.5 !px-1 !text-[12px]">
+            {stage.label}
+          </Badge>
+        );
+      },
+    },
+    {
+      key: "_actions",
+      label: "Actions",
+      width: "w-[15%]",
+      render: (_, r) => {
+        const open = openId === r.id;
+        return (
+          <div className="flex items-center gap-[7px]">
+            <Button aria-expanded={open} onClick={() => toggle(r.id)} className="!min-h-8 !rounded-control-sm !px-3 !text-[12px]">
+              Update status
+            </Button>
+            <IconButton label={`Details for ${r.candidate_name}`} title={open ? "Hide details" : "Show details"} aria-expanded={open} onClick={() => toggle(r.id)}>
+              <ChevronDown className={`transition-transform duration-200 ${open ? "rotate-180" : ""}`} strokeWidth={2} aria-hidden="true" />
+            </IconButton>
+          </div>
+        );
+      },
+    },
+  ];
 
   return (
     <div className="space-y-4">
+      <Tabs
+        label="Referral stages"
+        softCounts
+        items={[
+          { key: "All", label: "All", count: total || null },
+          ...STAGES.map((s) => ({ key: s.tab, label: s.tab, count: count[s.key] || null })),
+        ]}
+        value={activeTab}
+        onChange={openTab}
+      />
 
-
-      {/* KPIs */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <StatCard
-          title="Total"
-          value={stats.total}
+      <KpiGrid>
+        <KpiCard
           icon={Users2}
-          tone="indigo"
-          hint="candidates"
-          onClick={() => handleTabChange("All")}
+          title="Total"
+          value={total}
+          unit={people(total)}
+          sub="referred so far"
+          loading={isLoading}
+          onClick={() => openTab("All")}
+          visual={
+            <KpiRows
+              rows={[
+                { label: "Pending", value: count.pending, tone: "amber" },
+                { label: "In progress", value: inProgress, tone: "blue" },
+                { label: "Decided", value: decided, tone: "green" },
+              ]}
+            />
+          }
+          footer={
+            <span>
+              <b className="font-bold text-brand-dark">{share(decided)}</b> have a decision
+            </span>
+          }
         />
-        <StatCard
-          title="Pending Review"
-          value={stats.pending}
+        <KpiCard
           icon={Clock}
           tone="amber"
-          hint="awaiting review"
-          onClick={() => handleTabChange("Pending")}
+          title="Pending review"
+          value={count.pending}
+          unit={`of ${total}`}
+          sub="awaiting review"
+          loading={isLoading}
+          onClick={() => openTab("Pending")}
+          visual={
+            <KpiDots value={count.pending} total={total} columns={14} max={56} label={`${count.pending} of ${total} candidates are waiting`} />
+          }
+          footer={
+            <span>
+              <b className="font-bold text-[#8F5200]">{share(count.pending)}</b> of all candidates
+            </span>
+          }
         />
-        <StatCard
-          title="In Progress"
-          value={stats.active}
+        <KpiCard
           icon={TrendingUp}
-          tone="sky"
-          hint="reviewing / interview"
-          onClick={() => handleTabChange("Reviewing")}
+          tone="blue"
+          title="In progress"
+          value={inProgress}
+          unit={people(inProgress)}
+          sub="being assessed"
+          loading={isLoading}
+          onClick={() => openTab("Reviewing")}
+          visual={
+            <KpiTiles
+              minWidth={78}
+              tiles={[
+                { icon: Search, label: "Reviewing", value: count.reviewing, tone: "blue", onClick: () => openTab("Reviewing") },
+                { icon: MessageSquare, label: "Interview", value: count.interview_scheduled, tone: "violet", onClick: () => openTab("Interview") },
+              ]}
+            />
+          }
+          footer="Reviewing or interview"
         />
-        <StatCard
-          title="Hired"
-          value={stats.hired}
+        <KpiCard
           icon={UserCheck}
-          tone="emerald"
-          hint="candidates"
-          onClick={() => handleTabChange("Hired")}
+          tone="green"
+          title="Hired"
+          value={count.hired}
+          unit={people(count.hired)}
+          sub="joined by referral"
+          loading={isLoading}
+          onClick={() => openTab("Hired")}
+          visual={
+            <KpiTiles
+              minWidth={78}
+              tiles={[
+                { icon: UserCheck, label: "Hired", value: count.hired, tone: "green", onClick: () => openTab("Hired") },
+                { icon: UserX, label: "Rejected", value: count.rejected, tone: "red", onClick: () => openTab("Rejected") },
+              ]}
+            />
+          }
+          footer={
+            <span>
+              <b className="font-bold text-[#08664F]">{count.hired}</b> of {decided} {decided === 1 ? "decision was a hire" : "decisions were hires"}
+            </span>
+          }
         />
-      </div>
+      </KpiGrid>
 
-      {/* Tabs + Search */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="inline-flex items-center gap-0.5 overflow-x-auto rounded-lg border border-slate-200 bg-slate-50 p-0.5">
-          {TABS.map((tab) => {
-            const count = TAB_STATUS[tab]
-              ? referrals.filter((r) => r.status === TAB_STATUS[tab]).length
-              : referrals.length;
-            const active = activeTab === tab;
-            return (
-              <button
-                key={tab}
-                onClick={() => handleTabChange(tab)}
-                className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-[13px] font-semibold transition-all ${
-                  active
-                    ? "bg-white text-slate-900 shadow-sm ring-1 ring-slate-200/70"
-                    : "text-slate-500 hover:text-slate-800"
-                }`}
-              >
-                {tab}
-                {count > 0 && tab !== "All" && (
-                  <span
-                    className={`inline-flex items-center justify-center h-4 min-w-[16px] rounded-full px-1 text-[10px] font-bold ${active ? "bg-indigo-100 text-indigo-700" : "bg-slate-200 text-slate-600"}`}
-                  >
-                    {count}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
+      <SearchBar
+        size="lg"
+        width="w-64 max-w-full"
+        clearable
+        value={searchQuery}
+        onChange={(value) => {
+          setSearchQuery(value);
+          setPage(1);
+          setOpenId(null);
+        }}
+        placeholder="Search candidates..."
+      />
 
-        <SearchBar
-          responsive
-          value={searchQuery}
-          onChange={setSearchQuery}
-          placeholder="Search candidates..."
-        />
-      </div>
-
-      {/* Table */}
-      <div className="bg-white rounded-2xl border border-slate-200/60 shadow-sm overflow-hidden">
-        {isLoading ? (
-          <div className="flex items-center justify-center py-16 text-slate-400 text-sm">
-            Loading...
-          </div>
-        ) : filtered.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-16 text-slate-400">
-            <Users2 className="w-10 h-10 mb-3 text-slate-300" />
-            <p className="font-medium">No referrals in this category</p>
-          </div>
-        ) : (
-          <div className="divide-y divide-slate-100">
-            {filtered.map((ref) => {
-              const isExpanded = expandedId === ref.id;
-              return (
-                <div
-                  key={ref.id}
-                  className="hover:bg-slate-50/40 transition-colors"
-                >
-                  <div className="px-5 py-3.5 flex items-center justify-between gap-4">
-                    {/* Left */}
-                    <div className="flex items-center gap-3 min-w-0 flex-1">
-                      <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-100 to-slate-100 flex items-center justify-center shrink-0">
-                        <span className="text-sm font-bold text-indigo-700">
-                          {(ref.candidate_name || "?").charAt(0).toUpperCase()}
-                        </span>
-                      </div>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <p className="text-[14px] font-semibold text-slate-900">
-                            {ref.candidate_name}
-                          </p>
-                          <StatusBadge status={ref.status} showDot />
-                        </div>
-                        <div className="flex items-center gap-3 mt-0.5 flex-wrap">
-                          <span className="flex items-center gap-1 text-xs text-slate-500">
-                            <Briefcase className="w-3 h-3" />
-                            {ref.position_applied}
-                          </span>
-                          <span className="flex items-center gap-1 text-xs text-slate-400">
-                            <Mail className="w-3 h-3" />
-                            {ref.candidate_email}
-                          </span>
-                          {ref.referrer_name && (
-                            <span className="flex items-center gap-1.5 text-xs text-slate-400">
-                              Referred by
-                              <UserAvatar
-                                src={referrerAvatar(ref.referrer_id)}
-                                name={ref.referrer_name}
-                                size="xs"
-                              />
-                              <strong className="text-slate-600">
-                                {ref.referrer_name}
-                              </strong>
-                            </span>
-                          )}
-                          <span className="text-xs text-slate-400">
-                            {ref.created_at
-                              ? new Date(ref.created_at).toLocaleDateString(
-                                  "en-US",
-                                  {
-                                    month: "short",
-                                    day: "numeric",
-                                    year: "numeric",
-                                  },
-                                )
-                              : ""}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Right */}
-                    <div className="flex items-center gap-2 shrink-0">
-                      <Button size="sm" onClick={() => openStatusModal(ref)}>
-                        Update Status
-                      </Button>
-                      <button
-                        onClick={() =>
-                          setExpandedId(isExpanded ? null : ref.id)
-                        }
-                        className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg transition-colors"
-                      >
-                        {isExpanded ? (
-                          <ChevronUp className="w-4 h-4" />
-                        ) : (
-                          <ChevronDown className="w-4 h-4" />
-                        )}
-                      </button>
-                    </div>
-                  </div>
-
-                  {isExpanded && (
-                    <div className="px-5 pb-4 border-t border-slate-100 bg-slate-50/60">
-                      <div className="pt-4 grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-                        <div>
-                          <p className="text-xs font-semibold text-slate-400 uppercase mb-1">
-                            Referred By
-                          </p>
-                          {ref.referrer_name ? (
-                            <div className="flex items-center gap-2.5">
-                              <UserAvatar
-                                src={referrerAvatar(ref.referrer_id)}
-                                name={ref.referrer_name}
-                                size="sm"
-                              />
-                              <div className="min-w-0">
-                                <p className="text-slate-700">
-                                  {ref.referrer_name}
-                                </p>
-                                {ref.referrer_email && (
-                                  <p className="text-xs text-slate-400 mt-0.5">
-                                    {ref.referrer_email}
-                                  </p>
-                                )}
-                              </div>
-                            </div>
-                          ) : (
-                            <p className="text-slate-700">—</p>
-                          )}
-                        </div>
-                        <div>
-                          <p className="text-xs font-semibold text-slate-400 uppercase mb-1">
-                            Relationship
-                          </p>
-                          <p className="text-slate-700">{ref.relationship}</p>
-                        </div>
-                        {ref.candidate_phone && (
-                          <div>
-                            <p className="text-xs font-semibold text-slate-400 uppercase mb-1">
-                              Phone
-                            </p>
-                            <p className="flex items-center gap-1 text-slate-700">
-                              <Phone className="w-3.5 h-3.5" />
-                              {ref.candidate_phone}
-                            </p>
-                          </div>
-                        )}
-                        {ref.candidate_linkedin && (
-                          <div>
-                            <p className="text-xs font-semibold text-slate-400 uppercase mb-1">
-                              LinkedIn
-                            </p>
-                            <a
-                              href={ref.candidate_linkedin}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="flex items-center gap-1 text-blue-600 hover:underline text-sm"
-                            >
-                              <Linkedin className="w-3.5 h-3.5" />
-                              View Profile
-                            </a>
-                          </div>
-                        )}
-                        {ref.department && (
-                          <div>
-                            <p className="text-xs font-semibold text-slate-400 uppercase mb-1">
-                              Department
-                            </p>
-                            <p className="text-slate-700">{ref.department}</p>
-                          </div>
-                        )}
-                        {ref.note && (
-                          <div className="md:col-span-2">
-                            <p className="text-xs font-semibold text-slate-400 uppercase mb-1">
-                              Referrer's Note
-                            </p>
-                            <p className="text-slate-700">{ref.note}</p>
-                          </div>
-                        )}
-                        {ref.status_note && (
-                          <div className="md:col-span-2">
-                            <p className="text-xs font-semibold text-indigo-400 uppercase mb-1">
-                              Status Note
-                            </p>
-                            <p className="text-slate-700">{ref.status_note}</p>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
+      <Table
+        variant="dashboard"
+        rowHeight="h-[52px]"
+        minWidth={992}
+        className="overflow-hidden"
+        columns={columns}
+        data={shown}
+        loading={isLoading || !ready}
+        currentPage={Math.min(page, lastPage)}
+        pageSize={PAGE_SIZE}
+        onPageChange={(next) => {
+          setPage(next);
+          setOpenId(null);
+        }}
+        expandedRowId={openId}
+        renderExpandedRow={(r) => (
+          <ReferralDetails
+            key={r.id}
+            referral={r}
+            isSaving={statusMutation.isPending}
+            onMove={(status, note) => statusMutation.mutate({ id: r.id, status, note })}
+          />
         )}
-      </div>
-
-      {/* Status update modal */}
-      {statusModal && (
-        <Modal isOpen onClose={() => setStatusModal(null)} size="md">
-          <Modal.Header onClose={() => setStatusModal(null)}>
-            <h3 className="font-semibold text-slate-800">
-              Update Referral Status
-            </h3>
-            <p className="text-sm text-slate-500 mt-0.5">
-              {statusModal.candidate_name} — {statusModal.position_applied}
-            </p>
-          </Modal.Header>
-
-          <Modal.Body className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                New Status
-              </label>
-              <Dropdown
-                options={STATUS_OPTIONS}
-                value={newStatus}
-                onChange={setNewStatus}
-                className="w-full"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                Note{" "}
-                <span className="text-slate-400 font-normal">
-                  (optional — visible to referrer)
-                </span>
-              </label>
-              <textarea
-                value={statusNote}
-                onChange={(e) => setStatusNote(e.target.value)}
-                placeholder="e.g. Interview scheduled for next Tuesday..."
-                rows={3}
-                className="w-full rounded-xl border border-slate-200 p-3 text-sm resize-none outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
-              />
-            </div>
-          </Modal.Body>
-
-          <Modal.Footer>
-            <Button variant="cancel" onClick={() => setStatusModal(null)}>
-              Cancel
-            </Button>
-            <Button
-              onClick={() =>
-                statusMutation.mutate({
-                  id: statusModal.id,
-                  status: newStatus,
-                  note: statusNote,
-                })
-              }
-              disabled={statusMutation.isPending}
-              isLoading={statusMutation.isPending}
-            >
-              {!statusMutation.isPending && "Save Changes"}
-            </Button>
-          </Modal.Footer>
-        </Modal>
-      )}
+        emptyState={{
+          title: term ? "No candidate matches your search" : "No candidates in this stage",
+          description: term ? "Try a different name, role or referrer." : "New referrals will appear here.",
+        }}
+      />
     </div>
   );
 };

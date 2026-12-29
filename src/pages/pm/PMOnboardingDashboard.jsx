@@ -108,7 +108,7 @@ const PMOnboardingDashboard = ({ embedded = false }) => {
         <div>
           {mentees.length === 0 ? (
             <div className="p-12 text-center flex flex-col items-center max-w-md mx-auto">
-              <Users className="w-12 h-12 text-slate-300 mb-3" />
+              <Users className="w-12 h-12 text-slate-400 mb-3" />
               <p className="font-bold text-slate-500 text-base">
                 No candidates assigned to you
               </p>
