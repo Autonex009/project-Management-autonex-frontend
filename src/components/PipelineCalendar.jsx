@@ -117,7 +117,7 @@ function ActivityModal({ title, subtitle, groups, onClose }) {
     <div className="fixed inset-0 z-[400] flex items-center justify-center p-4">
       {/* Backdrop */}
       <div
-        className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm transition-opacity"
+        className="absolute inset-0 bg-[rgba(13,18,48,.55)] transition-opacity"
         onClick={onClose}
       />
 
@@ -130,14 +130,14 @@ function ActivityModal({ title, subtitle, groups, onClose }) {
               <span className="text-[10px] font-bold text-indigo-600 uppercase tracking-widest bg-indigo-50 px-2.5 py-0.5 rounded-full border border-indigo-100">
                 Pipeline Activity
               </span>
-              <span className="text-xs font-semibold text-slate-300">·</span>
+              <span className="text-xs font-semibold text-slate-400">·</span>
               <span className="text-xs font-semibold text-slate-500">{displaySubtitle}</span>
             </div>
             <div className="text-lg font-bold text-slate-900 mt-1">{title}</div>
           </div>
           <button
             onClick={onClose}
-            className="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer"
+            className="w-8 h-8 rounded-control-sm text-slate-400 hover:text-slate-600 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>

@@ -41,7 +41,7 @@ export default function OnboardingPipelineCard({
   const activeList = tab === "today" ? todayList : pastList;
 
   return (
-    <div className="flex flex-col justify-between rounded-2xl border border-stone-200 bg-white shadow-[0_1px_4px_rgba(28,25,23,0.06)] p-3.5 h-full">
+    <div className="flex flex-col justify-between rounded-2xl border border-stone-200 bg-white p-3.5 h-full">
       {/* Header bar */}
       <div>
         <div className="flex items-center justify-between">
@@ -65,7 +65,7 @@ export default function OnboardingPipelineCard({
         </div>
 
         {/* Tab switch: [Today (X)] [Past (Y)] */}
-        <div className="mt-2.5 flex items-center gap-0.5 rounded-lg bg-slate-100 p-0.5 ring-1 ring-inset ring-slate-200/60 text-[11px]">
+        <div className="seg seg-sm mt-2.5 flex items-center gap-0.5 bg-slate-100 text-[11px]">
           <button
             type="button"
             onClick={() => setTab("today")}

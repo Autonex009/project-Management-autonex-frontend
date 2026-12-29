@@ -1,75 +1,74 @@
-import React from "react";
-import { Users, FolderKanban, CalendarDays, Home, ArrowUpRight } from "lucide-react";
+/* eslint-disable react/prop-types */
+import { Users2, FolderKanban, Calendar, Home, ArrowUpRight } from "lucide-react";
+import IconTile from "../ui/IconTile";
+import { useCountUp } from "../ui/KpiCard";
 
-function TopKPICard({
-  icon: Icon,
-  iconStyle = "bg-emerald-50 border-emerald-200/90 text-emerald-600",
-  title,
-  value,
-  subtitle,
-  metrics = [],
-  onClick,
-}) {
+const ACCENT = { green: "#0B7D62", brand: "#3442D9", red: "#D12F49", violet: "#6D45DB" };
+
+// Colour of the three small tiles; neutral when there is nothing to point at.
+const TILE = { green: "#08664F", amber: "#8F5200", blue: "#2733C2", red: "#B01732" };
+
+function TopKPICard({ icon, tone, title, value, subtitle, pill, metrics = [], onClick }) {
+  const accent = ACCENT[tone];
+  const numberRef = useCountUp(value);
   return (
     <div
+      role="button"
+      tabIndex={0}
       onClick={onClick}
-      className="relative rounded-2xl border border-stone-200 bg-white p-3 shadow-[0_1px_3px_rgba(28,25,23,0.05)] hover:border-stone-300 transition-all cursor-pointer group flex flex-col justify-between"
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onClick?.();
+        }
+      }}
+      className="animate-rise flex min-w-0 cursor-pointer flex-col gap-2.5 rounded-[14px] border border-line bg-white p-[13px] text-ink"
     >
-      {/* Top Header */}
-      <div>
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            {/* Styled Icon Tile with subtle rounding */}
-            <span
-              className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border shadow-2xs ${iconStyle}`}
-            >
-              <Icon className="h-3.5 w-3.5" />
-            </span>
-            <span className="truncate font-mono text-[11px] font-bold tracking-wider text-slate-500 uppercase">
-              {title}
-            </span>
-          </div>
-          <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-slate-700" />
-        </div>
-
-        {/* Value + Subtitle (Compact) */}
-        <div className="mt-1.5 flex items-baseline gap-1.5">
-          <span className="text-2xl font-bold font-mono tracking-tight text-slate-900 leading-none">
-            {value}
-          </span>
-          {subtitle && (
-            <span className="text-[11.5px] font-mono text-slate-400 leading-none">
-              {subtitle}
-            </span>
-          )}
-        </div>
+      <div className="flex items-center gap-[9px]">
+        <IconTile icon={icon} tone={tone} />
+        <span className="min-w-0 flex-1 truncate text-[13px] font-semibold">{title}</span>
+        <ArrowUpRight className="h-[14px] w-[14px] shrink-0 text-muted" strokeWidth={2} aria-hidden="true" />
       </div>
 
-      {/* 3 Metric Columns at bottom (Compact, mt-2, equally divided) */}
-      <div className="mt-2 border-t border-stone-200 pt-2 flex items-center justify-between">
-        {metrics.map((m, idx) => (
-          <div
-            key={idx}
-            className={`min-w-0 flex-1 ${
-              idx === 0
-                ? "text-left"
-                : idx === metrics.length - 1
-                  ? "text-right"
-                  : "text-center"
-            }`}
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-[3px]">
+        <div className="flex items-baseline gap-[7px]">
+          <strong ref={numberRef} key={String(value)} className="font-mono text-[29px] font-bold leading-[1.15]">
+            {String(value)}
+          </strong>
+          <span className="text-[11.5px] text-muted">{subtitle}</span>
+        </div>
+        {pill && (
+          <span
+            className="whitespace-nowrap rounded-full border px-[9px] py-[2px] text-[10.5px] font-bold"
+            style={{ color: accent, borderColor: `${accent}55`, background: `${accent}14` }}
           >
-            <p className="truncate font-mono text-[9px] uppercase tracking-wider text-slate-400 leading-none">
-              {m.label}
-            </p>
-            <p className={`mt-0.5 font-mono text-[13px] font-bold ${m.color} leading-none`}>
-              {m.value}
-            </p>
-          </div>
-        ))}
+            {pill}
+          </span>
+        )}
+      </div>
+
+      <div className="grid grid-cols-3 gap-1.5">
+        {metrics.map((m) => {
+          const color = TILE[m.tone];
+          return (
+            <div
+              key={m.label}
+              className="flex min-w-0 flex-col rounded-[8px] border border-line bg-surface px-[7px] py-[5px] 2xl:px-[9px] leading-[1.35]"
+              style={color ? { borderColor: `${color}45`, background: `${color}12` } : undefined}
+            >
+              <strong className="font-mono text-[14.5px] font-bold" style={color ? { color } : undefined}>
+                {m.value}
+              </strong>
+              <span className="truncate text-[10.5px] text-muted">{m.label}</span>
+            </div>
+          );
+        })}
       </div>
     </div>
   );
 }
+
+const share = (part, whole) => (whole > 0 ? `${Math.round((part / whole) * 100)}% active` : null);
 
 export default function TopKPIRow({
   dashboardKpis,
@@ -103,63 +102,60 @@ export default function TopKPIRow({
   const wfhUpcoming = wfhDesk?.timing?.future?.length ?? 5;
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-      {/* 1. Total Employees - Emerald icon matching image copy 3.png */}
+    <div className="grid gap-2.5 [grid-template-columns:repeat(auto-fit,minmax(min(216px,100%),1fr))] [&>*:nth-child(2)]:[animation-delay:60ms] [&>*:nth-child(3)]:[animation-delay:120ms] [&>*:nth-child(4)]:[animation-delay:180ms]">
       <TopKPICard
-        icon={Users}
-        iconStyle="bg-emerald-50 border-emerald-200/90 text-emerald-600"
-        title="TOTAL EMPLOYEES"
+        icon={Users2}
+        tone="green"
+        title="Total employees"
         value={employeesTotal}
         subtitle="on roster"
+        pill={share(employeesActive, employeesTotal)}
         metrics={[
-          { label: "ACTIVE", value: employeesActive, color: "text-emerald-600" },
-          { label: "INACTIVE", value: employeesInactive, color: "text-slate-700" },
-          { label: "IDLE", value: employeesIdle, color: "text-amber-600" },
+          { label: "Active", value: employeesActive, tone: "green" },
+          { label: "Inactive", value: employeesInactive },
+          { label: "Idle", value: employeesIdle, tone: "amber" },
         ]}
         onClick={() => onNavigate(employeesRoute)}
       />
-
-      {/* 2. Total Projects - Blue icon with border */}
       <TopKPICard
         icon={FolderKanban}
-        iconStyle="bg-blue-50 border-blue-200/90 text-blue-600"
-        title="TOTAL PROJECTS"
+        tone="brand"
+        title="Total projects"
         value={totalProj}
         subtitle="all projects"
+        pill={share(activeProj, totalProj)}
         metrics={[
-          { label: "ACTIVE", value: activeProj, color: "text-emerald-600" },
-          { label: "DEV", value: devProj, color: "text-blue-600" },
-          { label: "ARCHIVED", value: archivedProj, color: "text-slate-700" },
+          { label: "Active", value: activeProj, tone: "green" },
+          { label: "Dev", value: devProj, tone: "blue" },
+          { label: "Archived", value: archivedProj },
         ]}
         onClick={() => onNavigate(`${routePrefix}/sub-projects`)}
       />
-
-      {/* 3. Leave - Rose icon with border */}
       <TopKPICard
-        icon={CalendarDays}
-        iconStyle="bg-rose-50 border-rose-200/90 text-rose-600"
-        title="LEAVE"
+        icon={Calendar}
+        tone="red"
+        title="Leave"
         value={leaveTotal}
-        subtitle="requests this month"
+        subtitle="this month"
+        pill={`${leaveTotal} to review`}
         metrics={[
-          { label: "TODAY", value: leaveToday, color: "text-rose-600" },
-          { label: "PAST", value: leavePast, color: "text-slate-700" },
-          { label: "UPCOMING", value: leaveUpcoming, color: "text-blue-600" },
+          { label: "Today", value: leaveToday, tone: leaveToday > 0 ? "red" : undefined },
+          { label: "Past", value: leavePast },
+          { label: "Upcoming", value: leaveUpcoming, tone: "blue" },
         ]}
         onClick={() => onNavigate(`${routePrefix}/leaves`)}
       />
-
-      {/* 4. Work From Home - Violet icon with border */}
       <TopKPICard
         icon={Home}
-        iconStyle="bg-violet-50 border-violet-200/90 text-violet-600"
-        title="WORK FROM HOME"
+        tone="violet"
+        title="Work from home"
         value={wfhTotal}
-        subtitle="requests this month"
+        subtitle="this month"
+        pill={`${wfhTotal} to review`}
         metrics={[
-          { label: "TODAY", value: wfhToday, color: "text-rose-600" },
-          { label: "PAST", value: wfhPast, color: "text-slate-700" },
-          { label: "UPCOMING", value: wfhUpcoming, color: "text-blue-600" },
+          { label: "Today", value: wfhToday, tone: wfhToday > 0 ? "red" : undefined },
+          { label: "Past", value: wfhPast },
+          { label: "Upcoming", value: wfhUpcoming, tone: "blue" },
         ]}
         onClick={() => onNavigate(`${routePrefix}/leaves?tab=WFH%20Requests`)}
       />

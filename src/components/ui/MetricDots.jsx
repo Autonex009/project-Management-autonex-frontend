@@ -44,9 +44,9 @@ const MetricDots = ({
           )}
           {labelFirst ? (
             <>
-              <span className="text-[11px] text-slate-500">{item.label}</span>
+              <span className="text-[11px] text-muted">{item.label}</span>
               <span
-                className={`text-[11px] font-semibold tabular-nums ${item.tone || "text-slate-800"}`}
+                className={`text-[11px] font-bold tabular-nums ${item.tone || "text-ink"}`}
               >
                 {item.value}
               </span>
@@ -54,11 +54,11 @@ const MetricDots = ({
           ) : (
             <>
               <span
-                className={`text-[12px] font-bold tabular-nums ${item.tone || "text-slate-800"}`}
+                className={`text-[11.5px] font-bold tabular-nums ${item.tone || "text-ink"}`}
               >
                 {item.value}
               </span>
-              <span className="text-[11px] text-slate-400">{item.label}</span>
+              <span className="text-[11px] text-muted">{item.label}</span>
             </>
           )}
         </span>

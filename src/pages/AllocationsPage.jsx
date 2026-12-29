@@ -1,3 +1,4 @@
+/* eslint-disable react/prop-types */
 import { useState, useEffect, useRef, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -10,86 +11,78 @@ import {
   employeeApi,
 } from "../services/api";
 import {
+  AlertTriangle,
+  Building,
+  Check,
+  Home,
   Plus,
   Edit,
-  Trash2,
-  X,
-  UserPlus,
   UserMinus,
-  UserX,
-  CheckSquare,
-  AlertTriangle,
+  UserPlus,
   Users,
-  Search,
-  Filter,
-  Home,
-  Building2,
-  Mail,
-  Clock,
-  Briefcase,
-  Check,
-  Tag,
-  CheckCircle2,
+  UserX,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
 import { isProjectScopedRole } from "../utils/roleAccess";
+import Badge, { MoreCount } from "../components/ui/Badge";
 import Table from "../components/ui/Table";
+import Tabs from "../components/ui/Tabs";
 import Button from "../components/ui/Button";
+import ExportButton from "../components/ui/ExportButton";
+import FilterMenu, { FilterField } from "../components/ui/FilterMenu";
+import HoverCard, { HoverTags } from "../components/ui/HoverCard";
+import IconButton from "../components/ui/IconButton";
+import IconTile from "../components/ui/IconTile";
 import Modal from "../components/ui/Modal";
+import MultiSelect from "../components/ui/MultiSelect";
+import Segmented from "../components/ui/Segmented";
 import AllocationPopover from "../components/AllocationPopover";
 import Dropdown from "../components/ui/Dropdown";
 import SearchBar from "../components/ui/SearchBar";
-import DynamicTooltip from "../components/ui/DynamicTooltip";
 import { formatDisplayName } from "../utils/displayName";
-
 
 const PAGE_SIZE = 10;
 
-// ── Allocation modal primitives ───────────────────────────────────────────
-// Slate neutrals, one indigo accent. Colour only carries meaning:
-// emerald = skill match / fully staffed, amber = short-staffed / busy elsewhere,
-// rose = archived or removal.
-const AL = {
-  label: "block text-[13px] font-medium text-slate-700 mb-2",
-  search:
-    "h-9 w-full pl-9 pr-3 rounded-lg border border-slate-200 bg-white text-[13px] text-slate-900 placeholder:text-slate-400 hover:border-slate-300 focus:outline-none focus:border-indigo-400 focus-visible:ring-2 focus-visible:ring-indigo-500/20 transition-colors",
-  check:
-    "h-4 w-4 shrink-0 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer",
-  list: "rounded-lg border border-slate-200 divide-y divide-slate-100 overflow-y-auto",
-  row: (selected) =>
-    `flex items-center gap-3 px-4 min-h-[56px] py-2 cursor-pointer transition-colors ${
-      selected ? "bg-indigo-50/60" : "hover:bg-slate-50"
-    }`,
-  textBtn: "text-[13px] font-medium text-indigo-700 hover:text-indigo-900 transition-colors",
-  primary: "h-9 px-4 gap-2 rounded-lg text-[13px] font-medium shadow-none",
+const NO_FILTERS = { staffing: "", types: [], onLeave: false, temp: false };
+
+const STAFFING_OPTIONS = [
+  { value: "", label: "Any staffing" },
+  { value: "short", label: "Short of people" },
+  { value: "full", label: "Fully staffed" },
+  { value: "extra", label: "Extra people" },
+];
+
+const CHECKBOX = "h-[15px] w-[15px] shrink-0 cursor-pointer accent-[#3442D9]";
+
+/** How a team compares with what the project asked for; null when it asked for nobody. */
+const staffingOf = (required, current) => {
+  if (!required) return null;
+  if (current < required) return { key: "short", label: `${required - current} short`, tone: "red", text: "text-[#B01732]" };
+  if (current > required) return { key: "extra", label: `${current - required} extra`, tone: "blue", text: "text-[#1558A8]" };
+  return { key: "full", label: "Fully staffed", tone: "green", text: "text-[#08664F]" };
 };
 
-/** Required vs filled summary on one line with a quiet status marker. */
-function StaffingMeter({ required, filled, adding = 0 }) {
-  const total = filled + adding;
-  const short = Math.max(0, required - total);
-  const over = required > 0 && total > required;
-  const status =
-    required === 0
-      ? { tone: "slate", label: "No target set" }
-      : short > 0
-        ? { tone: "amber", label: `${short} more needed` }
-        : over
-          ? { tone: "amber", label: `${total - required} over target` }
-          : { tone: "emerald", label: "Fully staffed" };
-
-  return (
-    <div className="flex items-center gap-3">
-      <p className="shrink-0 text-[13px] tabular-nums text-slate-500">
-        <span className="font-medium text-slate-900">{filled}</span>
-        {adding > 0 && <span className="font-medium text-indigo-600"> +{adding}</span>}
-        <span className="text-slate-400"> / {required}</span> allocated
-      </p>
-      <Marker tone={status.tone}>{status.label}</Marker>
-    </div>
+// The list endpoint only knows search and active/archived, at most 100 rows a
+// page. The other filters and the download need every project, so read them all.
+const fetchEveryRow = async (params) => {
+  const first = await allocationApi.getPage({ ...params, page: 1, pageSize: 100 });
+  const rest = await Promise.all(
+    Array.from({ length: Math.max(0, (first.total_pages || 1) - 1) }, (_, i) =>
+      allocationApi.getPage({ ...params, page: i + 2, pageSize: 100 }),
+    ),
   );
-}
+  return { items: [first, ...rest].flatMap((r) => r.items || []) };
+};
+
+const applyFilters = (rows, { staffing, types, onLeave, temp }) =>
+  rows.filter(
+    (r) =>
+      (!staffing || staffingOf(r.required_manpower, r.assigned_manpower)?.key === staffing) &&
+      (types.length === 0 || types.includes(r.project_type)) &&
+      (!onLeave || r.on_leave_count > 0) &&
+      (!temp || r.daily_presence_total > 0),
+  );
 
 /** Marks the part of a string that matches the search query. */
 function Highlight({ text, query }) {
@@ -100,60 +93,57 @@ function Highlight({ text, query }) {
   return (
     <>
       {text.slice(0, i)}
-      <mark className="rounded-sm bg-indigo-100 px-0.5 text-indigo-900">{text.slice(i, i + q.length)}</mark>
+      <mark className="rounded-sm bg-indigo-100 px-0.5 text-brand-dark">{text.slice(i, i + q.length)}</mark>
       {text.slice(i + q.length)}
     </>
   );
 }
 
-/** Segmented filter with counts. */
-function SegmentFilter({ value, onChange, options }) {
+/** A person in the Manage team lists: tick box, photo, name and email, then `children`. */
+function PersonRow({ person, checked, onToggle, query, tone = "", children }) {
+  const name = formatDisplayName(person.name);
   return (
-    <div className="inline-flex shrink-0 items-center rounded-lg bg-slate-100 p-1" role="tablist">
-      {options.map((o) => {
-        const on = value === o.key;
-        return (
-          <button
-            key={o.key}
-            type="button"
-            role="tab"
-            aria-selected={on}
-            onClick={() => onChange(o.key)}
-            className={`inline-flex h-7 items-center gap-2 rounded-md px-3 text-[13px] whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/30 transition-colors ${
-              on
-                ? "bg-white font-medium text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.08)]"
-                : "text-slate-500 hover:text-slate-900"
-            }`}
-          >
-            {o.icon && <o.icon className={`h-4 w-4 ${on ? "text-slate-700" : "text-slate-400"}`} strokeWidth={1.5} />}
-            {o.label}
-            {o.count !== undefined && (
-              <span className={`text-[12px] tabular-nums ${on ? "text-indigo-600" : "text-slate-400"}`}>{o.count}</span>
-            )}
-          </button>
-        );
-      })}
-    </div>
+    <label
+      className={`group flex cursor-pointer items-center gap-[11px] border-b border-line-faint px-[14px] py-[9.5px] transition-colors last:border-b-0 ${
+        checked ? "bg-brand-soft" : tone || "hover:bg-[#FAFAFE]"
+      }`}
+    >
+      <input type="checkbox" checked={checked} onChange={onToggle} aria-label={`Select ${name}`} className={CHECKBOX} />
+      {person.stale ? (
+        <span className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-full border border-rose-200 bg-rose-50 text-[#A3142D]">
+          <UserX className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+        </span>
+      ) : (
+        <UserAvatar ring src={person.avatar_url} name={name || "?"} size="h-[34px] w-[34px] text-[10.5px]" />
+      )}
+      <div className="min-w-0 flex-1 leading-[1.4]">
+        <p title={person.name} className={`truncate text-[13px] font-semibold ${person.stale ? "text-[#A3142D]" : "text-ink"}`}>
+          <Highlight text={name} query={query} />
+        </p>
+        <p className="truncate text-[11.5px] text-muted">
+          {person.stale ? "No longer with the company" : <Highlight text={person.email || "No email"} query={query} />}
+        </p>
+      </div>
+      {children}
+    </label>
   );
 }
 
-/** Quiet text marker with a dot, used instead of filled pills. */
-function Marker({ tone = "slate", children, title }) {
-  const tones = {
-    emerald: ["bg-emerald-500", "text-emerald-700"],
-    amber: ["bg-amber-500", "text-amber-700"],
-    indigo: ["bg-indigo-500", "text-indigo-700"],
-    rose: ["bg-rose-500", "text-rose-700"],
-    slate: ["bg-slate-300", "text-slate-500"],
-  };
-  const [dot, text] = tones[tone] || tones.slate;
-  return (
-    <span title={title} className={`inline-flex shrink-0 items-center gap-1.5 text-xs ${text}`}>
-      <span className={`h-1.5 w-1.5 rounded-full ${dot}`} />
-      {children}
-    </span>
-  );
-}
+const ListHead = ({ checked, some, onToggle, children }) => (
+  <div className="flex shrink-0 items-center gap-[11px] border-b border-line bg-surface-head px-[14px] py-[9.5px] text-[12px] font-semibold text-ink">
+    <input
+      type="checkbox"
+      checked={checked}
+      ref={(el) => {
+        if (el) el.indeterminate = some && !checked;
+      }}
+      onChange={onToggle}
+      aria-label="Select everyone shown"
+      className={CHECKBOX}
+    />
+    {children}
+  </div>
+);
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -232,37 +222,115 @@ const AllocationsPage = () => {
 
   const [currentPage, setCurrentPage] = useState(saved.currentPage ?? 1);
   const [searchQuery, setSearchQuery] = useState(saved.searchQuery ?? "");
+  const [filters, setFilters] = useState(saved.filters ?? NO_FILTERS);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
+  const filterCount =
+    (filters.staffing ? 1 : 0) + filters.types.length + (filters.onLeave ? 1 : 0) + (filters.temp ? 1 : 0);
+
+  const changeFilters = (next) => {
+    setFilters(next);
+    setCurrentPage(1);
+  };
 
   useEffect(() => {
-    setPageState(PAGE_KEY, { searchQuery, currentPage });
-  }, [searchQuery, currentPage, setPageState]);
+    setPageState(PAGE_KEY, { searchQuery, currentPage, filters });
+  }, [searchQuery, currentPage, filters, setPageState]);
 
   usePageScroll(PAGE_KEY);
-
-  const [selectedProject, setSelectedProject] = useState(null);
 
   // ── CHANGED: one pre-aggregated page from the server, instead of
   // projects + allocations + employees + leaves + wfh + parentProjects all
   // joined and recomputed for every project in the browser. ─────────────
-    const {
-      data: pageData,
-      isLoading: pageLoading,
-      isFetching: pageFetching,
-    } = useQuery({
-      queryKey: ["allocations-page", currentPage, searchQuery, projectView],
-      queryFn: () =>
-        allocationApi.getPage({
-          page: currentPage,
-          pageSize: PAGE_SIZE,
-          search: searchQuery,
-          projectView,
-        }),
-      keepPreviousData: true,
-    });
+  const { data: pageData, isLoading: pageLoading } = useQuery({
+    queryKey: ["allocations-page", currentPage, searchQuery, projectView],
+    queryFn: () =>
+      allocationApi.getPage({
+        page: currentPage,
+        pageSize: PAGE_SIZE,
+        search: searchQuery,
+        projectView,
+      }),
+    enabled: filterCount === 0,
+  });
 
-  const rows = pageData?.items || [];
-  const totalPages = pageData?.total_pages || 0;
-  const totalItems = pageData?.total_items || 0;
+  // The number on the Active tab. Same key as that tab's first page, so it
+  // normally comes from the cache.
+  const { data: activeTotal } = useQuery({
+    queryKey: ["allocations-page", 1, "", "active"],
+    queryFn: () => allocationApi.getPage({ page: 1, pageSize: PAGE_SIZE, search: "", projectView: "active" }),
+    select: (d) => d.total_items,
+  });
+
+  // Every matching project: only read once the filters are opened or used.
+  const { data: everyRow, isLoading: everyLoading } = useQuery({
+    queryKey: ["allocations-page", "every", projectView, searchQuery],
+    queryFn: () => fetchEveryRow({ search: searchQuery, projectView }),
+    enabled: filterCount > 0 || filtersOpen,
+    staleTime: 30 * 1000,
+  });
+
+  const filteredRows = useMemo(
+    () => (filterCount > 0 ? applyFilters(everyRow?.items || [], filters) : []),
+    [everyRow, filters, filterCount],
+  );
+  const projectTypes = useMemo(
+    () => [...new Set([...(everyRow?.items || []).map((r) => r.project_type), ...filters.types])].filter(Boolean).sort(),
+    [everyRow, filters.types],
+  );
+
+  const isTableLoading = filterCount > 0 ? everyLoading : pageLoading;
+  const rows =
+    filterCount > 0
+      ? filteredRows.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
+      : pageData?.items || [];
+  const totalItems = filterCount > 0 ? filteredRows.length : pageData?.total_items || 0;
+
+  const handleExport = async () => {
+    if (isExporting) return;
+    setIsExporting(true);
+    try {
+      const [XLSX, every] = await Promise.all([
+        import("xlsx"),
+        fetchEveryRow({ search: searchQuery, projectView }),
+      ]);
+      const sheetRows = applyFilters(every.items, filters).map((r) => ({
+        Project: r.project_name,
+        Type: r.project_type,
+        Required: r.required_manpower,
+        PMs: r.pm_slots,
+        Leads: r.lead_slots,
+        "Current team": r.assigned_manpower,
+        Staffing: staffingOf(r.required_manpower, r.assigned_manpower)?.label || "",
+        "In office": r.wfo_count,
+        "At home": r.wfh_count,
+        "On leave": r.on_leave_count,
+        "Temporary today": r.daily_presence_total || 0,
+      }));
+      if (sheetRows.length === 0) {
+        toast.error("There are no allocations to download");
+        return;
+      }
+      const sheet = XLSX.utils.json_to_sheet(sheetRows);
+      sheet["!cols"] = [36, 14, 10, 8, 8, 13, 14, 10, 10, 10, 16].map((wch) => ({ wch }));
+      const book = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(book, sheet, "Allocations");
+      XLSX.writeFile(book, `allocations_${projectView}.xlsx`);
+      toast.success(`Downloaded ${plural(sheetRows.length, "project")}`);
+    } catch {
+      toast.error("Could not download the allocations");
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  // Shares its cache with the Manage team pop-up, so the hover list is never older than it.
+  const fetchTeam = (projectId) =>
+    queryClient.fetchQuery({
+      queryKey: ["allocations", "project-detail", projectId],
+      queryFn: () => allocationApi.getProjectDetail(projectId),
+      staleTime: 30 * 1000,
+    });
 
   // Lightweight list of every project, for the "Select Project" dropdown only.
   // Fetched lazily on modal open in 70ms (replacing the old 72s subProjectApi.getAll() on page load).
@@ -530,10 +598,6 @@ const AllocationsPage = () => {
     }
   }, [location.state, projects]);
 
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [projectView]);
-
   // ── Required/assigned stats for the selected team project ────────────────
   const teamModalStats = useMemo(() => {
     if (!activeProjectId) return { required: 0, assigned: 0 };
@@ -711,123 +775,292 @@ const AllocationsPage = () => {
     );
   };
 
+  const teamStaffing = staffingOf(
+    teamModalStats.required,
+    teamModalStats.assigned + (teamModalTab === "add" ? selectedAddIds.size : 0),
+  );
+
+  const teamItems = projectDetail?.project_id === activeProjectId ? projectDetail?.items || [] : [];
+  const staleItems = teamItems.filter((it) => it.stale);
+  const teamQuery = manageSearch.trim().toLowerCase();
+  const shownTeam = teamQuery
+    ? teamItems.filter((it) =>
+        [it.name, it.email, it.designation].some((v) => (v || "").toLowerCase().includes(teamQuery)),
+      )
+    : teamItems;
+
+  const toggleIn = (setter) => (id) =>
+    setter((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const toggleRemoval = toggleIn(setSelectedRemovalIds);
+  const toggleAdd = toggleIn(setSelectedAddIds);
+  const toggleEvery = (setter, ids, allOn) =>
+    setter((prev) => {
+      const next = new Set(prev);
+      ids.forEach((id) => (allOn ? next.delete(id) : next.add(id)));
+      return next;
+    });
+
+  const hasCandidateFilters =
+    addSearch.trim() !== "" || selectedDesignation !== "all" || selectedSkill !== "all" || addFilterTab !== "all";
+  const clearCandidateFilters = () => {
+    setAddSearch("");
+    setSelectedDesignation("all");
+    setSelectedSkill("all");
+    setAddFilterTab("all");
+  };
+
+  const askRemoveOne = (it) => {
+    const name = formatDisplayName(it.name);
+    const isTrainingProject =
+      (teamModalProject?.project_type || "").toLowerCase() === "training" ||
+      (teamModalProject?.name || "").toLowerCase().includes("week 1 training") ||
+      (it.role_tags || []).includes("Trainee");
+    setConfirmState({
+      variant: "danger",
+      title: it.stale
+        ? "Remove former employee"
+        : isTrainingProject
+          ? "Cancel training and remove trainee"
+          : "Remove team member",
+      message: it.stale
+        ? `${name} has left the company. Remove their leftover allocation from "${teamModalProject.name}"?`
+        : isTrainingProject
+          ? `${name} is in the 5-day onboarding training. Removing them cancels that training and returns them to the unassigned pool.`
+          : `Remove ${name} from "${teamModalProject.name}"?`,
+      confirmText: isTrainingProject && !it.stale ? "Cancel training and remove" : "Remove",
+      onConfirm: () => {
+        deleteMutation.mutate(
+          { id: it.allocation_id, projectId: activeProjectId },
+          {
+            onSuccess: () => {
+              setSelectedRemovalIds((prev) => {
+                const next = new Set(prev);
+                next.delete(it.allocation_id);
+                return next;
+              });
+              setConfirmState(null);
+            },
+          },
+        );
+      },
+    });
+  };
+
+  const askRemoveMany = (ids, { title, message, confirmText }) =>
+    setConfirmState({
+      variant: "danger",
+      title,
+      message,
+      confirmText,
+      onConfirm: () => {
+        bulkDeleteMutation.mutate(
+          { project_id: activeProjectId, allocation_ids: ids },
+          {
+            onSuccess: () => {
+              setSelectedRemovalIds(new Set());
+              setConfirmState(null);
+            },
+          },
+        );
+      },
+    });
+
+  const askRemoveSelected = () => {
+    const ids = Array.from(selectedRemovalIds);
+    // One person keeps the more specific wording, such as the training warning.
+    const only = ids.length === 1 && teamItems.find((it) => it.allocation_id === ids[0]);
+    if (only) {
+      askRemoveOne(only);
+      return;
+    }
+    askRemoveMany(ids, {
+      title: `Remove ${ids.length} people`,
+      message: `Remove the ${ids.length} selected people from "${teamModalProject.name}"?`,
+      confirmText: `Remove ${ids.length}`,
+    });
+  };
+
+  const adding = teamModalTab === "add" && selectedAddIds.size > 0;
+  const removing = teamModalTab === "current" && selectedRemovalIds.size > 0;
+
   return (
     <div className="space-y-4">
-      {/* Toolbar — search (left) · create allocation (right) */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-2">
-        {/* Active / Archived tabs */}
-        <div className="flex items-center shrink-0">
-          {[
-            { key: "active", label: "Active" },
-            { key: "archived", label: "Archived" },
-          ].map((t) => {
-            const isActive = projectView === t.key;
-            return (
-              <button
-                key={t.key}
-                type="button"
-                onClick={() => setProjectView(t.key)}
-                className={`inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold border-b-2 -mb-px transition-colors ${
-                  isActive
-                    ? "border-indigo-600 text-indigo-600"
-                    : "border-transparent text-slate-500 hover:text-slate-700"
-                }`}
-              >
-                {t.label}
-              </button>
-            );
-          })}
-        </div>
+      <Tabs
+        label="Projects"
+        value={projectView}
+        onChange={(view) => {
+          setProjectView(view);
+          setCurrentPage(1);
+        }}
+        items={[
+          { key: "active", label: "Active", count: activeTotal },
+          { key: "archived", label: "Archived" },
+        ]}
+      />
 
-        {/* Search grows to fill middle */}
-        <div className="flex-1 min-w-[200px]">
-          <SearchBar
-            responsive
-            value={searchQuery}
-            onChange={(val) => {
-              setSearchQuery(val);
-              setCurrentPage(1);
-            }}
-            placeholder="Search projects or employees..."
-          />
-        </div>
-
-        {/* Create only on Active tab */}
+      <div className="flex flex-wrap items-center gap-[9px]">
+        <SearchBar
+          size="lg"
+          width="w-64 max-w-full"
+          clearable
+          value={searchQuery}
+          onChange={(val) => {
+            setSearchQuery(val);
+            setCurrentPage(1);
+          }}
+          placeholder="Search projects..."
+        />
         {projectView === "active" && (
-          <button
-            type="button"
-            onClick={() => openTeamModal(null, "add")}
-            className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-indigo-600 text-white text-[13px] font-semibold hover:bg-indigo-700 shadow-sm transition-colors shrink-0"
-          >
-            <Plus className="w-4 h-4" />
+          <Button size="lg" onClick={() => openTeamModal(null, "add")}>
+            <Plus className="h-[14px] w-[14px]" strokeWidth={2} aria-hidden="true" />
             Create Allocation
-          </button>
+          </Button>
         )}
+        <div className="ml-auto flex items-center gap-2">
+          <ExportButton
+            variant="icon"
+            onClick={handleExport}
+            isExporting={isExporting}
+            disabled={isTableLoading || totalItems === 0}
+            title="Download these allocations as Excel (.xlsx)"
+          />
+          <FilterMenu
+            open={filtersOpen}
+            setOpen={setFiltersOpen}
+            count={filterCount}
+            onClear={() => changeFilters(NO_FILTERS)}
+          >
+            <FilterField label="Staffing">
+              <Dropdown
+                options={STAFFING_OPTIONS}
+                value={filters.staffing}
+                onChange={(staffing) => changeFilters({ ...filters, staffing })}
+                placeholder="Any staffing"
+              />
+            </FilterField>
+            <FilterField label="Project type">
+              <MultiSelect
+                options={projectTypes.map((t) => ({ value: t, label: t }))}
+                value={filters.types}
+                onChange={(types) => changeFilters({ ...filters, types })}
+                placeholder="Any type"
+              />
+            </FilterField>
+            <FilterField label="Today">
+              {[
+                ["onLeave", "Someone is on leave"],
+                ["temp", "Has temporary people"],
+              ].map(([key, label]) => (
+                <label key={key} className="flex cursor-pointer items-center gap-2 py-1 text-[12.5px] text-ink">
+                  <input
+                    type="checkbox"
+                    checked={filters[key]}
+                    onChange={(e) => changeFilters({ ...filters, [key]: e.target.checked })}
+                    className={CHECKBOX}
+                  />
+                  {label}
+                </label>
+              ))}
+            </FilterField>
+          </FilterMenu>
+        </div>
       </div>
 
       <Table
-        variant="untitled"
-        allowOverflow
-        loading={pageLoading || pageFetching}
+        variant="dashboard"
+        rowHeight="h-[56px]"
+        minWidth={1120}
+        className="overflow-hidden"
+        loading={isTableLoading}
+        skeletonRows={10}
+        data={rows}
+        getRowId={(row) => row.project_id}
+        currentPage={currentPage}
+        totalItems={totalItems}
+        pageSize={PAGE_SIZE}
+        onPageChange={setCurrentPage}
+        emptyState={{
+          title:
+            searchQuery || filterCount > 0
+              ? "No matching projects"
+              : projectView === "archived"
+                ? "No archived projects"
+                : "No allocations yet",
+          description:
+            searchQuery || filterCount > 0
+              ? "Try a different search or clear the filters."
+              : projectView === "archived"
+                ? "Completed, on-hold and cancelled projects with a team appear here."
+                : "Create your first allocation to get started.",
+        }}
         columns={[
           {
             key: "project",
             label: "Project",
-            width: "w-[16%]",
+            width: "w-[21%]",
             render: (_, row) => (
               <button
                 type="button"
-                onClick={() => navigate(`${prefix}/sub-projects?focus=${row.project_id}&search=${encodeURIComponent(row.project_name)}&view=${projectView}`)}
-                className="group/proj -mx-1 flex w-full min-w-0 items-center gap-3 rounded-md px-1 py-0.5 text-left transition-colors hover:bg-slate-50"
+                title={row.project_name}
+                onClick={() =>
+                  navigate(
+                    `${prefix}/sub-projects?focus=${row.project_id}&search=${encodeURIComponent(row.project_name)}&view=${projectView}`,
+                  )
+                }
+                className="group/proj flex w-full min-w-0 cursor-pointer items-center gap-2.5 text-left"
               >
-                <div className="w-9 h-9 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center text-[13px] font-semibold ring-1 ring-slate-200 shrink-0">
-                  {(row.project_name || "?").charAt(0).toUpperCase()}
-                </div>
-                <div className="group/tip relative min-w-0 flex-1">
-                  <div className="truncate text-[13.5px] font-semibold text-slate-900 transition-colors group-hover/proj:text-indigo-600">
-                    {row.project_name}
-                  </div>
-                  <div className="truncate text-[12px] text-slate-400">
-                    {row.project_type || "—"}
-                  </div>
-                  <span className="pointer-events-none absolute left-0 top-full z-40 mt-1 hidden w-max max-w-[280px] whitespace-normal break-words rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-600 shadow-lg group-hover/tip:block">
+                <span
+                  aria-hidden="true"
+                  className="grid h-[35px] w-[35px] shrink-0 place-items-center rounded-[9px] border border-brand-line bg-brand-soft text-[13px] font-bold text-brand-dark"
+                >
+                  {((row.project_name || "?").match(/[\p{L}\p{N}]/u)?.[0] || "?").toUpperCase()}
+                </span>
+                <span className="min-w-0 flex-1 leading-[1.4]">
+                  <span className="block truncate text-[13px] font-semibold transition-colors group-hover/proj:text-brand-dark">
                     {row.project_name}
                   </span>
-                </div>
+                  <span className="block truncate text-[11.5px] text-muted">{row.project_type || "No type"}</span>
+                </span>
               </button>
             ),
           },
           {
             key: "allocations",
-            label: "Allocated Employees",
-            width: "w-[20%]",
-            // CHANGED: renders the server-provided 6-avatar preview directly —
-            // no client-side merge of allocations + PM ids + lead ids.
+            label: "Allocated employees",
+            width: "w-[239px]",
+            // The server sends up to six people per project, with their photos.
             render: (_, row) => (
-              <div className="flex items-center gap-2">
-                <div className="flex -space-x-1.5 overflow-hidden">
+              <div className="flex items-center">
+                <div className="flex">
                   {row.allocated_preview.map((p) => (
-                    <UserAvatar
-                      key={p.allocation_id}
-                      src={p.avatar_url}
-                      name={formatDisplayName(p.name)}
-                      size="sm"
-                      className="w-8 h-8 border-2 border-white shadow-xs shrink-0"
-                      fallbackClassName="w-8 h-8 text-[11px]"
-                    />
+                    <span key={p.allocation_id} title={formatDisplayName(p.name)} className="-mr-[6px]">
+                      <UserAvatar
+                        ring
+                        src={p.avatar_url}
+                        name={formatDisplayName(p.name)}
+                        size="h-[29px] w-[29px] text-[10.5px]"
+                      />
+                    </span>
                   ))}
-                  {row.total_allocated_count > row.allocated_preview.length && (
-                    <div className="w-8 h-8 rounded-full bg-slate-100 border-2 border-white text-[10px] font-bold text-slate-500 flex items-center justify-center shadow-sm shrink-0">
-                      +{row.total_allocated_count - row.allocated_preview.length}
-                    </div>
-                  )}
                 </div>
+                {row.total_allocated_count > row.allocated_preview.length && (
+                  <strong className="ml-[11px] text-[12px] font-bold">
+                    +{row.total_allocated_count - row.allocated_preview.length}
+                  </strong>
+                )}
                 <button
+                  type="button"
                   onClick={() => openTeamModal(row, "add")}
-                  className="w-8 h-8 rounded-full border border-dashed border-slate-300 text-slate-400 hover:text-indigo-600 hover:border-indigo-500 hover:bg-indigo-50/50 flex items-center justify-center transition-all shrink-0"
-                  title="Add employees"
+                  title="Add people"
+                  aria-label={`Add people to ${row.project_name}`}
+                  className="ml-[11px] grid h-[29px] w-[29px] shrink-0 cursor-pointer place-items-center rounded-full border border-dashed border-brand bg-white text-brand transition-colors hover:bg-brand-soft"
                 >
-                  <UserPlus className="w-3.5 h-3.5" />
+                  <UserPlus className="h-[14px] w-[14px]" strokeWidth={2} aria-hidden="true" />
                 </button>
               </div>
             ),
@@ -835,191 +1068,161 @@ const AllocationsPage = () => {
           {
             key: "required_manpower",
             label: "Required",
-            align: "left",
-            width: "w-[12%]",
+            width: "w-[14%]",
             render: (_, row) => (
-              <span
-                className="text-[13px] font-medium text-slate-700 tabular-nums"
-                title={
-                  row.pm_slots > 0 || row.lead_slots > 0
-                    ? `${row.requested_manpower} role slot(s) + ${row.pm_slots} manager(s) + ${row.lead_slots} lead(s)`
-                    : undefined
-                }
+              <div
+                className="flex items-center gap-2.5"
+                title={`${row.requested_manpower} annotators, reviewers and others, plus ${plural(row.pm_slots, "PM")} and ${plural(row.lead_slots, "lead")}`}
               >
-                {row.required_manpower}
-                {(row.pm_slots > 0 || row.lead_slots > 0) && (
-                  <span className="ml-1 text-[11px] font-normal text-slate-400">
-                    ({row.pm_slots} PM &middot; {row.lead_slots} Lead)
-                  </span>
-                )}
-              </span>
+                <strong className="min-w-[22px] text-[13.5px] font-bold">{row.required_manpower}</strong>
+                <span className="text-[11.5px] text-muted">
+                  {plural(row.pm_slots, "PM")}, {plural(row.lead_slots, "lead")}
+                </span>
+              </div>
             ),
           },
           {
             key: "_fill",
-            label: "Current Team Status",
-            width: "w-[32%]",
-            // CHANGED: wfo/wfh/on-leave counts come straight from the row —
-            // no per-employee leave/WFH scan in the browser.
+            label: "Current team",
+            width: "w-[28%]",
             render: (_, row) => {
-              const full = row.assigned_manpower >= row.required_manpower && row.required_manpower > 0;
+              const staffing = projectView === "active" ? staffingOf(row.required_manpower, row.assigned_manpower) : null;
               return (
-                <div className="flex items-center gap-3">
-                  <AllocationPopover
-                    project={{ id: row.project_id, name: row.project_name }}
-                      tempRoster={row.temp_roster || []}
-                    // Lazily loads full detail on open — see fetchDetail below.
-                    fetchDetail={() => allocationApi.getProjectDetail(row.project_id)}
-                    triggerClassName="inline-flex items-center rounded-md focus:outline-none"
-                    badgeContent={
-                      <div className="flex items-center gap-3 cursor-pointer select-none">
-                        <span
-                          className={`text-[13px] font-semibold tabular-nums ${full ? "text-emerald-600" : "text-slate-700"}`}
-                          title={`${row.assigned_manpower} allocated of ${row.required_manpower} required`}
-                        >
-                          {row.assigned_manpower}
-                          {(row.pm_slots > 0 || row.lead_slots > 0) && (
-                            <span className="ml-1 text-[11px] font-normal text-slate-400">
-                              ({row.pm_slots} PM &middot; {row.lead_slots} Lead)
-                            </span>
-                          )}
-                        </span>
-                        <span
-                          className="inline-flex items-center gap-1 text-[12px] text-slate-500"
-                          title="Working from office today"
-                        >
-                          <Building2 className="w-3.5 h-3.5 text-slate-400" />
-                          {row.wfo_count} WFO
-                        </span>
-                        <span
-                          className="inline-flex items-center gap-1 text-[12px] text-slate-500"
-                          title="Working from home today"
-                        >
-                          <Home className="w-3.5 h-3.5 text-slate-400" />
-                          {row.wfh_count} WFH
-                        </span>
-                      </div>
-                    }
-                    onOpenAllocations={() => openTeamModal(row, "current")}
-                  />
-                  {row.on_leave_count > 0 && (
-                    <span
-                      className="inline-flex items-center gap-1.5 text-[12px] font-medium text-amber-600 shrink-0"
-                      title={`${row.on_leave_count} on approved leave today`}
-                    >
-                      <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-                      {row.on_leave_count} on leave
-                    </span>
-                  )}
-                </div>
+                <AllocationPopover
+                  project={{ id: row.project_id, name: row.project_name }}
+                  tempRoster={row.temp_roster || []}
+                  fetchDetail={() => fetchTeam(row.project_id)}
+                  onOpenAllocations={() => openTeamModal(row, "current")}
+                  onAdd={() => openTeamModal(row, "add")}
+                  triggerClassName="flex cursor-pointer items-center gap-[11px] rounded-md py-1 pr-1.5 text-left"
+                  badgeContent={
+                    <>
+                      <strong className={`min-w-[21px] text-[13.5px] font-bold ${staffing?.text || "text-ink"}`}>
+                        {row.assigned_manpower}
+                      </strong>
+                      {staffing && (
+                        <Badge tone={staffing.tone} className={`w-[82px] justify-center !px-0 !py-px !text-[10.5px] ${staffing.text}`}>
+                          {staffing.label}
+                        </Badge>
+                      )}
+                      <span className="flex min-w-[34px] items-center gap-[5px]" title="In the office today">
+                        <Building className="h-[13px] w-[13px] text-brand" strokeWidth={2} aria-label="In office" />
+                        {row.wfo_count}
+                      </span>
+                      <span className="flex min-w-[34px] items-center gap-[5px]" title="At home today">
+                        <Home className="h-[13px] w-[13px] text-[#6D45DB]" strokeWidth={2} aria-label="At home" />
+                        {row.wfh_count}
+                      </span>
+                      {row.on_leave_count > 0 && (
+                        <span className="font-semibold text-[#8F5200]">{row.on_leave_count} on leave</span>
+                      )}
+                    </>
+                  }
+                />
               );
             },
           },
-            {
-              key: "daily_presence",
-              label: "Today's Temp Status",
-              width: "w-[12%]",
-              render: (_, row) => (
+          {
+            key: "daily_presence",
+            label: "Today's temp",
+            width: "w-[12%]",
+            render: (_, row) => {
+              const total = row.daily_presence_total || 0;
+              if (total === 0) return <span className="text-muted">None</span>;
+              const home = row.daily_presence_wfh || 0;
+              const office = row.daily_presence_wfo || 0;
+              return (
                 <AllocationPopover
+                  tempOnly
                   project={{ id: row.project_id, name: row.project_name }}
-                      tempRoster={row.temp_roster || []}
-                    tempOnly={true}
-                  fetchDetail={() => allocationApi.getProjectDetail(row.project_id)}
-                  triggerClassName="inline-flex items-center rounded-md focus:outline-none"
+                  tempRoster={row.temp_roster || []}
+                  triggerClassName={`inline-flex cursor-pointer items-center gap-1.5 rounded-[7px] border px-[9px] py-[3px] text-[12px] font-semibold ${
+                    home > 0
+                      ? "border-violet-200 bg-violet-50 text-[#5230B0]"
+                      : "border-brand-line bg-brand-soft text-brand-dark"
+                  }`}
                   badgeContent={
-                    <span className="text-[13px] font-medium text-slate-700 tabular-nums hover:text-indigo-600 cursor-pointer">
-                  {row.daily_presence_total || 0} ({(row.daily_presence_wfo || 0)} WFO &middot; {(row.daily_presence_wfh || 0)} WFH)
-                </span>
+                    home > 0 && office > 0 ? (
+                      <>
+                        <Home className="h-3 w-3" strokeWidth={2} aria-label="At home" />
+                        {home}
+                        <Building className="ml-1 h-3 w-3" strokeWidth={2} aria-label="In office" />
+                        {office}
+                      </>
+                    ) : home > 0 ? (
+                      <>
+                        <Home className="h-3 w-3" strokeWidth={2} aria-hidden="true" />
+                        {home} at home
+                      </>
+                    ) : (
+                      <>
+                        <Building className="h-3 w-3" strokeWidth={2} aria-hidden="true" />
+                        {total} in office
+                      </>
+                    )
                   }
                 />
-              ),
+              );
             },
+          },
           {
             key: "_edit",
             label: "Actions",
-            align: "right",
-            width: "w-[8%]",
+            width: "w-[78px]",
+            sticky: "right",
+            // The table only scrolls sideways below this width.
+            stickyShadow: "max-[1399px]:shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.1)]",
             render: (_, row) => (
-              <button
+              <IconButton
+                icon={Edit}
+                variant="brand"
+                title="Manage team"
+                label={`Manage team for ${row.project_name}`}
                 onClick={() => openTeamModal(row, "current")}
-                className="p-2 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors"
-                title="Manage Allocations"
-              >
-                <Edit className="w-4 h-4" />
-              </button>
+              />
             ),
           },
         ]}
-        data={rows}
-        // CHANGED: pagination is now server-driven. `rows` is already exactly
-        // one page, so Table should render it as-is; page controls below.
-        serverPagination
-        currentPage={currentPage}
-        totalPages={totalPages}
-        totalItems={totalItems}
-        pageSize={PAGE_SIZE}
-        onPageChange={setCurrentPage}
-        emptyState={{
-          title: searchQuery
-            ? "No matching allocations"
-            : projectView === "archived"
-              ? "No archived projects"
-              : "No allocations yet",
-          description: searchQuery
-            ? "Try adjusting your search query."
-            : projectView === "archived"
-              ? "Completed, on-hold, or cancelled projects with allocations will appear here."
-              : "Create your first allocation to get started",
-        }}
       />
 
-      {/* ── Unified Team Management Modal ── */}
+      {/* Manage team */}
       <Modal
         isOpen={isTeamModalOpen}
         onClose={closeTeamModal}
-        size="3xl"
-        maxHeight="92vh"
-        className="h-[min(86vh,720px)]"
+        align="top"
+        maxHeight="min(720px, calc(100vh - 72px))"
+        className="!max-w-[752px]"
       >
-        <Modal.Header onClose={closeTeamModal} className="!px-4 !py-3">
-          <div className="flex items-center gap-3 pr-2">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
-              <Users className="h-4 w-4" strokeWidth={1.5} />
-            </span>
-            <div className="min-w-0">
+        <Modal.Header onClose={closeTeamModal} className="!px-[19px]">
+          <div className="flex items-center gap-[11px]">
+            <IconTile icon={Users} />
+            <div className="min-w-0 leading-[1.3]">
               <div className="flex items-center gap-2">
-                <h2 className="text-[15px] font-medium text-slate-900">
-                  {teamModalProject ? "Manage Team" : "Create Allocation"}
-                </h2>
+                <div role="heading" aria-level={2} className="text-[16px] font-bold tracking-[-0.02em] text-ink">
+                  {teamModalProject ? "Manage team" : "Create allocation"}
+                </div>
                 {teamModalProject?.project_type && (
-                  <span className="inline-flex items-center rounded-md border border-slate-200/80 bg-slate-50 px-2 py-0.5 text-[12px] font-normal text-slate-600">
+                  <Badge tone="brand" shape="tag" className="!px-2 !py-0 !text-[10.5px]">
                     {teamModalProject.project_type}
-                  </span>
+                  </Badge>
                 )}
               </div>
-              <p className="truncate text-[12px] text-slate-500">
-                {teamModalProject ? (
-                  <span className="font-medium text-slate-700">{teamModalProject.name}</span>
-                ) : (
-                  "Choose a project to manage staffing and allocations"
-                )}
+              <p className="truncate text-[12px] text-muted">
+                {teamModalProject ? teamModalProject.name : "Choose a project to add people to"}
               </p>
             </div>
           </div>
         </Modal.Header>
 
-        {/* Project Selector (when no project is chosen, or user chooses to switch project) */}
         {(!teamModalProject || isSwitchingProject) && (
-          <div className="border-b border-slate-100 bg-slate-50/70 px-4 py-3">
-            <div className="mb-2 flex items-center justify-between">
-              <label className="text-[13px] font-medium text-slate-700">
-                Select Project <span className="text-rose-500">*</span>
-              </label>
-              {teamModalProject && isSwitchingProject && (
+          <div className="shrink-0 border-b border-line bg-surface px-[19px] py-[11px]">
+            <div className="mb-1.5 flex items-center justify-between">
+              <span className="field-label">Project</span>
+              {teamModalProject && (
                 <button
                   type="button"
                   onClick={() => setIsSwitchingProject(false)}
-                  className="text-[12px] text-slate-500 hover:text-slate-900 transition-colors"
+                  className="cursor-pointer text-[12px] font-semibold text-brand-dark hover:underline"
                 >
                   Cancel
                 </button>
@@ -1030,11 +1233,11 @@ const AllocationsPage = () => {
               searchPlaceholder="Search projects"
               options={selectableProjects.map((p) => {
                 const row = rows.find((r) => r.project_id === p.id);
-                const req = row ? row.required_manpower : p.required_manpower || 0;
-                const ass = row ? row.assigned_manpower : 0;
+                const required = row ? row.required_manpower : p.required_manpower || 0;
                 return {
                   value: p.id.toString(),
-                  label: `${p.name} · ${ass}/${req} allocated`,
+                  // Team size is only known for projects on the page behind this.
+                  label: row ? `${p.name} (${row.assigned_manpower} of ${required} allocated)` : `${p.name} (needs ${required})`,
                 };
               })}
               value={teamModalProject?.id?.toString() || ""}
@@ -1058,672 +1261,383 @@ const AllocationsPage = () => {
           </div>
         )}
 
-        {/* View Tabs + Staffing Summary Bar */}
         {teamModalProject && (
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
-            <SegmentFilter
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-b border-line px-[19px] py-[11px]">
+            <Segmented
+              label="Team view"
               value={teamModalTab}
               onChange={setTeamModalTab}
-              options={[
-                {
-                  key: "current",
-                  label: "Current team",
-                  icon: Users,
-                  count: teamModalStats.assigned,
-                },
-                {
-                  key: "add",
-                  label: "Add people",
-                  icon: UserPlus,
-                  count: candidateData.available.length,
-                },
+              items={[
+                { key: "current", label: "Current team", count: teamModalStats.assigned },
+                { key: "add", label: "Add people", count: candidateData.available.length },
               ]}
             />
-            <div className="flex flex-wrap items-center gap-4">
-              {teamModalStats.required > 0 && (
-                <StaffingMeter
-                  required={teamModalStats.required}
-                  filled={teamModalStats.assigned}
-                  adding={teamModalTab === "add" ? selectedAddIds.size : 0}
-                />
+            <div className="flex flex-wrap items-center gap-[11px]">
+              {teamStaffing && (
+                <>
+                  <span className="text-[12px] text-ink">
+                    <strong className="font-bold">{teamModalStats.assigned}</strong>
+                    {adding && <strong className="font-bold text-brand-dark"> +{selectedAddIds.size}</strong>} of{" "}
+                    {teamModalStats.required} allocated
+                  </span>
+                  <Badge tone={teamStaffing.tone} className={`!py-[2px] !text-[12px] ${teamStaffing.text}`}>
+                    {teamStaffing.label}
+                  </Badge>
+                </>
               )}
               {selectableProjects.length > 1 && !isSwitchingProject && (
-                <button
-                  type="button"
+                <Button
+                  variant="outline"
+                  className="!min-h-8 !px-2.5 !text-[12px] !text-brand-dark"
                   onClick={() => setIsSwitchingProject(true)}
-                  className="text-[13px] font-medium text-slate-500 hover:text-indigo-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/30 rounded px-1 -mx-1 transition-colors"
                 >
                   Switch project
-                </button>
+                </Button>
               )}
             </div>
           </div>
         )}
 
-        <Modal.Body className="flex min-h-0 flex-col !overflow-hidden !p-4">
+        <Modal.Body className="flex min-h-0 flex-col gap-[11px] !overflow-hidden !px-[19px] !py-[14px]">
           {!teamModalProject ? (
-            <div className="flex flex-col items-center justify-center py-12 text-center">
-              <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-400">
-                <Users className="h-6 w-6" strokeWidth={1.5} />
+            <div className="grid min-h-[300px] place-items-center text-center">
+              <div>
+                <p className="text-[13px] font-semibold text-ink">No project chosen</p>
+                <p className="mt-0.5 text-[12.5px] text-muted">Choose one above to see its team and add people.</p>
               </div>
-              <h3 className="text-sm font-semibold text-slate-900">No project selected</h3>
-              <p className="mt-1 max-w-sm text-[13px] text-slate-500">
-                Please select a project from the dropdown above to view its team and allocate members.
-              </p>
             </div>
           ) : isDetailLoading ? (
-            <div className="flex flex-col items-center justify-center py-16">
-              <div className="mb-3 h-6 w-6 animate-spin rounded-full border-2 border-indigo-600 border-t-transparent" />
-              <p className="text-[13px] text-slate-500">Loading project team...</p>
-            </div>
+            <p role="status" className="grid min-h-[300px] place-items-center text-[12.5px] text-muted">
+              Loading the team...
+            </p>
           ) : teamModalTab === "current" ? (
-            /* ── Current Team View ── */
-            (() => {
-              const detailReady = projectDetail?.project_id === activeProjectId;
-              const teamItems = detailReady ? projectDetail.items || [] : [];
-              const staleItems = teamItems.filter((it) => it.stale);
+            <>
+              <SearchBar
+                width="w-full"
+                clearable
+                value={manageSearch}
+                onChange={setManageSearch}
+                placeholder="Search team members"
+              />
 
-              const q = manageSearch.trim().toLowerCase();
-              const filteredItems = q
-                ? teamItems.filter(
-                    (it) =>
-                      (it.name || "").toLowerCase().includes(q) ||
-                      (it.email || "").toLowerCase().includes(q) ||
-                      (it.designation || "").toLowerCase().includes(q)
-                  )
-                : teamItems;
+              {staleItems.length > 0 && (
+                <div className="flex shrink-0 items-center justify-between gap-3 rounded-[10px] border border-rose-200 bg-rose-50 px-[14px] py-2.5 text-[12px] text-[#A3142D]">
+                  <span className="flex items-center gap-2">
+                    <AlertTriangle className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+                    {staleItems.length === 1
+                      ? "1 person here has left the company"
+                      : `${staleItems.length} people here have left the company`}
+                  </span>
+                  <button
+                    type="button"
+                    className="cursor-pointer font-semibold hover:underline"
+                    onClick={() =>
+                      askRemoveMany(
+                        staleItems.map((x) => x.allocation_id),
+                        {
+                          title: "Remove former employees",
+                          message: `Remove ${plural(staleItems.length, "leftover allocation")} of people who have left from "${teamModalProject.name}"?`,
+                          confirmText: "Remove",
+                        },
+                      )
+                    }
+                  >
+                    Remove {staleItems.length === 1 ? "them" : "all"}
+                  </button>
+                </div>
+              )}
 
-              const allSelected =
-                filteredItems.length > 0 &&
-                filteredItems.every((it) => selectedRemovalIds.has(it.allocation_id));
-              const someSelected = filteredItems.some((it) =>
-                selectedRemovalIds.has(it.allocation_id)
-              );
-
-              const toggleAll = () =>
-                setSelectedRemovalIds((prev) => {
-                  const next = new Set(prev);
-                  if (allSelected) filteredItems.forEach((it) => next.delete(it.allocation_id));
-                  else filteredItems.forEach((it) => next.add(it.allocation_id));
-                  return next;
-                });
-
-              return (
-                <div className="flex min-h-0 flex-1 flex-col gap-3">
-                  <div className="relative">
-                    <Search
-                      className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
-                      strokeWidth={1.5}
-                    />
-                    <input
-                      type="text"
-                      value={manageSearch}
-                      onChange={(e) => setManageSearch(e.target.value)}
-                      placeholder="Search team members"
-                      className={AL.search}
-                    />
-                  </div>
-
-                  {staleItems.length > 0 && (
-                    <div className="flex items-center justify-between rounded-lg border border-rose-200 bg-rose-50/50 px-4 py-3">
-                      <div className="flex items-center gap-2 text-[12px] text-rose-700">
-                        <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0" strokeWidth={1.5} />
-                        <span>
-                          <span className="font-medium tabular-nums">{staleItems.length}</span> archived team member(s) left on this project
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setConfirmState({
-                            variant: "danger",
-                            title: "Clean up archived allocations",
-                            message: `Remove all ${staleItems.length} leftover allocations from former staff on "${teamModalProject.name}"?`,
-                            confirmText: "Clean up all",
-                            onConfirm: () => {
-                              bulkDeleteMutation.mutate(
-                                {
-                                  project_id: activeProjectId,
-                                  allocation_ids: staleItems.map((x) => x.allocation_id),
-                                },
-                                {
-                                  onSuccess: () => setConfirmState(null),
-                                }
-                              );
-                            },
-                          });
-                        }}
-                        className="text-[12px] font-medium text-rose-700 hover:text-rose-900 underline"
-                      >
-                        Clean up
-                      </button>
-                    </div>
-                  )}
-
-                  {filteredItems.length === 0 ? (
-                    <div className="rounded-lg border border-slate-200 px-6 py-10 text-center">
-                      <p className="text-[14px] text-slate-700">
-                        {q
-                          ? "No team member matches that search"
-                          : "No one is allocated to this project yet"}
-                      </p>
-                      {!q && (
-                        <Button
-                          type="button"
-                          onClick={() => setTeamModalTab("add")}
-                          className={`${AL.primary} mt-3`}
-                        >
-                          <UserPlus className="h-4 w-4" strokeWidth={1.5} /> Add people
-                        </Button>
+              <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[10px] border border-line">
+                {(() => {
+                  const ids = shownTeam.map((it) => it.allocation_id);
+                  const allOn = ids.length > 0 && ids.every((id) => selectedRemovalIds.has(id));
+                  return (
+                    <ListHead
+                      checked={allOn}
+                      some={ids.some((id) => selectedRemovalIds.has(id))}
+                      onToggle={() => toggleEvery(setSelectedRemovalIds, ids, allOn)}
+                    >
+                      {teamQuery ? `${shownTeam.length} of ${plural(teamItems.length, "member")}` : plural(teamItems.length, "member")}
+                    </ListHead>
+                  );
+                })()}
+                <div className="min-h-[232px] flex-1 overflow-y-auto">
+                  {shownTeam.length === 0 && (
+                    <div className="px-[14px] py-10 text-center text-[12.5px] text-muted">
+                      {teamQuery ? "No one matches your search" : "No one is allocated to this project yet"}
+                      {!teamQuery && (
+                        <div className="mt-3">
+                          <Button onClick={() => setTeamModalTab("add")}>
+                            <UserPlus className="h-[14px] w-[14px]" strokeWidth={2} aria-hidden="true" />
+                            Add people
+                          </Button>
+                        </div>
                       )}
                     </div>
-                  ) : (
-                    <div className="flex min-h-0 flex-1 flex-col rounded-lg border border-slate-200">
-                      <div
-                        className={`flex h-10 shrink-0 items-center gap-3 border-b px-4 transition-colors ${
-                          selectedRemovalIds.size > 0
-                            ? "border-rose-100 bg-rose-50/60"
-                            : "border-slate-100 bg-slate-50/60"
-                        }`}
+                  )}
+                  {shownTeam.map((it) => {
+                    const designation = it.designation || "";
+                    const lead = it.is_lead || (it.role_tags || []).includes("Team Lead");
+                    const role = [
+                      designation,
+                      it.is_pm && !/manager|^pm$/i.test(designation) && "PM",
+                      lead && !/team lead/i.test(designation) && "Team lead",
+                    ]
+                      .filter(Boolean)
+                      .join(", ")
+                      .replace(/\s*\/\s*/g, " / ");
+                    const tags = (it.role_tags || []).filter((t) => t && !["Team Lead", "Manager", "PM"].includes(t));
+                    return (
+                      <PersonRow
+                        key={it.allocation_id}
+                        person={it}
+                        query={manageSearch}
+                        checked={selectedRemovalIds.has(it.allocation_id)}
+                        onToggle={() => toggleRemoval(it.allocation_id)}
+                        tone={it.stale ? "bg-rose-50/60" : ""}
                       >
-                        <input
-                          type="checkbox"
-                          checked={allSelected}
-                          ref={(el) => {
-                            if (el) el.indeterminate = someSelected && !allSelected;
-                          }}
-                          onChange={toggleAll}
-                          aria-label="Select everyone shown"
-                          className="h-4 w-4 shrink-0 cursor-pointer rounded border-slate-300 text-rose-600 focus:ring-rose-500"
-                        />
-                        {selectedRemovalIds.size > 0 ? (
-                          <>
-                            <span className="text-[13px] font-medium tabular-nums text-rose-700">
-                              {selectedRemovalIds.size} selected
-                            </span>
-                            <button
-                              type="button"
-                              disabled={bulkDeleteMutation.isPending}
-                              onClick={() => {
-                                const n = selectedRemovalIds.size;
-                                setConfirmState({
-                                  variant: "danger",
-                                  title: `Remove ${plural(n, "person", "people")}`,
-                                  message: `Remove the ${plural(n, "selected person", "selected people")} from "${teamModalProject.name}"?`,
-                                  confirmText: `Remove ${n}`,
-                                  onConfirm: () => {
-                                    bulkDeleteMutation.mutate(
-                                      {
-                                        project_id: activeProjectId,
-                                        allocation_ids: Array.from(selectedRemovalIds),
-                                      },
-                                      {
-                                        onSuccess: () => {
-                                          setSelectedRemovalIds(new Set());
-                                          setConfirmState(null);
-                                        },
-                                      }
-                                    );
-                                  },
-                                });
-                              }}
-                              className="ml-auto inline-flex h-7 items-center gap-1.5 rounded-md bg-rose-600 px-3 text-[13px] font-medium text-white hover:bg-rose-700 transition-colors disabled:opacity-60"
-                            >
-                              <Trash2 className="h-4 w-4" strokeWidth={1.5} />
-                              Remove
-                            </button>
-                          </>
-                        ) : (
-                          <>
-                            <span className="text-[12px] tabular-nums text-slate-500">
-                              {plural(filteredItems.length, "member")}
-                            </span>
-                            {staleItems.length > 0 && (
-                              <span className="ml-auto">
-                                <Marker tone="rose">{staleItems.length} archived to clean up</Marker>
-                              </span>
-                            )}
-                          </>
+                        {tags.length > 0 && (
+                          <HoverCard
+                            title="Role on this project"
+                            disabled={tags.length < 2}
+                            content={<HoverTags items={tags} />}
+                            className="hidden items-center gap-1 sm:flex"
+                          >
+                            <Badge tone="violet" shape="tag" className="!text-[10.5px]">{tags[0]}</Badge>
+                            {tags.length > 1 && <MoreCount>+{tags.length - 1}</MoreCount>}
+                          </HoverCard>
                         )}
-                      </div>
-
-                      <div className="min-h-0 flex-1 divide-y divide-slate-100 overflow-y-auto">
-                        {filteredItems.map((it) => {
-                          const name = formatDisplayName(it.name);
-                          const isSelected = selectedRemovalIds.has(it.allocation_id);
-                          const toggle = () =>
-                            setSelectedRemovalIds((prev) => {
-                              const next = new Set(prev);
-                              if (next.has(it.allocation_id)) next.delete(it.allocation_id);
-                              else next.add(it.allocation_id);
-                              return next;
-                            });
-                          const isLead =
-                            (it.is_lead || (it.role_tags || []).includes("Team Lead")) &&
-                            (it.designation || "").toLowerCase() !== "team lead";
-
-                          return (
-                            <div
-                              key={it.allocation_id}
-                              onClick={toggle}
-                              className={`group flex min-h-[56px] cursor-pointer items-center gap-3 px-4 py-2 transition-colors ${
-                                isSelected
-                                  ? "bg-rose-50/50"
-                                  : it.stale
-                                  ? "bg-rose-50/30"
-                                  : "hover:bg-slate-50"
-                              }`}
-                            >
-                              <input
-                                type="checkbox"
-                                checked={isSelected}
-                                onChange={() => {}}
-                                aria-label={`Select ${name}`}
-                                className="h-4 w-4 shrink-0 cursor-pointer rounded border-slate-300 text-rose-600 focus:ring-rose-500"
-                              />
-                              {it.stale ? (
-                                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-rose-100 text-rose-600">
-                                  <UserX className="h-4 w-4" strokeWidth={1.5} />
-                                </span>
-                              ) : (
-                                <UserAvatar src={it.avatar_url} name={it.name} size="sm" className="shrink-0" />
-                              )}
-
-                              <div className="min-w-0 flex-1">
-                                <div className="flex min-w-0 items-center gap-2">
-                                  <span
-                                    title={it.name}
-                                    className={`truncate text-[14px] font-medium ${
-                                      it.stale ? "text-rose-700" : "text-slate-900"
-                                    }`}
-                                  >
-                                    <Highlight text={name} query={manageSearch} />
-                                  </span>
-                                  {it.designation && (
-                                    <span className="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-[12px] font-normal text-slate-600">
-                                      <Highlight text={it.designation} query={manageSearch} />
-                                    </span>
-                                  )}
-                                  {it.stale ? (
-                                    <Marker tone="rose">Archived</Marker>
-                                  ) : (
-                                    <>
-                                      {it.is_pm && <Marker tone="indigo">PM</Marker>}
-                                      {isLead && <Marker tone="indigo">Team lead</Marker>}
-                                    </>
-                                  )}
-                                </div>
-                                {it.stale ? (
-                                  <p className="mt-0.5 truncate text-[12px] text-rose-600/80">
-                                    {it.email ? `${it.email} · ` : ""}no longer on the roster, safe to remove
-                                  </p>
-                                ) : (
-                                  <div className="mt-0.5 flex min-w-0 items-center gap-3 text-[12px] text-slate-500">
-                                    {it.email && (
-                                      <span className="min-w-0 truncate">
-                                        <Highlight text={it.email} query={manageSearch} />
-                                      </span>
-                                    )}
-                                    {it.total_daily_hours ? (
-                                      <span className="inline-flex shrink-0 items-center gap-1 tabular-nums text-slate-500">
-                                        <Clock className="h-3.5 w-3.5 text-slate-400" strokeWidth={1.5} />
-                                        <span className="font-medium text-slate-700">{it.total_daily_hours}h/day</span>
-                                      </span>
-                                    ) : null}
-                                    {(it.role_tags || []).length > 0 && (
-                                      <span className="inline-flex min-w-0 items-center gap-1">
-                                        <Tag className="h-3.5 w-3.5 shrink-0 text-slate-400" strokeWidth={1.5} />
-                                        <span className="truncate">{(it.role_tags || []).join(", ")}</span>
-                                      </span>
-                                    )}
-                                  </div>
-                                )}
-                              </div>
-
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  const isTrainingProject =
-                                    (teamModalProject?.project_type || "").toLowerCase() === "training" ||
-                                    (teamModalProject?.name || "").toLowerCase().includes("week 1 training") ||
-                                    (it.role_tags || []).includes("Trainee");
-                                  setConfirmState({
-                                    variant: "danger",
-                                    title: it.stale
-                                      ? "Remove archived allocation"
-                                      : isTrainingProject
-                                      ? "Cancel training and remove trainee"
-                                      : "Remove team member",
-                                    message: it.stale
-                                      ? `${name} is no longer on the roster. Remove their leftover allocation from "${teamModalProject.name}"?`
-                                      : isTrainingProject
-                                      ? `${name} is in the 5-day onboarding training. Removing them cancels that training and returns them to the unassigned pool.`
-                                      : `Remove ${name} from "${teamModalProject.name}"?`,
-                                    confirmText: isTrainingProject ? "Cancel training and remove" : "Remove",
-                                    onConfirm: () => {
-                                      deleteMutation.mutate(
-                                        { id: it.allocation_id, projectId: activeProjectId },
-                                        {
-                                          onSuccess: () => {
-                                            setSelectedRemovalIds((prev) => {
-                                              const next = new Set(prev);
-                                              next.delete(it.allocation_id);
-                                              return next;
-                                            });
-                                            setConfirmState(null);
-                                          },
-                                        }
-                                      );
-                                    },
-                                  });
-                                }}
-                                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[13px] text-slate-500 opacity-100 transition-colors hover:bg-rose-50 hover:text-rose-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/30 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100"
-                                title="Remove from project"
-                                aria-label={`Remove ${name} from project`}
-                              >
-                                <UserMinus className="h-4 w-4" strokeWidth={1.5} />
-                                <span className="hidden sm:inline">Remove</span>
-                              </button>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              );
-            })()
-          ) : (
-            /* ── Add People View ── */
-            (() => {
-              const allSelected =
-                filteredCandidates.length > 0 &&
-                filteredCandidates.every((e) => selectedAddIds.has(e.id));
-              const someSelected = filteredCandidates.some((e) => selectedAddIds.has(e.id));
-              const requiredSkills = (teamModalProject?.required_expertise || []).map((x) =>
-                String(x).trim().toLowerCase()
-              );
-              const hasActiveFilters =
-                addSearch.trim() !== "" ||
-                selectedDesignation !== "all" ||
-                selectedSkill !== "all" ||
-                addFilterTab !== "all";
-
-              return (
-                <div className="flex min-h-0 flex-1 flex-col gap-3">
-                  {/* Filter Bar Row 1: Search + Availability Tabs */}
-                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                    <div className="relative min-w-0 flex-1">
-                      <Search
-                        className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
-                        strokeWidth={1.5}
-                      />
-                      <input
-                        type="text"
-                        value={addSearch}
-                        onChange={(e) => setAddSearch(e.target.value)}
-                        placeholder="Search candidates"
-                        className={AL.search}
-                      />
-                    </div>
-                    <SegmentFilter
-                      value={addFilterTab}
-                      onChange={setAddFilterTab}
-                      options={[
-                        { key: "all", label: "All", count: candidateData.all.length },
-                        { key: "unallocated", label: "Available", count: candidateData.available.length },
-                        { key: "allocated", label: "Elsewhere", count: candidateData.allocatedOther.length },
-                      ]}
-                    />
-                  </div>
-
-                  {/* Filter Bar Row 2: Designation Filter + Skill Filter + Reset Button */}
-                  <div className="flex flex-wrap items-center gap-2">
-                    <div className="w-48">
-                      <Dropdown
-                        options={designationOptions}
-                        value={selectedDesignation}
-                        onChange={setSelectedDesignation}
-                        placeholder="All designations"
-                        searchable
-                        searchPlaceholder="Filter designation"
-                      />
-                    </div>
-                    <div className="w-48">
-                      <Dropdown
-                        options={skillOptions}
-                        value={selectedSkill}
-                        onChange={setSelectedSkill}
-                        placeholder="All skills"
-                        searchable
-                        searchPlaceholder="Filter skills"
-                      />
-                    </div>
-                    {hasActiveFilters && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setAddSearch("");
-                            setSelectedDesignation("all");
-                            setSelectedSkill("all");
-                            setAddFilterTab("all");
-                          }}
-                          className="h-8 px-3 text-[12px] font-medium text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors"
-                        >
-                          Reset filters
-                        </button>
-                        <span className="ml-auto text-[12px] text-slate-500 tabular-nums">
-                          {filteredCandidates.length} of {candidateData.all.length} matching
+                        <span className="hidden w-[120px] shrink-0 truncate text-[12px] sm:block" title={role}>
+                          <Highlight text={role || "No designation"} query={manageSearch} />
                         </span>
-                      </>
-                    )}
-                  </div>
+                        <span className="flex w-[80px] shrink-0 justify-end text-[12px] font-semibold">
+                          <span className="sm:group-hover:hidden">
+                            {it.stale ? (
+                              <span className="text-[#A3142D]">Archived</span>
+                            ) : it.total_daily_hours ? (
+                              `${it.total_daily_hours}h a day`
+                            ) : (
+                              ""
+                            )}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => askRemoveOne(it)}
+                            aria-label={`Remove ${formatDisplayName(it.name)} from project`}
+                            className="hidden cursor-pointer items-center gap-1 text-[#B01732] hover:underline sm:group-hover:inline-flex"
+                          >
+                            <UserMinus className="h-[13px] w-[13px]" strokeWidth={2} aria-hidden="true" />
+                            Remove
+                          </button>
+                        </span>
+                      </PersonRow>
+                    );
+                  })}
+                </div>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="flex shrink-0 flex-wrap items-center gap-2.5">
+                <SearchBar
+                  width="flex-[1_1_224px]"
+                  clearable
+                  value={addSearch}
+                  onChange={setAddSearch}
+                  placeholder="Search candidates"
+                />
+                <Segmented
+                  label="Availability"
+                  value={addFilterTab}
+                  onChange={setAddFilterTab}
+                  items={[
+                    { key: "all", label: "All", count: candidateData.all.length },
+                    { key: "unallocated", label: "Available", count: candidateData.available.length },
+                    { key: "allocated", label: "Elsewhere", count: candidateData.allocatedOther.length },
+                  ]}
+                />
+              </div>
+              <div className="flex shrink-0 flex-wrap gap-2.5">
+                <Dropdown
+                  className="flex-[1_1_160px]"
+                  options={designationOptions}
+                  value={selectedDesignation}
+                  onChange={setSelectedDesignation}
+                  placeholder="All designations"
+                  searchable
+                  searchPlaceholder="Search designations"
+                />
+                <Dropdown
+                  className="flex-[1_1_160px]"
+                  options={skillOptions}
+                  value={selectedSkill}
+                  onChange={setSelectedSkill}
+                  placeholder="All skills"
+                  searchable
+                  searchPlaceholder="Search skills"
+                />
+              </div>
 
-                  {filteredCandidates.length === 0 ? (
-                    <div className="rounded-lg border border-slate-200 px-6 py-10 text-center">
-                      <p className="text-[14px] text-slate-700">No candidates match the selected filters</p>
-                      {hasActiveFilters && (
+              <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[10px] border border-line">
+                {(() => {
+                  const ids = filteredCandidates.map((e) => e.id);
+                  const allOn = ids.length > 0 && ids.every((id) => selectedAddIds.has(id));
+                  return (
+                    <ListHead
+                      checked={allOn}
+                      some={ids.some((id) => selectedAddIds.has(id))}
+                      onToggle={() => toggleEvery(setSelectedAddIds, ids, allOn)}
+                    >
+                      {hasCandidateFilters
+                        ? `${filteredCandidates.length} of ${plural(candidateData.all.length, "candidate")}`
+                        : plural(candidateData.all.length, "candidate")}
+                      {hasCandidateFilters && (
                         <button
                           type="button"
-                          onClick={() => {
-                            setAddSearch("");
-                            setSelectedDesignation("all");
-                            setSelectedSkill("all");
-                            setAddFilterTab("all");
-                          }}
-                          className={`mt-2 ${AL.textBtn}`}
+                          onClick={clearCandidateFilters}
+                          className="ml-auto cursor-pointer text-brand-dark hover:underline"
                         >
-                          Clear all filters
+                          Clear filters
                         </button>
                       )}
-                    </div>
-                  ) : (
-                    <div className="flex min-h-0 flex-1 flex-col rounded-lg border border-slate-200">
-                      <div className="flex h-10 shrink-0 items-center gap-3 border-b border-slate-100 bg-slate-50/60 px-4">
-                        <input
-                          type="checkbox"
-                          checked={allSelected}
-                          ref={(el) => {
-                            if (el) el.indeterminate = someSelected && !allSelected;
-                          }}
-                          onChange={() =>
-                            setSelectedAddIds((prev) => {
-                              const next = new Set(prev);
-                              if (allSelected) filteredCandidates.forEach((e) => next.delete(e.id));
-                              else filteredCandidates.forEach((e) => next.add(e.id));
-                              return next;
-                            })
-                          }
-                          aria-label="Select everyone shown"
-                          className={AL.check}
-                        />
-                        <span className="text-[12px] tabular-nums text-slate-500">
-                          {selectedAddIds.size > 0
-                            ? `${selectedAddIds.size} of ${filteredCandidates.length} selected`
-                            : plural(filteredCandidates.length, "candidate")}
-                        </span>
-                      </div>
-
-                      <div className="min-h-0 flex-1 divide-y divide-slate-100 overflow-y-auto">
-                        {filteredCandidates.map((emp) => {
-                          const isSelected = selectedAddIds.has(emp.id);
-                          const others = emp.otherProjects || [];
-                          return (
-                            <div
-                              key={emp.id}
-                              onClick={() => {
-                                setSelectedAddIds((prev) => {
-                                  const next = new Set(prev);
-                                  if (isSelected) next.delete(emp.id);
-                                  else next.add(emp.id);
-                                  return next;
-                                });
-                              }}
-                              className={AL.row(isSelected)}
-                            >
-                              <input
-                                type="checkbox"
-                                checked={isSelected}
-                                onChange={() => {}}
-                                aria-label={`Select ${emp.name}`}
-                                className={AL.check}
-                              />
-                              <UserAvatar src={emp.avatar_url} name={emp.name} size="sm" className="shrink-0" />
-                              <div className="min-w-0 flex-1">
-                                <div className="flex min-w-0 items-center gap-2">
-                                  <span title={emp.name} className="truncate text-[14px] font-medium text-slate-900">
-                                    <Highlight text={formatDisplayName(emp.name)} query={addSearch} />
-                                  </span>
-                                  {emp.designation && (
-                                    <span className="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-[12px] font-normal text-slate-600">
-                                      {emp.designation}
-                                    </span>
-                                  )}
-                                  {others.length > 0 ? (
-                                    <DynamicTooltip
-                                      alwaysShow={true}
-                                      placement="top"
-                                      className="shrink-0"
-                                      tooltip={
-                                        <div className="space-y-1 py-0.5 text-left">
-                                          {others.map((p, idx) => (
-                                            <div key={idx} className="whitespace-nowrap text-[12px] text-slate-700">
-                                              {p.project_name}
-                                            </div>
-                                          ))}
-                                        </div>
-                                      }
-                                    >
-                                      <Marker tone="amber">{`On ${plural(others.length, "project")}`}</Marker>
-                                    </DynamicTooltip>
-                                  ) : (
-                                    <Marker tone="emerald">Available</Marker>
-                                  )}
-                                </div>
-                                <div className="mt-0.5 flex min-w-0 items-center gap-3 text-[12px] text-slate-500">
-                                  {emp.email && (
-                                    <span className="min-w-0 truncate">
-                                      <Highlight text={emp.email} query={addSearch} />
-                                    </span>
-                                  )}
-                                  {emp.skills?.length > 0 && (
-                                    <div className="flex shrink-0 items-center gap-1">
-                                      {emp.skills.slice(0, 3).map((sk, idx) => {
-                                        const hit = requiredSkills.includes(String(sk).trim().toLowerCase());
-                                        return (
-                                          <span
-                                            key={idx}
-                                            title={hit ? "Matches a required skill" : undefined}
-                                            className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[12px] ${
-                                              hit
-                                                ? "bg-emerald-50 font-medium text-emerald-700"
-                                                : "bg-slate-100 text-slate-600"
-                                            }`}
-                                          >
-                                            {hit && <Check className="h-3.5 w-3.5" strokeWidth={1.5} />}
-                                            <Highlight text={sk} query={addSearch} />
-                                          </span>
-                                        );
-                                      })}
-                                      {emp.skills.length > 3 && (
-                                        <span className="text-[12px] tabular-nums text-slate-400">+{emp.skills.length - 3}</span>
-                                      )}
-                                    </div>
-                                  )}
-                                </div>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
+                    </ListHead>
+                  );
+                })()}
+                <div className="min-h-[232px] flex-1 overflow-y-auto">
+                  {filteredCandidates.length === 0 && (
+                    <p className="px-[14px] py-10 text-center text-[12.5px] text-muted">
+                      {hasCandidateFilters ? "No one matches these filters" : "Everyone is already on this project"}
+                    </p>
                   )}
+                  {filteredCandidates.map((emp) => {
+                    const others = emp.otherProjects || [];
+                    const required = (teamModalProject?.required_expertise || []).map((x) => String(x).trim().toLowerCase());
+                    const isMatch = (skill) => required.includes(String(skill).trim().toLowerCase());
+                    // Skills the project asks for come first.
+                    const skills = [...(emp.skills || [])].sort((a, b) => isMatch(b) - isMatch(a));
+                    return (
+                      <PersonRow
+                        key={emp.id}
+                        person={emp}
+                        query={addSearch}
+                        checked={selectedAddIds.has(emp.id)}
+                        onToggle={() => toggleAdd(emp.id)}
+                      >
+                        {skills.length > 0 && (
+                          <HoverCard
+                            title="Skills"
+                            count={skills.length}
+                            disabled={skills.length < 2}
+                            content={<HoverTags items={skills} />}
+                            className="hidden items-center gap-1 sm:flex"
+                          >
+                            <Badge
+                              tone={isMatch(skills[0]) ? "green" : "violet"}
+                              shape="tag"
+                              icon={isMatch(skills[0]) ? Check : undefined}
+                              title={isMatch(skills[0]) ? "This project asks for this skill" : undefined}
+                              className="!text-[10.5px]"
+                            >
+                              {skills[0]}
+                            </Badge>
+                            {skills.length > 1 && <MoreCount>+{skills.length - 1}</MoreCount>}
+                          </HoverCard>
+                        )}
+                        <span className="hidden w-[120px] shrink-0 truncate text-[12px] sm:block" title={emp.designation || undefined}>
+                          {(emp.designation || "No designation").replace(/\s*\/\s*/g, " / ")}
+                        </span>
+                        <HoverCard
+                          title="Working on"
+                          count={others.length}
+                          disabled={others.length === 0}
+                          content={<HoverTags items={others.map((p) => p.project_name)} />}
+                          className="w-[80px] shrink-0 text-right text-[12px] font-semibold"
+                        >
+                          {others.length > 0 ? (
+                            <span className="text-[#8F5200]">{plural(others.length, "project")}</span>
+                          ) : (
+                            <span className="text-[#08664F]">Available</span>
+                          )}
+                        </HoverCard>
+                      </PersonRow>
+                    );
+                  })}
                 </div>
-              );
-            })()
+              </div>
+            </>
           )}
         </Modal.Body>
 
-        <Modal.Footer className="!justify-between !px-4 !py-3">
-          <div className="flex items-center gap-3">
-            {teamModalTab === "add" && selectedAddIds.size > 0 ? (
-              <div className="flex flex-wrap items-center gap-3">
-                <span className="text-[13px] font-medium tabular-nums text-slate-700">
-                  {plural(selectedAddIds.size, "person", "people")} selected
-                </span>
-                <div className="w-36">
-                  <Dropdown
-                    options={[
-                      { value: "", label: "Default Role" },
-                      { value: "Annotator", label: "Annotator" },
-                      { value: "Reviewer", label: "Reviewer" },
-                      { value: "Quality Analyst", label: "Quality Analyst" },
-                      { value: "Team Lead", label: "Team Lead" },
-                      { value: "Trainee", label: "Trainee" },
-                    ]}
-                    value={addRoleTag}
-                    onChange={setAddRoleTag}
-                    placeholder="Assign Role"
-                  />
-                </div>
-                <div className="flex items-center gap-1 text-[12px] text-slate-600">
-                  <input
-                    type="number"
-                    min={1}
-                    max={24}
-                    value={addDailyHours}
-                    onChange={(e) => setAddDailyHours(Math.max(1, parseInt(e.target.value) || 8))}
-                    className="h-9 w-14 rounded-lg border border-slate-200 px-2 text-center text-[13px] tabular-nums text-slate-900 focus:border-indigo-400 focus:outline-none"
-                  />
-                  <span>h/day</span>
-                </div>
+        <Modal.Footer align="between" className="!px-[19px]">
+          {adding ? (
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="text-[12px] font-semibold text-ink">{selectedAddIds.size} selected</span>
+              <div className="w-40">
+                <Dropdown
+                  options={[
+                    { value: "", label: "Default role" },
+                    { value: "Annotator", label: "Annotator" },
+                    { value: "Reviewer", label: "Reviewer" },
+                    { value: "Quality Analyst", label: "Quality Analyst" },
+                    { value: "Team Lead", label: "Team Lead" },
+                    { value: "Trainee", label: "Trainee" },
+                  ]}
+                  value={addRoleTag}
+                  onChange={setAddRoleTag}
+                  placeholder="Default role"
+                  placement="top"
+                />
               </div>
-            ) : (
-              <span className="text-[13px] tabular-nums text-slate-500">
-                {teamModalProject && teamModalStats.assigned > 0
+              <label className="flex items-center gap-1.5 text-[12px] text-muted">
+                <input
+                  type="number"
+                  min={1}
+                  max={24}
+                  value={addDailyHours}
+                  onChange={(e) => setAddDailyHours(Math.max(1, parseInt(e.target.value) || 8))}
+                  className="input !w-14 !px-2 text-center"
+                />
+                hours a day
+              </label>
+            </div>
+          ) : (
+            <span className="text-[12px] text-muted">
+              {removing
+                ? `${selectedRemovalIds.size} selected`
+                : teamModalProject
                   ? plural(teamModalStats.assigned, "active member")
                   : ""}
-              </span>
-            )}
-          </div>
+            </span>
+          )}
 
-          <div className="flex items-center gap-2">
-            <Button type="button" variant="cancel" onClick={closeTeamModal}>
-              {teamModalTab === "add" && selectedAddIds.size > 0 ? "Cancel" : "Done"}
-            </Button>
-
-            {teamModalTab === "add" && selectedAddIds.size > 0 && (
+          <div className="ml-auto flex items-center gap-2">
+            {removing && (
               <Button
-                type="button"
-                disabled={bulkCreateMutation.isPending}
-                isLoading={bulkCreateMutation.isPending}
-                onClick={handleAddPeopleSubmit}
-                className={AL.primary}
+                variant="outline"
+                className="!min-h-[35px] !border-[#B01732] !text-[13px] !text-[#B01732]"
+                disabled={bulkDeleteMutation.isPending || deleteMutation.isPending}
+                onClick={askRemoveSelected}
               >
-                {!bulkCreateMutation.isPending &&
-                  `Add ${plural(selectedAddIds.size, "person", "people")} to team`}
+                Remove {selectedRemovalIds.size}
+              </Button>
+            )}
+            {adding ? (
+              <>
+                <Button variant="cancel" className="!min-h-[35px] !text-[13px]" onClick={closeTeamModal}>
+                  Cancel
+                </Button>
+                <Button
+                  className="!min-h-[35px] !text-[13px]"
+                  isLoading={bulkCreateMutation.isPending}
+                  loadingText="Adding..."
+                  onClick={handleAddPeopleSubmit}
+                >
+                  Add {plural(selectedAddIds.size, "person", "people")}
+                </Button>
+              </>
+            ) : (
+              <Button className="!min-h-[35px] !px-[19px] !text-[13px]" onClick={closeTeamModal}>
+                {teamModalProject ? "Done" : "Close"}
               </Button>
             )}
           </div>
@@ -1739,6 +1653,7 @@ const AllocationsPage = () => {
         details={confirmState?.details}
         variant={confirmState?.variant}
         confirmText={confirmState?.confirmText}
+        isPending={bulkDeleteMutation.isPending || deleteMutation.isPending}
       />
     </div>
   );

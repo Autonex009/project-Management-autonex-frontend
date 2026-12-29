@@ -11,21 +11,19 @@ import {
   Home,
   RotateCcw,
   SearchX,
-  Users,
   Clock,
   ArrowUp,
   ArrowDown,
   AlertCircle,
-  AlertTriangle,
   ArrowLeftRight,
-  CalendarCheck,
-  CalendarClock,
-  UserX,
+  SlidersHorizontal,
   X,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import DatePicker from "../ui/DatePicker";
 import ExportButton from "../ui/ExportButton";
+import Pagination from "../ui/Pagination";
+import Toolbar from "../ui/Toolbar";
 
 // Sub-components & pure utilities for Check-in Matrix
 import MatrixColumnHeader from "./matrix/MatrixColumnHeader";
@@ -424,30 +422,48 @@ const HistoryMatrix = ({ role = "admin" }) => {
   };
 
   return (
-    <div className="space-y-3" onClick={handleClosePopover}>
-      {/* Unified Top Controls Card: Left (Timeframe & Date) + Right (Search, Filter Date, Export & Reset) */}
-      <div className="px-4 py-3 bg-white rounded-xl border border-slate-200 space-y-2.5">
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3">
-          {/* Left: Timeframe & DatePicker */}
-          <div className="flex flex-wrap items-end gap-3 shrink-0">
-            <div className="w-36">
-              <label className="block text-xs font-medium text-slate-500 mb-1">Timeframe</label>
-              <Dropdown
-                value={viewMode}
-                onChange={(v) => setViewMode(v)}
-                placeholder="Select timeframe"
-                options={[
-                  { value: "month", label: "Monthly" },
-                  { value: "week", label: "Weekly" },
-                  { value: "custom", label: "Custom Range" },
-                ]}
-              />
-            </div>
+    <div className="space-y-3.5" onClick={handleClosePopover}>
+      {/* Top Toolbar */}
+      <Toolbar
+        right={
+          <>
+            {hasAnyActiveFilters && (
+              <button
+                type="button"
+                onClick={handleResetAll}
+                className="inline-flex h-[37px] items-center gap-1.5 px-3 text-xs font-semibold text-rose-600 hover:text-rose-700 bg-white hover:bg-rose-50 rounded-control border border-rose-200 transition-colors cursor-pointer whitespace-nowrap"
+                title="Reset search, column filters, and sorting"
+              >
+                <RotateCcw className="w-3.5 h-3.5" strokeWidth={2} />
+                <span>Reset</span>
+              </button>
+            )}
+
+            <ExportButton
+              variant="icon"
+              size="md"
+              onClick={handleExportExcel}
+              isExporting={isExporting}
+              disabled={isLoading || processedRows.length === 0 || displayDays.length === 0}
+              title="Download visible check-in matrix as Excel (.xlsx)"
+            />
+
+            <Dropdown
+              icon={Clock}
+              value={viewMode}
+              onChange={(v) => setViewMode(v)}
+              placeholder="Timeframe"
+              className="w-[128px]"
+              options={[
+                { value: "month", label: "Monthly" },
+                { value: "week", label: "Weekly" },
+                { value: "custom", label: "Custom Range" },
+              ]}
+            />
 
             {viewMode === "month" && (
-              <div className="w-44">
-                <label className="block text-xs font-medium text-slate-500 mb-1">Month</label>
-                <DatePicker 
+              <div className="w-[175px]">
+                <DatePicker
                   type="month"
                   value={monthVal}
                   onChange={(e) => setMonthVal(e.target.value)}
@@ -457,9 +473,8 @@ const HistoryMatrix = ({ role = "admin" }) => {
             )}
 
             {viewMode === "week" && (
-              <div className="w-44">
-                <label className="block text-xs font-medium text-slate-500 mb-1">Week</label>
-                <DatePicker 
+              <div className="w-[175px]">
+                <DatePicker
                   type="week"
                   value={weekVal}
                   onChange={(e) => setWeekVal(e.target.value)}
@@ -469,8 +484,7 @@ const HistoryMatrix = ({ role = "admin" }) => {
             )}
 
             {viewMode === "custom" && (
-              <div className="w-60">
-                <label className="block text-xs font-medium text-slate-500 mb-1">Date range</label>
+              <div className="w-[230px]">
                 <DatePicker
                   type="range"
                   startDate={customStart}
@@ -483,166 +497,128 @@ const HistoryMatrix = ({ role = "admin" }) => {
                 />
               </div>
             )}
-          </div>
 
-          {/* Right: Search, Date Column, Export & Reset */}
-          {!isLoading && !isError && dateRange && (
-            <div className="flex flex-wrap items-end justify-start lg:justify-end gap-3 flex-1">
-              {/* Search Bar */}
-              <div className="w-52 sm:w-56">
-                <label className="block text-xs font-medium text-slate-500 mb-1">Employee</label>
-                <SearchBar
-                  value={searchQuery}
-                  onChange={setSearchQuery}
-                  placeholder="Search employee"
-                  size="sm"
-                  width="w-full"
-                  clearable={true}
-                />
-              </div>
+            {!isLoading && !isError && dateRange && (
+              <Dropdown
+                icon={SlidersHorizontal}
+                value={selectedDateKey || ""}
+                onChange={(val) => {
+                  setSelectedDateKey(val || null);
+                  if (val) {
+                    setActivePopoverDateKey(val);
+                  }
+                }}
+                placeholder="All dates"
+                className="w-[138px]"
+                options={[
+                  { value: "", label: "All dates" },
+                  ...dateOptions,
+                ]}
+                searchable={dateOptions.length > 7}
+                searchPlaceholder="Find date"
+              />
+            )}
+          </>
+        }
+      >
+        <SearchBar
+          value={searchQuery}
+          onChange={setSearchQuery}
+          placeholder="Search employees..."
+          width="w-full sm:w-[250px]"
+          clearable={true}
+        />
+      </Toolbar>
 
-              {/* Date Column Selector Dropdown */}
-              <div className="w-44">
-                <label className="block text-xs font-medium text-slate-500 mb-1">Date column</label>
-                <Dropdown
-                  value={selectedDateKey || ""}
-                  onChange={(val) => {
-                    setSelectedDateKey(val || null);
-                    if (val) {
-                      setActivePopoverDateKey(val);
-                    }
-                  }}
-                  placeholder="Select column"
-                  options={[
-                    { value: "", label: "All dates" },
-                    ...dateOptions,
-                  ]}
-                  searchable={dateOptions.length > 7}
-                  searchPlaceholder="Find date"
-                />
-              </div>
+      {/* Active Filter Chips Bar */}
+      {hasAnyActiveFilters && (
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="text-xs font-medium text-muted">Active:</span>
 
-              {/* Export & Reset */}
-              <div className="flex items-center gap-2 text-xs">
-                <ExportButton
-                  size="md"
-                  onClick={handleExportExcel}
-                  isExporting={isExporting}
-                  disabled={isLoading || processedRows.length === 0 || displayDays.length === 0}
-                  title="Download visible check-in matrix as Excel (.xlsx)"
-                />
+          {isSearchActive && (
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white text-ink font-medium border border-line">
+              <span>Search: "{searchQuery}"</span>
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                className="p-0.5 hover:bg-surface-head rounded-full text-muted hover:text-ink"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </span>
+          )}
 
-                {hasAnyActiveFilters && (
-                  <button
-                    type="button"
-                    onClick={handleResetAll}
-                    className="inline-flex h-9 items-center gap-1.5 px-3 text-xs font-medium text-rose-700 hover:text-rose-800 bg-rose-50 hover:bg-rose-100 rounded-lg border border-rose-200 transition-colors cursor-pointer whitespace-nowrap"
-                    title="Reset search, column filters, and sorting"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.75} />
-                    <span>Reset</span>
-                  </button>
-                )}
-              </div>
-            </div>
+          {isFilterActive && (
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-indigo-50 text-brand-dark font-medium border border-indigo-200">
+              {dateFilter.type === "late" && (
+                <>
+                  <Clock className="w-3 h-3 text-amber-600" />
+                  <span>Late Check-in ({activeDateFormatted})</span>
+                </>
+              )}
+              {dateFilter.type === "no_checkin" && (
+                <>
+                  <AlertCircle className="w-3 h-3 text-rose-600" />
+                  <span>No Check-in ({activeDateFormatted})</span>
+                </>
+              )}
+              {dateFilter.type === "wfo" && (
+                <>
+                  <Building2 className="w-3 h-3 text-brand" />
+                  <span>WFO ({activeDateFormatted})</span>
+                </>
+              )}
+              {dateFilter.type === "wfh" && (
+                <>
+                  <Home className="w-3 h-3 text-violet-600" />
+                  <span>WFH ({activeDateFormatted})</span>
+                </>
+              )}
+              {dateFilter.type === "consecutive" && (
+                <>
+                  <AlertCircle className="w-3 h-3 text-rose-600" />
+                  <span>
+                    {dateFilter.consecutiveDays}d Consecutive Absent (up to {activeDateFormatted})
+                  </span>
+                </>
+              )}
+              <button
+                type="button"
+                onClick={handleClearFilter}
+                className="p-0.5 hover:bg-indigo-100 rounded-full text-brand hover:text-brand-dark"
+                title="Remove filter"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </span>
+          )}
+
+          {isSortActive && (
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-blue-50 text-[#1558A8] font-medium border border-blue-200">
+              {sortConfig.direction === "asc" ? (
+                <ArrowUp className="w-3 h-3" />
+              ) : (
+                <ArrowDown className="w-3 h-3" />
+              )}
+              <span>
+                Sorted: {sortConfig.direction === "asc" ? "Early to Late" : "Late to Early"}{" "}
+                ({sortConfig.columnDateKey})
+              </span>
+              <button
+                type="button"
+                onClick={handleClearSort}
+                className="p-0.5 hover:bg-blue-100 rounded-full"
+                title="Reset sort to A-Z"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </span>
           )}
         </div>
-
-        {/* Active Filter Chips Bar (Inside the same container) */}
-        {hasAnyActiveFilters && (
-          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 text-xs">
-            <span className="text-xs font-medium text-slate-400">
-              Active
-            </span>
-
-            {/* Search chip */}
-            {isSearchActive && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 font-medium border border-slate-200">
-                <span>Search: "{searchQuery}"</span>
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery("")}
-                  className="p-0.5 hover:bg-slate-200 rounded-full text-slate-400 hover:text-slate-600"
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              </span>
-            )}
-
-            {/* Date Filter chip */}
-            {isFilterActive && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 font-medium border border-indigo-200">
-                {dateFilter.type === "late" && (
-                  <>
-                    <Clock className="w-3 h-3 text-amber-500" />
-                    <span>Late Check-in ({activeDateFormatted})</span>
-                  </>
-                )}
-                {dateFilter.type === "no_checkin" && (
-                  <>
-                    <AlertCircle className="w-3 h-3 text-rose-500" />
-                    <span>No Check-in ({activeDateFormatted})</span>
-                  </>
-                )}
-                {dateFilter.type === "wfo" && (
-                  <>
-                    <Building2 className="w-3 h-3 text-indigo-500" />
-                    <span>WFO ({activeDateFormatted})</span>
-                  </>
-                )}
-                {dateFilter.type === "wfh" && (
-                  <>
-                    <Home className="w-3 h-3 text-sky-500" />
-                    <span>WFH ({activeDateFormatted})</span>
-                  </>
-                )}
-                {dateFilter.type === "consecutive" && (
-                  <>
-                    <AlertCircle className="w-3 h-3 text-rose-500" />
-                    <span>
-                      {dateFilter.consecutiveDays}d Consecutive Absent (up to {activeDateFormatted})
-                    </span>
-                  </>
-                )}
-                <button
-                  type="button"
-                  onClick={handleClearFilter}
-                  className="p-0.5 hover:bg-indigo-100 rounded-full text-indigo-500 hover:text-indigo-800"
-                  title="Remove filter"
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              </span>
-            )}
-
-            {/* Sort chip */}
-            {isSortActive && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-sky-50 text-sky-700 font-medium border border-sky-200">
-                {sortConfig.direction === "asc" ? (
-                  <ArrowUp className="w-3 h-3 text-sky-600" />
-                ) : (
-                  <ArrowDown className="w-3 h-3 text-sky-600" />
-                )}
-                <span>
-                  Sorted: {sortConfig.direction === "asc" ? "Early to Late" : "Late to Early"}{" "}
-                  ({sortConfig.columnDateKey})
-                </span>
-                <button
-                  type="button"
-                  onClick={handleClearSort}
-                  className="p-0.5 hover:bg-sky-100 rounded-full text-sky-500 hover:text-sky-800"
-                  title="Reset sort to A-Z"
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              </span>
-            )}
-          </div>
-        )}
-      </div>
+      )}
 
       {/* Matrix Grid Card */}
-      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+      <div className="bg-white rounded-2xl border border-line overflow-hidden">
         {isLoading ? (
           <div className="p-16 text-center text-slate-500 flex flex-col items-center justify-center gap-3">
             <div className="w-8 h-8 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin" />
@@ -659,51 +635,57 @@ const HistoryMatrix = ({ role = "admin" }) => {
         ) : (
           <>
           {/* Status Legend */}
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-4 py-2 bg-slate-50/70 border-b border-slate-200 text-[11px] text-slate-600">
-            <span className="inline-flex items-center gap-1">
-              <Building2 className="w-3 h-3 text-indigo-600" strokeWidth={1.75} />
-              <span>WFO</span>
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <Home className="w-3 h-3 text-sky-600" strokeWidth={1.75} />
-              <span>WFH</span>
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <CalendarCheck className="w-3 h-3 text-emerald-600" strokeWidth={1.75} />
-              <span>Leave Approved</span>
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <CalendarClock className="w-3 h-3 text-amber-600" strokeWidth={1.75} />
-              <span>Leave Pending</span>
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <UserX className="w-3 h-3 text-rose-500" strokeWidth={1.75} />
-              <span>Missed Check-in</span>
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <AlertTriangle className="w-3 h-3 text-amber-600" strokeWidth={1.75} />
-              <span>Checked-in on Leave</span>
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <ArrowLeftRight className="w-3 h-3 text-violet-600" strokeWidth={1.75} />
-              <span>WFO on WFH Request</span>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-4 py-2.5 bg-white border-b border-line text-[12px] text-muted">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-3.5 h-3.5 rounded-[4px] border border-line bg-white inline-block" />
+              <span>Office</span>
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded-sm bg-teal-100 border border-teal-200 inline-block" />
+              <span className="w-3.5 h-3.5 rounded-[4px] border border-violet-200 bg-violet-50 text-[#5230B0] inline-grid place-items-center">
+                <Home className="w-2.5 h-2.5" strokeWidth={2} />
+              </span>
+              <span>Home</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-3.5 h-3.5 rounded-[4px] border border-emerald-200 bg-emerald-100 inline-block" />
+              <span>Leave approved</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-3.5 h-3.5 rounded-[4px] border border-amber-300 bg-amber-50 inline-block" />
+              <span>Leave pending</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-3.5 h-3.5 rounded-[4px] bg-[#D12F49] inline-block" />
+              <span>Missed check-in</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-3.5 h-3.5 rounded-[4px] border border-amber-300 bg-amber-100 text-[#6B4100] inline-grid place-items-center">
+                <AlertCircle className="w-2.5 h-2.5" strokeWidth={2} />
+              </span>
+              <span>Checked in on leave</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-3.5 h-3.5 rounded-[4px] border border-indigo-200 bg-indigo-50 text-indigo-700 inline-grid place-items-center">
+                <ArrowLeftRight className="w-2.5 h-2.5" strokeWidth={2} />
+              </span>
+              <span>Office on WFH request</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-3.5 h-3.5 rounded-[4px] border border-teal-200 bg-teal-100 inline-block" />
               <span>Holiday</span>
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded-sm bg-slate-200/80 border border-slate-300 inline-block" />
+              <span className="w-3.5 h-3.5 rounded-[4px] border border-line bg-surface-head inline-block" />
               <span>Weekend</span>
             </span>
           </div>
 
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm whitespace-nowrap border-collapse">
-              <thead className="bg-slate-50 border-b border-slate-200">
+              <thead className="bg-surface-head border-b border-line">
                 <tr>
                   {/* Sticky Employee Column */}
-                  <th className="sticky left-0 bg-slate-50 z-20 px-3 py-2 text-xs font-semibold text-slate-700 border-r border-slate-200 shadow-[1px_0_0_0_#e2e8f0]">
+                  <th className="sticky left-0 bg-surface-head z-20 px-4 py-2.5 text-[13px] font-semibold text-ink border-r border-line-soft">
                     Employee
                   </th>
 
@@ -737,16 +719,16 @@ const HistoryMatrix = ({ role = "admin" }) => {
                   })}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-line-soft">
                 {paginatedRows.map((row) => {
                   const displayName = formatDisplayName(row.name);
                   return (
-                  <tr key={row.employee_id} className="h-9 hover:bg-slate-50/80 transition-colors group">
+                  <tr key={row.employee_id} className="h-[46px] hover:bg-surface/80 transition-colors group">
                     {/* Sticky Employee Name & Avatar */}
-                    <td className="sticky left-0 bg-white group-hover:bg-slate-50 z-10 px-3 py-1 border-r border-slate-200 shadow-[1px_0_0_0_#e2e8f0]">
-                      <div className="flex items-center gap-2 min-w-0 max-w-[220px]" title={displayName}>
-                        <UserAvatar src={row.avatar_url} name={row.name} size="w-6 h-6 text-[10px]" />
-                        <span className="font-medium text-slate-800 text-[13px] truncate">
+                    <td className="sticky left-0 bg-white group-hover:bg-surface z-10 px-4 py-1.5 border-r border-line-soft">
+                      <div className="flex items-center gap-2.5 min-w-0 max-w-[220px]" title={displayName}>
+                        <UserAvatar src={row.avatar_url} name={row.name} size="w-7 h-7 text-[11px]" />
+                        <span className="font-semibold text-ink text-[13px] truncate">
                           {displayName}
                         </span>
                       </div>
@@ -763,13 +745,13 @@ const HistoryMatrix = ({ role = "admin" }) => {
                       return (
                         <td
                           key={dateKey}
-                          className={`px-1.5 py-1 text-center border-r border-slate-100 transition-colors ${
+                          className={`px-1.5 py-1.5 text-center transition-colors ${
                             isHighlightedColumn
                               ? "bg-indigo-50/40 group-hover:bg-indigo-50/70 border-x border-x-indigo-200"
                               : isHoliday
                               ? "bg-teal-50/70"
                               : isWeekend
-                              ? "bg-slate-100/70"
+                              ? "bg-surface-head/70"
                               : ""
                           }`}
                         >
@@ -785,64 +767,52 @@ const HistoryMatrix = ({ role = "admin" }) => {
                                 });
                               }}
                               onMouseLeave={() => setHoveredCell(null)}
-                              className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[11px] font-medium tabular-nums cursor-default ${
+                              className={`inline-flex items-center justify-center gap-1 px-2 py-0.5 rounded-md text-[12px] font-semibold tabular-nums cursor-default ${
                                 cell.status === "checked_in_on_leave"
-                                  ? "bg-amber-50 text-amber-800 border border-amber-300"
+                                  ? "bg-amber-100 text-[#6B4100] border border-amber-300"
                                   : cell.status === "wfo_on_wfh_request"
-                                  ? "bg-violet-50 text-violet-800 border border-violet-300"
+                                  ? "bg-indigo-50 text-indigo-700 border border-indigo-200"
                                   : cell.status === "leave_approved"
-                                  ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                  ? "bg-emerald-100 text-emerald-800 border border-emerald-200 px-2.5"
                                   : cell.status === "leave_pending"
-                                  ? "bg-amber-50/90 text-amber-700 border border-amber-200"
+                                  ? "bg-amber-100 text-[#6B4100] border border-amber-200"
                                   : cell.status === "missed_checkin"
-                                  ? "bg-rose-50/80 text-rose-600 border border-rose-200/80"
+                                  ? "bg-[#D12F49] text-white px-2.5"
                                   : cell.status === "wfh_approved" || cell.status === "wfh_pending"
-                                  ? "bg-sky-50/50 text-sky-600 border border-dashed border-sky-200"
+                                  ? "bg-violet-50/60 text-[#5230B0] border border-dashed border-violet-200"
                                   : cell.mode === "WFH"
-                                  ? "bg-sky-50/80 text-sky-700 border border-sky-200/80"
-                                  : "bg-indigo-50/80 text-indigo-700 border border-indigo-200/80"
+                                  ? "bg-violet-50 text-[#5230B0] border border-violet-200"
+                                  : "bg-surface text-ink border border-line"
                               }`}
                             >
                               {cell.status === "checked_in_on_leave" ? (
                                 <>
-                                  <AlertTriangle className="w-3 h-3 text-amber-600 shrink-0" strokeWidth={1.9} />
+                                  <AlertCircle className="w-3 h-3 shrink-0" strokeWidth={2} />
                                   <span>{cell.time}</span>
                                 </>
                               ) : cell.status === "wfo_on_wfh_request" ? (
                                 <>
-                                  <ArrowLeftRight className="w-3 h-3 text-violet-600 shrink-0" strokeWidth={1.9} />
+                                  <ArrowLeftRight className="w-3 h-3 shrink-0" strokeWidth={2} />
                                   <span>{cell.time}</span>
                                 </>
                               ) : cell.status === "leave_approved" ? (
-                                <>
-                                  <CalendarCheck className="w-3 h-3 text-emerald-600 shrink-0" strokeWidth={1.75} />
-                                  <span>Leave</span>
-                                </>
+                                <span>Leave</span>
                               ) : cell.status === "leave_pending" ? (
-                                <>
-                                  <CalendarClock className="w-3 h-3 text-amber-600 shrink-0" strokeWidth={1.75} />
-                                  <span>Pending</span>
-                                </>
+                                <span>Pending</span>
                               ) : cell.status === "missed_checkin" ? (
-                                <>
-                                  <UserX className="w-3 h-3 text-rose-500 shrink-0" strokeWidth={1.75} />
-                                  <span>Miss</span>
-                                </>
+                                <span>Missed</span>
                               ) : cell.status === "wfh_approved" || cell.status === "wfh_pending" ? (
                                 <>
-                                  <Home className="w-3 h-3 text-sky-500 shrink-0" strokeWidth={1.75} />
+                                  <Home className="w-3 h-3 shrink-0" strokeWidth={2} />
                                   <span>WFH</span>
                                 </>
                               ) : cell.mode === "WFH" ? (
                                 <>
-                                  <Home className="w-3 h-3 text-sky-600 shrink-0" strokeWidth={1.75} />
+                                  <Home className="w-3 h-3 shrink-0" strokeWidth={2} />
                                   <span>{cell.time}</span>
                                 </>
                               ) : (
-                                <>
-                                  <Building2 className="w-3 h-3 text-indigo-600 shrink-0" strokeWidth={1.75} />
-                                  <span>{cell.time}</span>
-                                </>
+                                <span>{cell.time}</span>
                               )}
                             </div>
                           ) : cell?.status === "holiday" ? (
@@ -918,86 +888,15 @@ const HistoryMatrix = ({ role = "admin" }) => {
 
           {/* Pagination Bar */}
           {totalRows > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-slate-50/50 px-4 py-2 text-xs">
-              <div className="flex items-center gap-3 text-slate-500">
-                <span className="inline-flex items-center gap-1.5 tabular-nums">
-                  <Users className="w-3.5 h-3.5 text-slate-400" strokeWidth={1.5} />
-                  <span>
-                    Showing <strong className="font-semibold text-slate-800">{startIdx + 1}–{Math.min(startIdx + pageSize, totalRows)}</strong> of{" "}
-                    <strong className="font-semibold text-slate-800">{totalRows}</strong>
-                    {!useServerPagination && matrixData && totalRows !== matrixData.length ? ` (${matrixData.length} total)` : ""}
-                  </span>
-                </span>
-
-                <div className="inline-flex items-center gap-1 border-l border-slate-200 pl-3">
-                  <span className="text-slate-400">Rows</span>
-                  {[10, 20, 50].map((sizeOption) => (
-                    <button
-                      key={sizeOption}
-                      type="button"
-                      onClick={() => setPageSize(sizeOption)}
-                      className={`h-6 min-w-7 px-1.5 rounded-md tabular-nums transition-colors cursor-pointer ${
-                        pageSize === sizeOption
-                          ? "bg-slate-900 text-white font-medium"
-                          : "text-slate-600 hover:bg-slate-200/70"
-                      }`}
-                    >
-                      {sizeOption}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {totalPages > 1 && (
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                    disabled={safePage === 1}
-                    className="h-7 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-600 font-medium hover:bg-slate-50 hover:text-slate-900 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
-                  >
-                    Previous
-                  </button>
-                  <div className="flex items-center gap-1">
-                    {Array.from({ length: totalPages }, (_, i) => i + 1)
-                      .filter((p) => p === 1 || p === totalPages || Math.abs(p - safePage) <= 1)
-                      .reduce((acc, p, idx, arr) => {
-                        if (idx > 0 && p - arr[idx - 1] > 1) acc.push("...");
-                        acc.push(p);
-                        return acc;
-                      }, [])
-                      .map((p, idx) =>
-                        p === "..." ? (
-                          <span key={`ellipsis-${idx}`} className="px-1 text-slate-400 tabular-nums">
-                            ...
-                          </span>
-                        ) : (
-                          <button
-                            key={p}
-                            type="button"
-                            onClick={() => setCurrentPage(p)}
-                            className={`h-7 min-w-7 px-2 rounded-lg border tabular-nums transition-colors cursor-pointer ${
-                              safePage === p
-                                ? "bg-indigo-600 border-indigo-600 text-white font-medium"
-                                : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-                            }`}
-                          >
-                            {p}
-                          </button>
-                        )
-                      )}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                    disabled={safePage === totalPages}
-                    className="h-7 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-600 font-medium hover:bg-slate-50 hover:text-slate-900 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
-                  >
-                    Next
-                  </button>
-                </div>
-              )}
-            </div>
+            <Pagination
+              page={safePage}
+              pageSize={pageSize}
+              total={totalRows}
+              onChange={setCurrentPage}
+              rowsPerPage={[10, 20, 50]}
+              onRowsPerPageChange={setPageSize}
+              className="border-t border-line bg-white"
+            />
           )}
           </>
         )}

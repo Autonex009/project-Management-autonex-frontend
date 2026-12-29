@@ -1,9 +1,11 @@
-import React, { Suspense, lazy } from "react";
+/* eslint-disable react/prop-types */
+import { Suspense, lazy } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Calendar, LayoutGrid, Clock, AlertCircle } from "lucide-react";
+import { CalendarCheck, LayoutGrid, Clock, AlertCircle } from "lucide-react";
 import { checkinApi } from "../../services/api";
 import OverviewTab from "./tabs/OverviewTab";
+import CardHead, { segmentItem, segmentTrack } from "./CardHead";
 
 // Code-split secondary tabs
 const TimingTab = lazy(() => import("./tabs/TimingTab"));
@@ -52,28 +54,11 @@ export default function CheckinPulseWidget({ className = "" }) {
   const attentionBadgeCount = overview?.attention_badge_count || 25;
 
   return (
-    <div
-      className={`flex flex-col justify-between rounded-2xl border border-stone-200 bg-white p-3.5 shadow-[0_1px_3px_rgba(28,25,23,0.05)] h-full ${className}`}
+    <section
+      className={`animate-rise flex h-full min-w-0 flex-col justify-between gap-2.5 rounded-[14px] border border-line bg-white p-[14px] text-ink ${className}`}
     >
-      {/* Header bar matching Encord Activity header */}
-      <div className="flex shrink-0 items-center justify-between gap-2 pb-1 border-b border-stone-100/60">
-        <div className="flex items-center gap-2">
-          {/* Styled Icon Tile with subtle rounding */}
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-blue-200/90 bg-blue-50/80 text-blue-600 shadow-2xs">
-            <Calendar className="h-3.5 w-3.5" />
-          </span>
-          <div>
-            <h3 className="text-[13.5px] font-bold text-slate-900 leading-tight">
-              Check-in summary
-            </h3>
-            <p className="text-[11px] text-slate-400 font-medium leading-tight">
-              Today
-            </p>
-          </div>
-        </div>
-
-        {/* Tab Switcher */}
-        <div className="flex items-center gap-0.5 rounded-lg bg-slate-100 p-0.5 border border-slate-200/70">
+      <CardHead icon={CalendarCheck} title="Check-in summary" subtitle="Today">
+        <div className={segmentTrack}>
           {TABS.map((t) => {
             const Icon = t.icon;
             const isActive = activeTab === t.key;
@@ -81,17 +66,14 @@ export default function CheckinPulseWidget({ className = "" }) {
               <button
                 key={t.key}
                 type="button"
+                aria-pressed={isActive}
                 onClick={() => handleTabChange(t.key)}
-                className={`flex items-center gap-1 rounded-md px-2 py-0.5 text-[10.5px] font-semibold transition-all cursor-pointer ${
-                  isActive
-                    ? "bg-white text-slate-900 shadow-2xs"
-                    : "text-slate-500 hover:text-slate-800"
-                }`}
+                className={segmentItem(isActive)}
               >
-                <Icon className={`h-3 w-3 ${isActive ? "text-slate-800" : "text-slate-400"}`} />
-                <span>{t.label}</span>
+                <Icon className="h-[11px] w-[11px] shrink-0" strokeWidth={2} aria-hidden="true" />
+                {t.label}
                 {t.key === "attention" && (
-                  <span className="ml-0.5 px-1.5 py-0.2 rounded-full bg-rose-600 text-white text-[9px] font-bold leading-tight">
+                  <span className="rounded-[7px] bg-[#C8263C] px-1.5 text-[10.5px] font-bold text-white">
                     {attentionBadgeCount}
                   </span>
                 )}
@@ -99,10 +81,10 @@ export default function CheckinPulseWidget({ className = "" }) {
             );
           })}
         </div>
-      </div>
+      </CardHead>
 
       {/* Tab Body */}
-      <div className="flex-1 flex flex-col justify-between pt-1">
+      <div className="flex flex-1 flex-col justify-between">
         {activeTab === "overview" && (
           <OverviewTab data={overview} loading={overviewLoading} />
         )}
@@ -119,6 +101,6 @@ export default function CheckinPulseWidget({ className = "" }) {
           </Suspense>
         )}
       </div>
-    </div>
+    </section>
   );
 }

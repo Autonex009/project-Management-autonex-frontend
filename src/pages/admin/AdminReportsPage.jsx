@@ -291,7 +291,7 @@ export default function AdminReportsPage() {
 
       {/* Stats Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6 mb-8">
-        <div className="bg-white p-6 rounded-2xl shadow-[0_1px_3px_rgba(0,0,0,0.04)] border border-slate-200/60">
+        <div className="bg-white p-6 rounded-2xl border border-slate-200/60">
           <div className="flex items-center gap-3 mb-2">
             <div className="p-2 bg-indigo-50 text-indigo-600 rounded-xl">
               <Users className="h-5 w-5" />
@@ -302,7 +302,7 @@ export default function AdminReportsPage() {
           </div>
           <p className="text-3xl font-bold text-slate-900">{reports.length}</p>
         </div>
-        <div className="bg-white p-6 rounded-2xl shadow-[0_1px_3px_rgba(0,0,0,0.04)] border border-slate-200/60">
+        <div className="bg-white p-6 rounded-2xl border border-slate-200/60">
           <div className="flex items-center gap-3 mb-2">
             <div className="p-2 bg-emerald-50 text-emerald-700 rounded-xl">
               <CheckCircle2 className="h-5 w-5" />
@@ -321,7 +321,7 @@ export default function AdminReportsPage() {
             %
           </p>
         </div>
-        <div className="bg-white p-6 rounded-2xl shadow-[0_1px_3px_rgba(0,0,0,0.04)] border border-slate-200/60">
+        <div className="bg-white p-6 rounded-2xl border border-slate-200/60">
           <div className="flex items-center gap-3 mb-2">
             <div className="p-2 bg-amber-50 text-amber-700 rounded-xl">
               <TrendingUp className="h-5 w-5" />
@@ -343,7 +343,7 @@ export default function AdminReportsPage() {
       </div>
 
       {/* Data Table */}
-      <div className="bg-white rounded-2xl shadow-[0_1px_3px_rgba(0,0,0,0.04)] border border-slate-200/60 overflow-hidden">
+      <div className="bg-white rounded-2xl border border-slate-200/60 overflow-hidden">
         <div className="p-4 sm:p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-slate-50/50">
           <SearchBar
             placeholder="Search candidate..."

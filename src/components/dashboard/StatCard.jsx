@@ -160,7 +160,7 @@ const StatCard = ({
 
   const chevron = hasBreakdown && (
     <ChevronDown
-      className={`ml-auto h-3.5 w-3.5 shrink-0 text-slate-300 transition-[transform,color] duration-150 group-hover:text-slate-400 ${open ? "rotate-180 text-slate-400" : ""
+      className={`ml-auto h-3.5 w-3.5 shrink-0 text-slate-400 transition-[transform,color] duration-150 group-hover:text-slate-400 ${open ? "rotate-180 text-slate-400" : ""
         }`}
     />
   );
@@ -206,7 +206,7 @@ const StatCard = ({
       role={interactive ? "button" : undefined}
       tabIndex={interactive ? 0 : undefined}
       aria-expanded={hasBreakdown ? open : undefined}
-      className={`group relative rounded-xl border bg-white flex flex-col h-full ${inline ? "px-3.5 py-3" : compact ? "px-3 py-2.5" : "p-3"} shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 ${pinned ? "border-stone-300" : "border-stone-200 hover:border-stone-300"
+      className={`group relative rounded-xl border bg-white flex flex-col h-full ${inline ? "px-3.5 py-3" : compact ? "px-3 py-2.5" : "p-3"} transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 ${pinned ? "border-stone-300" : "border-stone-200 hover:border-stone-300"
         } ${interactive ? "cursor-pointer" : ""} ${className}`}
     >
       {inline ? (
@@ -288,7 +288,7 @@ const StatCard = ({
             role="dialog"
             aria-label={`${title} breakdown`}
             onClick={(e) => e.stopPropagation()}
-            className={`w-[17rem] overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04),0_2px_6px_-2px_rgba(15,23,42,0.06),0_12px_28px_-8px_rgba(15,23,42,0.14)] ring-1 ring-slate-900/[0.03] transition-[opacity,transform] duration-150 ease-out ${above ? "origin-bottom" : "origin-top"
+            className={`w-[17rem] overflow-hidden rounded-xl border border-slate-200/80 bg-white ring-1 ring-slate-900/[0.03] transition-[opacity,transform] duration-150 ease-out ${above ? "origin-bottom" : "origin-top"
               } ${open ? "translate-y-0 scale-100 opacity-100" : `${above ? "translate-y-1" : "-translate-y-1"} scale-[0.97] opacity-0`}`}
           >
             <div className="flex items-baseline justify-between gap-2 px-3 pb-2 pt-2.5">
@@ -303,7 +303,7 @@ const StatCard = ({
             {tabs.length > 1 && (
               <div
                 role="tablist"
-                className="mx-1.5 mb-1 flex items-center gap-0.5 rounded-lg bg-slate-100/80 p-0.5"
+                className="seg seg-sm mx-1.5 mb-1 flex items-center gap-0.5 bg-slate-100/80"
               >
                 {tabs.map((tab, i) => (
                   <button

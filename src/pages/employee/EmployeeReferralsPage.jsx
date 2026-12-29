@@ -1,25 +1,26 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { referralApi } from "../../services/api";
-import Spinner from "../../components/ui/LoadingSpinner";
 import Button from "../../components/ui/Button";
 import toast from "react-hot-toast";
 import StatusBadge from "../../components/referrals/StatusBadge";
 import {
+  Users,
   Users2,
+  UserPlus,
   Plus,
   Trash2,
   Clock,
   Search,
   Briefcase,
   CheckCircle2,
-  XCircle,
   ChevronDown,
   ChevronUp,
   Linkedin,
   Phone,
   Mail,
-  Link2,
+  Download,
+  Send,
 } from "lucide-react";
 import Dropdown from "../../components/ui/Dropdown";
 import Modal from "../../components/ui/Modal";
@@ -67,15 +68,39 @@ const emptyForm = {
   note: "",
 };
 
+const HOW_IT_WORKS_STEPS = [
+  {
+    step: 1,
+    icon: UserPlus,
+    boxCls: "bg-indigo-50 text-brand",
+    title: "Share their details",
+    description: "It needs a name, an email and a position",
+  },
+  {
+    step: 2,
+    icon: Users,
+    boxCls: "bg-amber-50 text-amber-600",
+    title: "The hiring team reviews",
+    description: "They may set up an interview",
+  },
+  {
+    step: 3,
+    icon: CheckCircle2,
+    boxCls: "bg-emerald-50 text-emerald-600",
+    title: "You see the result",
+    description: "The status updates on this page",
+  },
+];
+
 const EmployeeReferralsPage = () => {
   const queryClient = useQueryClient();
-  const user = JSON.parse(localStorage.getItem("user") || "{}");
 
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(emptyForm);
   const [errors, setErrors] = useState({});
   const [expandedId, setExpandedId] = useState(null);
   const [deleteConfirm, setDeleteConfirm] = useState(null);
+  const [searchQuery, setSearchQuery] = useState("");
 
   const { data: referrals = [], isLoading } = useQuery({
     queryKey: ["referrals", "mine"],
@@ -134,28 +159,106 @@ const EmployeeReferralsPage = () => {
     setForm((prev) => ({ ...prev, [name]: value }));
 
   const inputCls = (name) =>
-    `w-full rounded-xl border px-3 py-2.5 text-sm outline-none transition-all ${
+    `w-full h-[38px] rounded-control border px-3 text-[13px] bg-white text-ink outline-none transition-all ${
       errors[name]
-        ? "border-red-300 focus:ring-2 focus:ring-red-100"
-        : "border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+        ? "border-rose-300 focus:ring-2 focus:ring-rose-100"
+        : "border-line focus:border-brand focus:ring-2 focus:ring-brand/15"
     }`;
+
+  const filteredReferrals = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return referrals;
+    return referrals.filter((r) =>
+      [
+        r.candidate_name,
+        r.candidate_email,
+        r.position_applied,
+        r.department,
+        r.status,
+      ]
+        .filter(Boolean)
+        .some((v) => String(v).toLowerCase().includes(q))
+    );
+  }, [referrals, searchQuery]);
+
+  const handleExportCsv = () => {
+    if (!referrals.length) {
+      toast("No referrals to export yet");
+      return;
+    }
+    const headers = [
+      "Candidate Name",
+      "Email",
+      "Phone",
+      "Position",
+      "Department",
+      "Relationship",
+      "Status",
+      "Created At",
+    ];
+    const escape = (val) =>
+      `"${String(val ?? "").replace(/"/g, '""')}"`;
+    const rows = referrals.map((r) => [
+      r.candidate_name,
+      r.candidate_email,
+      r.candidate_phone,
+      r.position_applied,
+      r.department,
+      r.relationship,
+      r.status,
+      r.created_at,
+    ]);
+    const csv = [headers.map(escape).join(","), ...rows.map((row) => row.map(escape).join(","))].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "my-referrals.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const openModal = () => {
+    setShowForm(true);
+    setErrors({});
+  };
 
   const pendingCount = referrals.filter((r) => r.status === "pending").length;
   const hiredCount = referrals.filter((r) => r.status === "hired").length;
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex justify-end mb-8 gap-4">
-        <Button
-          variant="success"
-          onClick={() => {
-            setShowForm(true);
-            setErrors({});
-          }}
+    <div className="space-y-4">
+      {/* Top Action Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 flex-wrap flex-1 min-w-0">
+          <div className="relative w-full sm:w-64">
+            <Search className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search my referrals..."
+              className="w-full h-9 pl-9 pr-3 rounded-control border border-line bg-white text-[13px] text-ink placeholder:text-muted focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/15 transition-all"
+            />
+          </div>
+          <Button
+            variant="primary"
+            onClick={openModal}
+            className="h-9 px-3.5 text-[13px] rounded-control"
+          >
+            <Plus className="w-4 h-4" /> Refer someone
+          </Button>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleExportCsv}
+          title="Export referrals"
+          aria-label="Export referrals"
+          className="w-9 h-9 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 flex items-center justify-center transition-colors shrink-0"
         >
-          <Plus className="w-4 h-4" /> Refer Someone
-        </Button>
+          <Download className="w-4 h-4" />
+        </button>
       </div>
 
       {/* Stats */}
@@ -182,33 +285,57 @@ const EmployeeReferralsPage = () => {
         </div>
       )}
 
-      {/* Referral list */}
-      <div className="bg-white rounded-2xl border border-slate-200/60 shadow-sm overflow-hidden">
+      {/* Referral list / Empty State */}
+      <div className="bg-white rounded-2xl border border-line overflow-hidden">
         {isLoading ? (
-          <div className="flex items-center justify-center py-16 text-slate-400 text-sm">
+          <div className="flex items-center justify-center py-20 text-muted text-sm">
             Loading...
           </div>
         ) : referrals.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-16 text-slate-400">
-            <Users2 className="w-10 h-10 mb-3 text-slate-300" />
-            <p className="font-medium text-slate-500">No referrals yet</p>
-            <p className="text-sm mt-1">
-              Know someone who'd be a great fit? Refer them!
+          <div className="flex flex-col items-center justify-center text-center py-16 px-6">
+            <h2 className="text-[18px] font-bold text-ink">
+              Know someone who would be a great fit?
+            </h2>
+            <p className="text-[13px] text-muted mt-1">
+              You have no referrals yet. Here is how it works.
             </p>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-8 max-w-2xl w-full mt-9">
+              {HOW_IT_WORKS_STEPS.map(({ step, icon: StepIcon, boxCls, title, description }) => (
+                <div key={step} className="flex flex-col items-center text-center">
+                  <div className={`relative w-12 h-12 rounded-xl flex items-center justify-center ${boxCls}`}>
+                    <StepIcon className="w-5 h-5" />
+                    <span className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-brand text-white text-[11px] font-bold flex items-center justify-center shadow-xs">
+                      {step}
+                    </span>
+                  </div>
+                  <p className="text-[13px] font-bold text-ink mt-3.5">{title}</p>
+                  <p className="text-[12px] text-muted mt-1 leading-snug max-w-[190px]">
+                    {description}
+                  </p>
+                </div>
+              ))}
+            </div>
+
             <Button
-              variant="success"
-              onClick={() => {
-                setShowForm(true);
-                setErrors({});
-              }}
-              className="mt-4"
+              variant="primary"
+              onClick={openModal}
+              className="mt-8 h-10 px-5 text-[13px] rounded-control"
             >
-              <Plus className="w-4 h-4" /> Submit your first referral
+              <Plus className="w-4 h-4" /> Send my first referral
             </Button>
+          </div>
+        ) : filteredReferrals.length === 0 ? (
+          <div className="flex flex-col items-center justify-center text-center py-14 px-6 text-muted">
+            <Search className="w-8 h-8 mb-2.5 text-faint" />
+            <p className="text-sm font-semibold text-ink">No matching referrals</p>
+            <p className="text-xs text-muted mt-1">
+              Try a different name, email, position, or status.
+            </p>
           </div>
         ) : (
           <div className="divide-y divide-slate-100">
-            {referrals.map((ref) => {
+            {filteredReferrals.map((ref) => {
               const isExpanded = expandedId === ref.id;
               return (
                 <div
@@ -217,14 +344,14 @@ const EmployeeReferralsPage = () => {
                 >
                   <div className="px-6 py-4 flex items-center justify-between gap-4">
                     <div className="flex items-center gap-4 min-w-0 flex-1">
-                      <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-100 to-emerald-50 flex items-center justify-center shrink-0">
-                        <span className="text-sm font-bold text-emerald-700">
+                      <div className="w-10 h-10 rounded-xl bg-indigo-50 text-brand flex items-center justify-center shrink-0">
+                        <span className="text-sm font-bold">
                           {(ref.candidate_name || "?").charAt(0).toUpperCase()}
                         </span>
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <p className="font-semibold text-slate-800">
+                          <p className="font-semibold text-ink">
                             {ref.candidate_name}
                           </p>
                           <StatusBadge status={ref.status} />
@@ -255,6 +382,7 @@ const EmployeeReferralsPage = () => {
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <button
+                        type="button"
                         onClick={() =>
                           setExpandedId(isExpanded ? null : ref.id)
                         }
@@ -268,6 +396,7 @@ const EmployeeReferralsPage = () => {
                       </button>
                       {ref.status === "pending" && (
                         <button
+                          type="button"
                           onClick={() => setDeleteConfirm(ref)}
                           className="p-2 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
                           title="Withdraw referral"
@@ -301,7 +430,7 @@ const EmployeeReferralsPage = () => {
                               href={ref.candidate_linkedin}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="flex items-center gap-1 text-blue-600 hover:underline"
+                              className="flex items-center gap-1 text-brand hover:underline"
                             >
                               <Linkedin className="w-3.5 h-3.5" />
                               View Profile
@@ -351,64 +480,74 @@ const EmployeeReferralsPage = () => {
       {/* Submit referral modal */}
       <Modal isOpen={showForm} onClose={() => setShowForm(false)} size="lg">
         <Modal.Header onClose={() => setShowForm(false)}>
-          <h3 className="font-bold text-lg text-slate-800">
-            Refer a Candidate
-          </h3>
-          <p className="text-sm text-slate-500 mt-0.5">
-            Fill in the candidate's details below
-          </p>
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-brand text-white flex items-center justify-center shrink-0">
+              <UserPlus className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="text-[15px] font-bold text-ink leading-tight">
+                Refer someone
+              </h3>
+              <p className="text-xs text-muted mt-0.5">
+                Fields with <span className="text-rose-500 font-semibold">*</span> are needed
+              </p>
+            </div>
+          </div>
         </Modal.Header>
 
         <form onSubmit={handleSubmit} className="flex-1 flex flex-col min-h-0">
           <Modal.Body className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">
-                  Candidate Name <span className="text-red-500">*</span>
+                <label className="block text-[12.5px] font-semibold text-ink mb-1.5">
+                  Full name <span className="text-rose-500">*</span>
                 </label>
                 <input
                   value={form.candidate_name}
                   onChange={(e) => field("candidate_name", e.target.value)}
-                  placeholder="Full name"
+                  placeholder="Candidate name"
                   className={inputCls("candidate_name")}
                 />
                 {errors.candidate_name && (
-                  <p className="mt-1 text-xs text-red-500">
+                  <p className="mt-1 text-xs text-rose-500">
                     {errors.candidate_name}
                   </p>
                 )}
               </div>
+
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">
-                  Email <span className="text-red-500">*</span>
+                <label className="block text-[12.5px] font-semibold text-ink mb-1.5">
+                  Email <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="email"
                   value={form.candidate_email}
                   onChange={(e) => field("candidate_email", e.target.value)}
-                  placeholder="candidate@email.com"
+                  placeholder="candidate@example.com"
                   className={inputCls("candidate_email")}
                 />
                 {errors.candidate_email && (
-                  <p className="mt-1 text-xs text-red-500">
+                  <p className="mt-1 text-xs text-rose-500">
                     {errors.candidate_email}
                   </p>
                 )}
               </div>
+
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">
+                <label className="block text-[12.5px] font-semibold text-ink mb-1.5">
                   Phone
                 </label>
                 <input
                   value={form.candidate_phone}
                   onChange={(e) => field("candidate_phone", e.target.value)}
-                  placeholder="+91 98765 43210"
+                  placeholder="+91 00000 00000"
                   className={inputCls("candidate_phone")}
                 />
               </div>
+
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">
-                  LinkedIn URL
+                <label className="block text-[12.5px] font-semibold text-ink mb-1.5">
+                  LinkedIn link
                 </label>
                 <input
                   value={form.candidate_linkedin}
@@ -417,9 +556,10 @@ const EmployeeReferralsPage = () => {
                   className={inputCls("candidate_linkedin")}
                 />
               </div>
+
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">
-                  Position <span className="text-red-500">*</span>
+                <label className="block text-[12.5px] font-semibold text-ink mb-1.5">
+                  Position <span className="text-rose-500">*</span>
                 </label>
                 <Dropdown
                   options={[
@@ -431,13 +571,14 @@ const EmployeeReferralsPage = () => {
                   className="w-full"
                 />
                 {errors.position_applied && (
-                  <p className="mt-1 text-xs text-red-500">
+                  <p className="mt-1 text-xs text-rose-500">
                     {errors.position_applied}
                   </p>
                 )}
               </div>
+
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">
+                <label className="block text-[12.5px] font-semibold text-ink mb-1.5">
                   Department
                 </label>
                 <Dropdown
@@ -450,13 +591,14 @@ const EmployeeReferralsPage = () => {
                   className="w-full"
                 />
               </div>
+
               <div className="sm:col-span-2">
-                <label className="block text-sm font-medium text-slate-700 mb-1">
-                  Your Relationship <span className="text-red-500">*</span>
+                <label className="block text-[12.5px] font-semibold text-ink mb-1.5">
+                  How do you know them? <span className="text-rose-500">*</span>
                 </label>
                 <Dropdown
                   options={[
-                    { value: "", label: "How do you know this person?" },
+                    { value: "", label: "Select relationship" },
                     ...RELATIONSHIPS.map((r) => ({ value: r, label: r })),
                   ]}
                   value={form.relationship}
@@ -464,22 +606,23 @@ const EmployeeReferralsPage = () => {
                   className="w-full"
                 />
                 {errors.relationship && (
-                  <p className="mt-1 text-xs text-red-500">
+                  <p className="mt-1 text-xs text-rose-500">
                     {errors.relationship}
                   </p>
                 )}
               </div>
+
               <div className="sm:col-span-2">
-                <label className="block text-sm font-medium text-slate-700 mb-1">
+                <label className="block text-[12.5px] font-semibold text-ink mb-1.5">
                   Why are you recommending them?{" "}
-                  <span className="text-slate-400 font-normal">(optional)</span>
+                  <span className="text-muted font-normal">(optional)</span>
                 </label>
                 <textarea
                   value={form.note}
                   onChange={(e) => field("note", e.target.value)}
-                  placeholder="Share anything that would help the hiring team..."
+                  placeholder="Anything that would help the hiring team"
                   rows={3}
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none transition-all focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 resize-none"
+                  className="w-full rounded-lg border border-line px-3 py-2.5 text-[13px] bg-white text-ink outline-none transition-all focus:border-brand focus:ring-2 focus:ring-brand/15 resize-y min-h-[82px]"
                 />
               </div>
             </div>
@@ -494,11 +637,15 @@ const EmployeeReferralsPage = () => {
             </Button>
             <Button
               type="submit"
-              variant="success"
+              variant="primary"
               disabled={createMutation.isPending}
               isLoading={createMutation.isPending}
             >
-              {!createMutation.isPending && "Submit Referral"}
+              {!createMutation.isPending && (
+                <>
+                  Send referral <Send className="w-3.5 h-3.5" />
+                </>
+              )}
             </Button>
           </Modal.Footer>
         </form>
@@ -508,12 +655,12 @@ const EmployeeReferralsPage = () => {
       {deleteConfirm && (
         <Modal isOpen onClose={() => setDeleteConfirm(null)} size="sm">
           <Modal.Body>
-            <h3 className="font-semibold text-slate-800 mb-2">
+            <h3 className="font-semibold text-ink mb-2">
               Withdraw Referral?
             </h3>
-            <p className="text-sm text-slate-500">
+            <p className="text-sm text-muted">
               This will remove your referral for{" "}
-              <strong>{deleteConfirm.candidate_name}</strong>. This action
+              <strong className="text-ink">{deleteConfirm.candidate_name}</strong>. This action
               cannot be undone.
             </p>
           </Modal.Body>

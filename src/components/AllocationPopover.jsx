@@ -1,3 +1,4 @@
+/* eslint-disable react/prop-types */
 import React, {
   useState,
   useRef,
@@ -8,15 +9,9 @@ import { createPortal } from "react-dom";
 import UserAvatar from "./ui/UserAvatar";
 import Button from "./ui/Button";
 import { formatDisplayName } from "../utils/displayName";
-import {
-  UserPlus,
-  Users,
-  Mail,
-  ArrowRight,
-  Home,
-  Building2,
-  UserX,
-} from "lucide-react";
+import Badge from "./ui/Badge";
+import IconTile from "./ui/IconTile";
+import { UserPlus, Users, UserX, X } from "lucide-react";
 import {
   buildEmployeeIndex,
   isStaleAllocation,
@@ -24,56 +19,42 @@ import {
 } from "../utils/workforce";
 import { usePopoverPosition } from "./usePopoverPosition";
 
-const POPOVER_WIDTH = 320;
+const POPOVER_WIDTH = 312;
 
-// Stable color palette for avatars based on the employee name
-const AVATAR_PALETTE = [
-  "from-indigo-500 to-violet-500",
-  "from-emerald-500 to-teal-500",
-  "from-amber-500 to-orange-500",
-  "from-rose-500 to-pink-500",
-  "from-sky-500 to-blue-500",
-  "from-fuchsia-500 to-purple-500",
-  "from-lime-500 to-green-500",
-  "from-cyan-500 to-sky-500",
-];
-
-const hashString = (str = "") => {
-  let h = 0;
-  for (let i = 0; i < str.length; i++) {
-    h = (h << 5) - h + str.charCodeAt(i);
-    h |= 0;
-  }
-  return Math.abs(h);
-};
-
-const getInitials = (name = "") => {
-  const parts = name.trim().split(/\s+/);
-  if (parts.length === 0 || !parts[0]) return "?";
-  if (parts.length === 1) return parts[0].charAt(0).toUpperCase();
-  return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
-};
-
-const Avatar = ({ name, src, muted }) => {
-  const gradient =
-    AVATAR_PALETTE[hashString(name || "") % AVATAR_PALETTE.length];
-  if (muted) {
-    return (
-      <div className="w-9 h-9 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center shadow-sm ring-2 ring-white shrink-0">
-        <UserX className="w-4 h-4" />
-      </div>
-    );
-  }
-  return (
-    <UserAvatar
-      src={src}
-      name={name}
-      size="md"
-      className="w-9 h-9 shadow-sm ring-2 ring-white shrink-0"
-      fallbackClassName={`w-9 h-9 bg-gradient-to-br ${gradient} text-white text-xs font-semibold shadow-sm ring-2 ring-white shrink-0`}
-    />
+const Avatar = ({ name, src, muted }) =>
+  muted ? (
+    <span className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-full border border-rose-200 bg-rose-50 text-[#A3142D]">
+      <UserX className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+    </span>
+  ) : (
+    <UserAvatar ring src={src} name={name || "?"} size="h-[34px] w-[34px] text-[10.5px]" />
   );
-};
+
+const Place = ({ at }) =>
+  at === "WFH" ? (
+    <Badge tone="violet" shape="tag" className="!text-[10.5px]" title="Working from home today">Home</Badge>
+  ) : (
+    <Badge tone="brand" shape="tag" className="!text-[10.5px]" title="Working from office today">Office</Badge>
+  );
+
+/** One person in the list. */
+const Person = ({ name, fullName, src, detail, gone = false, tags, right }) => (
+  <li className="flex items-center gap-2.5 border-b border-line-faint py-2 last:border-b-0">
+    <Avatar name={name} src={src} muted={gone} />
+    <div className="min-w-0 flex-1 leading-[1.35]">
+      <div className="flex min-w-0 items-center gap-1.5">
+        <span title={fullName} className={`truncate text-[12px] font-semibold ${gone ? "text-[#A3142D]" : "text-ink"}`}>
+          {name}
+        </span>
+        {tags}
+      </div>
+      <p className="truncate text-[12px] text-muted" title={detail}>{detail}</p>
+    </div>
+    <div className="flex shrink-0 items-center gap-2">{right}</div>
+  </li>
+);
+
+const Note = ({ children }) => <p className="py-6 text-center text-[12px] text-muted">{children}</p>;
 
 const AllocationPopover = ({
   project,
@@ -84,6 +65,7 @@ const AllocationPopover = ({
   // exists under GET /employees?status=archived, so read the name from there.
   formerEmployees = [],
   onOpenAllocations,
+  onAdd, // where "Add employee" goes, when that differs from onOpenAllocations
   badgeContent,
   triggerClassName,
   onLeaveEmployeeIds = new Set(),
@@ -109,7 +91,7 @@ const AllocationPopover = ({
     popoverRef,
     scheduleClose,
     cancelClose,
-  } = usePopoverPosition({ deps: [/* recomputed below once list exists */] });
+  } = usePopoverPosition({ width: POPOVER_WIDTH, deps: [detailData] });
 
   // Fetch allocation detail on open. Guarded so a fast close/unmount while the
   // request is in flight can't set state on a component that's gone —
@@ -135,6 +117,11 @@ const AllocationPopover = ({
       cancelled = true;
     };
   }, [open, fetchDetail, detailData]);
+
+  // Ask again next time, so the list follows changes made in Manage team.
+  useEffect(() => {
+    if (!open) setDetailData(null);
+  }, [open]);
 
   const employeeIndex = useMemo(
     () => buildEmployeeIndex(employees),
@@ -294,7 +281,7 @@ const AllocationPopover = ({
       ...activeRows,
       ...rows.filter((r) => r.isStale),
     ];
-  }, [allocations, employeeIndex, formerIndex, project, pmIds, leadIds]);
+  }, [allocations, employeeIndex, formerIndex, project, pmIds, leadIds, detailData, fetchDetail]);
 
   const staleCount = list.filter((r) => r.isStale).length;
   // PEOPLE, not rows. This badge sits right next to the page's assigned/required
@@ -309,7 +296,7 @@ const AllocationPopover = ({
   const handleAdd = (e) => {
     e.stopPropagation();
     setOpen(false);
-    if (onOpenAllocations) onOpenAllocations();
+    (onAdd || onOpenAllocations)?.();
   };
 
   const popover = open
@@ -318,300 +305,144 @@ const AllocationPopover = ({
         ref={popoverRef}
         onMouseEnter={cancelClose}
         onMouseLeave={scheduleClose}
-        className="z-[100]"
+        className="fixed z-[100] flex max-h-[calc(100vh-24px)] max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-[13px] border border-line bg-white text-ink shadow-pop"
         style={{
-          position: "fixed",
           top: position.top,
           left: position.left,
           width: POPOVER_WIDTH,
           animation: "allocPopoverIn 140ms ease-out",
         }}
         role="dialog"
+        aria-label={`${tempOnly ? "Temporary today" : "Allocated"}: ${project?.name || "Project"}`}
       >
-        {/* Arrow */}
-        {position.placement === "bottom" ? (
-          <div
-            className="absolute -top-1.5 w-3 h-3 bg-white border-l border-t border-slate-200 rotate-45"
-            style={{ left: position.arrowLeft - 6 }}
-          />
-        ) : (
-          <div
-            className="absolute -bottom-1.5 w-3 h-3 bg-white border-r border-b border-slate-200 rotate-45"
-            style={{ left: position.arrowLeft - 6 }}
-          />
-        )}
-
-        <div className="relative bg-white border border-slate-200 rounded-2xl shadow-2xl ring-1 ring-slate-900/5 overflow-hidden">
-{/* Header */}
-          <div className="px-4 py-3 bg-gradient-to-r from-slate-50 to-white border-b border-slate-100 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 min-w-0">
-              <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-                <Users className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <div className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
-                  {tempOnly ? "Temp Allocation" : "Allocated"}
-                </div>
-                <div className="text-sm font-semibold text-slate-800 truncate">
-                  {project?.name || "Project"}
-                </div>
-              </div>
-            </div>
-            <div className="flex items-center gap-1.5 shrink-0">
-              {staleCount > 0 && (
-                <span
-                  className="inline-flex items-center gap-1 h-7 px-2 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200"
-                  title={`${staleCount} allocation${staleCount === 1 ? "" : "s"} belong to people no longer on the roster and are not counted`}
-                >
-                  <UserX className="w-3 h-3" />
-                  {staleCount} stale
-                </span>
-              )}
-              <span className="inline-flex items-center justify-center min-w-[28px] h-7 px-2 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                {tempOnly ? tempRoster.length : liveCount}
-              </span>
-            </div>
+        <div className="flex shrink-0 items-center gap-2.5 border-b border-line bg-surface px-[13px] py-[11px]">
+          <IconTile icon={Users} />
+          <div className="min-w-0 flex-1 leading-[1.3]">
+            <p className="text-[12px] text-muted">{tempOnly ? "Temporary today" : "Allocated"}</p>
+            <p className="truncate text-[13.5px] font-semibold">{project?.name || "Project"}</p>
           </div>
+          <strong className="min-w-[26px] rounded-full bg-brand px-[7px] py-[3px] text-center text-[12px] font-bold text-white">
+            {tempOnly ? tempRoster.length : isLoadingDetail ? "..." : liveCount}
+          </strong>
+          <button
+            type="button"
+            aria-label="Close"
+            onClick={() => setOpen(false)}
+            className="grid h-[27px] w-[27px] shrink-0 cursor-pointer place-items-center rounded-md hover:bg-surface-head"
+          >
+            <X className="h-[14px] w-[14px]" strokeWidth={2} aria-hidden="true" />
+          </button>
+        </div>
 
-          {/* Body */}
-          <div className="max-h-[320px] overflow-y-auto">
-              {!tempOnly && (
-<>
-{isLoadingDetail ? (
-              <div className="px-3 py-6 text-center text-sm text-slate-400">
-                Loading allocations...
-              </div>
+        <div className="max-h-[264px] min-h-0 overflow-y-auto px-[13px] py-[3px]">
+          {!tempOnly &&
+            (isLoadingDetail || (fetchDetail && !detailData && list.length === 0) ? (
+              <Note>Loading the team...</Note>
             ) : list.length === 0 ? (
-              <div className="px-3 py-6 text-center">
-                <p className="text-sm font-medium text-slate-500">
-                  No one is allocated to this project
-                </p>
-                <p className="mt-1 text-xs text-slate-400">
-                  Click Add Employee to get started
-                </p>
-              </div>
+              <Note>No one is allocated to this project yet</Note>
             ) : (
-              <ul className="py-1.5 divide-y divide-slate-50">
-                {list.map((row) => {
-                  const { key, alloc, emp, former, isStale, rowsForPerson } =
-                    row;
+              <ul>
+                {list.map(({ key, alloc, emp, former, isStale, rowsForPerson }) => {
                   // Name a stale row from the archived roster first, then the
-                  // name the allocations payload carries, then its employee id
-                  // — anything that identifies WHICH row to delete.
-                  const rawName = isStale
-                    ? former?.name || staleAllocationName(alloc)
-                    : emp.name;
-                  const name = formatDisplayName(rawName);
-                  const formerDetail =
-                    former?.email || former?.designation || former?.role;
-                  const role =
-                    emp?.designation || emp?.role || emp?.job_title;
+                  // name the allocations payload carries, then its employee id.
+                  const rawName = isStale ? former?.name || staleAllocationName(alloc) : emp.name;
                   const isOnLeave = emp?.isOnLeave || (emp && onLeaveEmployeeIds?.has?.(emp.id));
                   const location = emp?.location || (emp ? locationByEmployeeId?.get?.(emp.id) : undefined);
                   return (
-                    <li
+                    <Person
                       key={key}
-                      className={`flex items-center gap-3 px-3 py-2 transition-colors ${isStale
-                        ? "bg-rose-50/60 hover:bg-rose-50"
-                        : "hover:bg-slate-50"
-                        }`}
-                    >
-                      <Avatar
-                        name={name}
-                        src={emp?.avatar_url}
-                        muted={isStale}
-                      />
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-1.5 min-w-0">
+                      name={formatDisplayName(rawName)}
+                      fullName={rawName}
+                      src={emp?.avatar_url}
+                      gone={isStale}
+                      detail={
+                        isStale
+                          ? "Left the company, please remove"
+                          : emp?.designation || emp?.role || emp?.job_title || emp?.email || "No details"
+                      }
+                      tags={
+                        rowsForPerson > 1 && (
                           <span
-                            title={rawName}
-                            className={`text-sm truncate ${isStale
-                              ? "font-medium text-rose-700"
-                              : "font-medium text-slate-800"
-                              }`}
+                            className="shrink-0 text-[10.5px] font-semibold text-[#8F5200]"
+                            title={`Has ${rowsForPerson} allocations on this project, counted once`}
                           >
-                            {name}
+                            x{rowsForPerson}
                           </span>
-                          {isStale ? (
-                            <span
-                              className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700 shrink-0"
-                              title={
-                                former
-                                  ? "Archived employee — not counted towards manpower"
-                                  : "Employee record no longer exists — not counted towards manpower"
-                              }
-                            >
-                              {former ? "Archived" : "Removed"}
-                            </span>
-                          ) : isOnLeave ? (
-                            <span
-                              className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 shrink-0"
-                              title="On approved leave today"
-                            >
-                              <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-                              On leave
-                            </span>
-                          ) : null}
-                          {rowsForPerson > 1 && (
-                            <span
-                              className="inline-flex items-center rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 shrink-0"
-                              title={`Holds ${rowsForPerson} allocations on this project — counted once`}
-                            >
-                              ×{rowsForPerson}
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-xs text-slate-400 truncate flex items-center gap-1">
-                          {isStale ? (
-                            <span className="truncate italic text-rose-500/80">
-                              {formerDetail
-                                ? `${formerDetail} · remove this allocation`
-                                : "No longer on the roster — remove this allocation"}
-                            </span>
-                          ) : role ? (
-                            <span className="truncate">{role}</span>
-                          ) : emp?.email ? (
-                            <>
-                              <Mail className="w-3 h-3 shrink-0" />
-                              <span className="truncate">{emp.email}</span>
-                            </>
-                          ) : (
-                            <span className="italic text-slate-300">
-                              No details
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-1.5 shrink-0 ml-auto pl-2">
-                        {!isStale && !isOnLeave && location === "WFH" && (
-                          <span
-                            className="inline-flex items-center gap-1 rounded-full bg-violet-50 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700 shrink-0"
-                            title="Working from home today"
-                          >
-                            <Home className="w-3 h-3" />
-                            WFH
-                          </span>
-                        )}
-                        {!isStale && !isOnLeave && location === "WFO" && (
-                          <span
-                            className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 shrink-0"
-                            title="Working from office today"
-                          >
-                            <Building2 className="w-3 h-3" />
-                            WFO
-                          </span>
-                        )}
-                        {alloc?.total_daily_hours && !isStale ? (
-                          <span className="text-[11px] font-semibold text-slate-500 bg-slate-100 rounded px-1.5 py-0.5 shrink-0">
-                            {alloc.total_daily_hours}h
-                          </span>
-                        ) : null}
-                      </div>
-                    </li>
+                        )
+                      }
+                      right={
+                        isStale ? (
+                          <Badge tone="red" shape="tag" className="!text-[10.5px]">{former ? "Archived" : "Removed"}</Badge>
+                        ) : (
+                          <>
+                            {isOnLeave ? (
+                              <Badge tone="amber" shape="tag" className="!text-[10.5px]" title="On approved leave today">On leave</Badge>
+                            ) : (
+                              location && <Place at={location} />
+                            )}
+                            {alloc?.total_daily_hours ? (
+                              <span className="text-[10.5px] font-semibold text-muted" title="Hours a day on this project">
+                                {alloc.total_daily_hours}h
+                              </span>
+                            ) : null}
+                          </>
+                        )
+                      }
+                    />
                   );
                 })}
               </ul>
-            )}
-            
+            ))}
 
-</>
-            )}
+          {tempOnly && tempRoster.length === 0 && <Note>No temporary people today</Note>}
 
-              {tempOnly && (!tempRoster || tempRoster.length === 0) && (
-                <div className="px-3 py-6 text-center">
-                  <p className="text-sm font-medium text-slate-500">
-                    No temp allocations today
-                  </p>
-                </div>
+          {(tempOnly || showTempRoster) && tempRoster.length > 0 && (
+            <>
+              {!tempOnly && (
+                <h4 className="-mx-[13px] border-y border-line bg-surface-head px-[13px] py-1.5 text-[12px] font-semibold">
+                  Temporary today
+                </h4>
               )}
-
-              {(tempOnly || showTempRoster) && tempRoster && tempRoster.length > 0 && (
-              <div className={!tempOnly ? "border-t border-slate-100" : ""}>
-                {!tempOnly && (
-                  <div className="px-3 py-2 bg-amber-50/50 border-b border-amber-100/50">
-                    <h4 className="text-[11px] font-bold text-amber-800 uppercase tracking-wider">
-                      Today's Temp Project Allocation Status
-                    </h4>
-                  </div>
-                )}
-                <ul className="py-1.5 divide-y divide-slate-50">
-                                    {tempRoster.map((temp, idx) => {
-                      const isArchivedOrUnknown = temp.name === "Unknown" || temp.designation === "Archived Worker";
-                      return (
-                    <li
+              <ul>
+                {tempRoster.map((temp, idx) => {
+                  const gone = temp.name === "Unknown" || temp.designation === "Archived Worker";
+                  return (
+                    <Person
                       key={`temp-${idx}`}
-                      className={`flex items-center justify-between gap-3 px-3 py-2 transition-colors ${
-                        isArchivedOrUnknown ? "bg-rose-50/60 hover:bg-rose-50 border border-rose-100/50" : "hover:bg-slate-50"
-                      }`}
-                    >
-                      <Avatar
-                        name={temp.name === "Unknown" ? "Archived" : temp.name}
-                        src={temp.avatar_url}
-                        muted={isArchivedOrUnknown}
-                      />
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <span className={`text-sm truncate ${isArchivedOrUnknown ? "font-medium text-rose-700" : "font-medium text-slate-800"}`} title={temp.name}>
-                            {temp.name === "Unknown" && isArchivedOrUnknown ? "Archived Worker" : temp.name}
-                          </span>
-                          {isArchivedOrUnknown && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700 shrink-0">
-                              Archived
-                            </span>
-                          )}
-                          {!isArchivedOrUnknown && temp.is_stale && (
-                            <span className="text-[10px] text-amber-600 truncate" title={`Data is of ${temp.stale_date}`}>
-                              Data is of {temp.stale_date}
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-xs text-slate-500 truncate" title={temp.designation || 'Temp Worker'}>
-                          {temp.designation || 'Temp Worker'}
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <span className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${temp.work_location === 'WFO' ? 'bg-indigo-50 text-indigo-700' : 'bg-fuchsia-50 text-fuchsia-700'}`}>
-                          {temp.work_location === 'WFO' ? <Building2 className="w-3 h-3" /> : <Home className="w-3 h-3" />}
-                          {temp.work_location}
-                        </span>
-                        {temp.checked_out_at && (
-                          <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">
-                            Checked Out
-                          </span>
-                        )}
-                      </div>
-                    </li>
+                      name={temp.name === "Unknown" ? "Former employee" : formatDisplayName(temp.name)}
+                      fullName={temp.name}
+                      src={temp.avatar_url}
+                      gone={gone}
+                      detail={
+                        !gone && temp.is_stale
+                          ? `Last check-in ${temp.stale_date}`
+                          : temp.checked_out_at
+                            ? "Checked out"
+                            : temp.designation || "Temporary"
+                      }
+                      right={temp.work_location && <Place at={temp.work_location} />}
+                    />
                   );
                 })}
-                </ul>
-              </div>
-            )}
-</div>
-  
-            {/* Footer / CTA */}
-          {!tempOnly && (
-          <div className="px-3 py-2.5 border-t border-slate-100 bg-slate-50/60">
-            {staleCount > 0 && (
-              <p className="mb-2 text-[11px] leading-snug text-slate-500">
-                {staleCount === 1
-                  ? "1 allocation belongs"
-                  : `${staleCount} allocations belong`}{" "}
-                to people who have left. Remove them from{" "}
-                <span className="font-semibold">Manage allocations</span>.
-              </p>
-            )}
-            <Button
-              type="button"
-              onClick={handleAdd}
-              className="w-full justify-center"
-            >
-              <UserPlus className="w-4 h-4" />
-              <span>Add employee</span>
-              <ArrowRight className="w-3.5 h-3.5 opacity-80" />
-            </Button>
-          </div>
+              </ul>
+            </>
           )}
         </div>
+
+        {!tempOnly && (
+          <div className="shrink-0 border-t border-line-faint px-[13px] py-2.5">
+            {staleCount > 0 && (
+              <p className="mb-2 text-[11.5px] leading-snug text-muted">
+                {staleCount === 1 ? "1 person here has" : `${staleCount} people here have`} left the company and{" "}
+                {staleCount === 1 ? "is" : "are"} not counted.
+              </p>
+            )}
+            <Button onClick={handleAdd} className="w-full !min-h-[35px] !text-[13px]">
+              <UserPlus className="h-[14px] w-[14px]" strokeWidth={2} aria-hidden="true" />
+              Add employee
+            </Button>
+          </div>
+        )}
       </div>,
       document.body,
     )
@@ -622,7 +453,15 @@ const AllocationPopover = ({
       <button
         ref={triggerRef}
         type="button"
-        onClick={() => onOpenAllocations && onOpenAllocations()}
+        onClick={() => {
+          // Touch screens have no hover, so a tap opens the list when there is nowhere to go.
+          if (!onOpenAllocations) {
+            setOpen(true);
+            return;
+          }
+          setOpen(false);
+          onOpenAllocations();
+        }}
         onMouseEnter={() => {
           cancelClose();
           setOpen(true);

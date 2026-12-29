@@ -8,7 +8,7 @@ export default function SignupRequestsWidget({
   routePrefix = "/admin",
 }) {
   return (
-    <div className="flex flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-[0_1px_4px_rgba(28,25,23,0.06)] p-3.5">
+    <div className="flex flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white p-3.5">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-500 to-purple-600 text-white shadow-xs">

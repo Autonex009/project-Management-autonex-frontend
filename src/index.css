@@ -4,74 +4,161 @@
 
 @layer base {
   :root {
-    --font-sans: 'Plus Jakarta Sans', sans-serif;
+    --font-sans: "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif;
   }
-  
+
   body {
-    @apply bg-gray-50 text-slate-900 font-sans antialiased;
-    font-feature-settings: "cv11", "ss01";
+    @apply bg-canvas text-ink font-sans antialiased;
+    font-variant-numeric: tabular-nums;
   }
 
   h1, h2, h3, h4, h5, h6 {
-    @apply tracking-tight font-semibold;
+    @apply font-semibold;
+    letter-spacing: -0.02em;
+  }
+
+  :focus-visible {
+    outline: 3px solid #8592F5;
+    outline-offset: 2px;
+  }
+
+  input[type="checkbox"],
+  input[type="radio"] {
+    accent-color: #3442D9;
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: #5D6583;
+    opacity: 1;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #C6CCDD transparent;
   }
 }
 
 @layer components {
-  /* Professional Card */
-  .card {
-    @apply bg-white border border-slate-200 rounded-xl shadow-sm transition-all duration-200;
-  }
-  
-  .card:hover {
-    @apply shadow-md border-slate-300;
+  /* Tab switch. The current tab's corner follows the frame's corner:
+     inner radius = outer radius - border - padding. Change only the variables. */
+  .seg {
+    --seg-radius: 12px;
+    --seg-pad: 3px;
+    --seg-border: 1px;
+    @apply border-line;
+    border-style: solid;
+    border-width: var(--seg-border);
+    border-radius: var(--seg-radius);
+    padding: var(--seg-pad);
   }
 
-  /* Professional Buttons */
+  .seg-sm {
+    --seg-radius: 9px;
+    --seg-pad: 2px;
+  }
+
+  /* .seg-item is for tabs that are not direct children of the frame */
+  .seg > button,
+  .seg .seg-item {
+    border-radius: calc(var(--seg-radius) - var(--seg-pad) - var(--seg-border));
+  }
+
+  /* Outlined card, 16px radius, no shadow */
+  .card {
+    @apply bg-white border border-line rounded-2xl;
+  }
+
   .btn {
-    @apply inline-flex items-center justify-center px-4 py-2.5 rounded-lg font-medium text-sm transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-1 disabled:opacity-60 disabled:cursor-not-allowed;
+    @apply inline-flex items-center justify-center gap-2 h-[37px] px-3 rounded-control font-semibold text-[12.5px] whitespace-nowrap transition-colors duration-150 disabled:opacity-60 disabled:cursor-not-allowed;
   }
 
   .btn-primary {
-    @apply bg-brand-admin text-white hover:bg-indigo-700 focus:ring-indigo-500 shadow-sm hover:shadow;
+    @apply bg-brand text-white hover:bg-brand-dark;
   }
 
   .btn-secondary {
-    @apply bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 hover:text-slate-900 focus:ring-slate-200;
+    @apply bg-white text-ink border border-line hover:bg-surface;
   }
 
-  /* Professional Input Fields */
+  /* 37px form control */
   .input {
-    @apply w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-brand-admin/20 focus:border-brand-admin bg-white text-slate-900 placeholder:text-slate-400;
+    @apply w-full h-[37px] px-3 border border-line rounded-control text-[13px] bg-white text-ink transition-colors duration-150 focus:outline-none focus:border-brand focus:ring-[3px] focus:ring-brand/20;
+  }
+
+  textarea.input {
+    @apply h-auto min-h-[61px] py-2 leading-normal;
   }
 
   .input:disabled {
-    @apply bg-slate-50 text-slate-500 cursor-not-allowed border-slate-200;
+    @apply bg-surface-sunken text-faint cursor-not-allowed;
   }
-  
-  /* Scrollbar */
+
+  .field-label {
+    @apply flex items-center gap-1.5 text-[12.5px] font-semibold text-ink;
+  }
+
+  /* Data table, for pages that write their own <table> */
+  .ax-table {
+    @apply w-full border-separate border-spacing-0 text-[12.5px] text-ink;
+  }
+
+  .ax-table th,
+  .ax-table td {
+    @apply px-2.5 py-[7px] text-left align-middle border-b border-line-soft;
+  }
+
+  .ax-table thead th {
+    @apply text-[11px] font-semibold text-ink bg-surface-head whitespace-nowrap;
+  }
+
+  .ax-table th:first-child,
+  .ax-table td:first-child {
+    padding-left: 20px;
+  }
+
+  .ax-table th:last-child,
+  .ax-table td:last-child {
+    padding-right: 20px;
+  }
+
+  .ax-table tbody tr:hover > * {
+    background: #FAFAFE;
+  }
+
   ::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
+    width: 8px;
+    height: 8px;
   }
-  
+
   ::-webkit-scrollbar-track {
     @apply bg-transparent;
   }
-  
+
   ::-webkit-scrollbar-thumb {
-    @apply bg-slate-300 rounded-full;
+    @apply bg-line rounded-full;
   }
-  
+
   ::-webkit-scrollbar-thumb:hover {
-    @apply bg-slate-400;
+    background: #A9B0C6;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }
 
 /* Minimal slick scrollbar for balance cards and horizontal lists */
 .slick-scrollbar {
   scrollbar-width: thin;
-  scrollbar-color: rgba(203, 213, 225, 0.7) transparent;
+  scrollbar-color: #C6CCDD transparent;
 }
 .slick-scrollbar::-webkit-scrollbar {
   height: 4px;
@@ -81,11 +168,11 @@
   background: transparent;
 }
 .slick-scrollbar::-webkit-scrollbar-thumb {
-  background-color: rgba(203, 213, 225, 0.7);
+  background-color: #C6CCDD;
   border-radius: 9999px;
 }
 .slick-scrollbar::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(148, 163, 184, 0.9);
+  background-color: #A9B0C6;
 }
 
 @keyframes shimmer {
@@ -98,7 +185,7 @@
 }
 
 .animate-shimmer {
-  background: linear-gradient(90deg, #f8fafc 25%, #e2e8f0 50%, #f8fafc 75%);
+  background: linear-gradient(90deg, #F4F5F9 25%, #E0E4EF 50%, #F4F5F9 75%);
   background-size: 200% 100%;
   animation: shimmer 1.6s infinite ease-in-out;
 }
@@ -135,8 +222,8 @@
 
 /* Dashboard & Popover Utility Classes */
 .font-display {
-  font-family: 'Inter', sans-serif;
-  letter-spacing: -0.01em;
+  font-family: "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif;
+  letter-spacing: -0.02em;
 }
 
 .font-data {
@@ -149,7 +236,7 @@
 }
 
 .log-scroll::-webkit-scrollbar-thumb {
-  background: #D6D3D1;
+  background: #C6CCDD;
   border-radius: 999px;
 }
 
@@ -166,4 +253,66 @@
 @keyframes candAllocIn {
   0% { opacity: 0; transform: translateY(-4px) scale(0.98); }
   100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* Request access: the five animated steps */
+@keyframes step-in { from { opacity: 0; transform: translateX(21px); } to { opacity: 1; transform: none; } }
+@keyframes step-up { from { opacity: 0; transform: translateY(13px); } to { opacity: 1; transform: none; } }
+@keyframes step-show { from { opacity: 0; } to { opacity: 1; } }
+@keyframes step-press { 0%, 100% { transform: none; } 50% { transform: scale(0.95); } }
+@keyframes step-pop {
+  0% { opacity: 0; transform: scale(0.4); }
+  70% { opacity: 1; transform: scale(1.12); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes step-cursor {
+  from { opacity: 0; transform: translate(120px, 88px); }
+  30% { opacity: 1; }
+  to { opacity: 1; transform: none; }
+}
+@keyframes step-ring {
+  0% { opacity: 0; transform: scale(0.2); }
+  30% { opacity: 1; }
+  100% { opacity: 0; transform: scale(1.7); }
+}
+@keyframes step-icon-send { 0%, 100% { transform: none; } 50% { transform: translate(3px, -3px); } }
+@keyframes step-icon-ok { 0%, 100% { transform: none; } 50% { transform: scale(1.2); } }
+@keyframes step-icon-bounce { 0%, 100% { transform: none; } 50% { transform: translateY(-4px); } }
+@keyframes step-icon-lock {
+  0%, 100% { transform: none; }
+  25% { transform: rotate(-12deg); }
+  75% { transform: rotate(12deg); }
+}
+
+@layer utilities {
+  /* Buttons, inputs and filters use the same corner as the tab switch (.seg)
+     beside them. Small ones (under 34px high) match .seg-sm. */
+  .rounded-control {
+    border-radius: 12px;
+  }
+
+  .rounded-control-sm {
+    border-radius: 9px;
+  }
+
+  /* Menu option: 12px menu - 1px border - 4px padding */
+  .rounded-option {
+    border-radius: 7px;
+  }
+}
+
+/* The ID badge on the profile page swings once when the page opens. */
+@keyframes badge-swing {
+  0%, 100% { transform: rotate(0); }
+  18% { transform: rotate(1.8deg); }
+  40% { transform: rotate(-1.3deg); }
+  62% { transform: rotate(0.7deg); }
+  82% { transform: rotate(-0.3deg); }
+}
+.badge-swing {
+  transform-origin: 50% 0;
+  animation: badge-swing 2.6s ease-in-out 0.2s 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .badge-swing { animation: none; }
 }

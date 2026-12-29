@@ -1,144 +1,93 @@
-import React from "react";
-import {
-  ResponsiveContainer,
-  AreaChart,
-  Area,
-  XAxis,
-  YAxis,
-  Tooltip,
-  CartesianGrid,
-} from "recharts";
-import { format, parseISO } from "date-fns";
-import { ChartWrapper, ChartTooltip, ChartDefs } from "./ChartWrapper";
+/* eslint-disable react/prop-types */
+import { useMemo } from "react";
+import ChartCard, { ChartEmpty, ChartFrame, ChartNote } from "./ChartCard";
+import { dayLabel, hoursOf, niceAxis, oneDecimal } from "../../utils/chartMath";
 
-const shortDate = (s) => {
-  if (!s) return "";
-  try {
-    return format(parseISO(s), "MMM d");
-  } catch {
-    return s;
-  }
-};
+const HEIGHT = 144;
+const TITLE = "Annotation vs review";
+const SUBTITLE = "Hours per day, split by work type";
 
-const WorkforceSplitAreaChart = ({
-  data = [],
-  totalAnnotationHours,
-  totalReviewHours,
-  height = 210,
-}) => {
-  const chartData = React.useMemo(() => {
-    if (!data || data.length === 0) return [];
+const Total = ({ color, className, label, hours }) => (
+  <span className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 ${className}`}>
+    <i className="h-2 w-2 rounded-sm" style={{ background: color }} />
+    {label} <strong className="font-bold">{Math.round(hours).toLocaleString("en-IN")}h</strong>
+  </span>
+);
 
-    // Sum total platform hours across all daily items
-    const totalPlatformH = data.reduce(
-      (acc, d) => acc + (d.hours ?? d.platform_hours ?? 0),
-      0
-    );
+/** Daily hours as stacked columns: review below, annotation on top. */
+const WorkforceSplitAreaChart = ({ data = [], totalAnnotationHours, totalReviewHours }) => {
+  const days = useMemo(() => {
+    const logged = data.reduce((sum, d) => sum + hoursOf(d), 0);
+    const annotationTotal = totalAnnotationHours ?? 0;
+    const reviewTotal = totalReviewHours ?? 0;
+    const whole = logged > 0 ? logged : annotationTotal + reviewTotal || 1;
 
-    const annTotal = totalAnnotationHours ?? 0;
-    const revTotal = totalReviewHours ?? 0;
-    const denominator =
-      totalPlatformH > 0 ? totalPlatformH : annTotal + revTotal || 1;
-
-    const annRatio = annTotal / denominator;
-    const revRatio = revTotal / denominator;
-
-    return data.map((d) => {
-      const dayHours = d.hours ?? d.platform_hours ?? 0;
-      const annVal =
-        d.annotation_hours ?? d.annotation ?? dayHours * annRatio;
-      const revVal = d.review_hours ?? d.review ?? dayHours * revRatio;
-      return {
-        ...d,
-        annotation_hours: Math.round(annVal * 10) / 10,
-        review_hours: Math.round(revVal * 10) / 10,
-      };
-    });
+    return data.map((d) => ({
+      label: dayLabel(d.date),
+      annotation: oneDecimal(d.annotation_hours ?? d.annotation ?? hoursOf(d) * (annotationTotal / whole)),
+      review: oneDecimal(d.review_hours ?? d.review ?? hoursOf(d) * (reviewTotal / whole)),
+    }));
   }, [data, totalAnnotationHours, totalReviewHours]);
 
-  if (!chartData || chartData.length === 0) {
+  if (!days.length) {
     return (
-      <ChartWrapper data={chartData} height={height} emptyMessage="No execution trend data available for selected range" />
+      <ChartCard title={TITLE} subtitle={SUBTITLE}>
+        <ChartEmpty>No hours logged in this period</ChartEmpty>
+      </ChartCard>
     );
   }
 
-  // Calculate totals for header callout
-  const totalAnnotation = chartData.reduce((acc, d) => acc + (d.annotation_hours || 0), 0);
-  const totalReview = chartData.reduce((acc, d) => acc + (d.review_hours || 0), 0);
+  const annotation = days.reduce((sum, d) => sum + d.annotation, 0);
+  const review = days.reduce((sum, d) => sum + d.review, 0);
+  const reviewShare = annotation + review > 0 ? Math.round((review / (annotation + review)) * 100) : 0;
+  const axis = niceAxis(Math.max(...days.map((d) => d.annotation + d.review)), 2, 0.02);
+  const size = (value) => (value / axis.top) * HEIGHT;
 
   return (
-    <div className="w-full flex flex-col justify-between" style={{ height }}>
-      {/* Header Metric Badges */}
-      <div className="flex items-center justify-between gap-2 mb-2 px-1">
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-700 bg-amber-50 px-2.5 py-1 rounded-full border border-amber-200/80">
-            <span className="w-2 h-2 rounded-full bg-amber-500" />
-            <span>Annotation:</span>
-            <span className="font-mono font-bold">{Math.round(totalAnnotation)}h</span>
-          </div>
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-rose-700 bg-rose-50 px-2.5 py-1 rounded-full border border-rose-200/80">
-            <span className="w-2 h-2 rounded-full bg-rose-500" />
-            <span>Review:</span>
-            <span className="font-mono font-bold">{Math.round(totalReview)}h</span>
-          </div>
+    <ChartCard
+      title={TITLE}
+      subtitle={SUBTITLE}
+      aside={
+        <div className="flex flex-wrap gap-1.5">
+          <Total color="#F2A51F" className="border-amber-200 bg-amber-50" label="Annotation" hours={annotation} />
+          <Total color="#3442D9" className="border-brand-line bg-brand-soft" label="Review" hours={review} />
         </div>
-      </div>
-
-      <div style={{ width: "100%", height: height - 36 }}>
-        <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={chartData} margin={{ top: 10, right: 10, left: -4, bottom: 0 }}>
-            <ChartDefs />
-
-            <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
-
-            <XAxis
-              dataKey="date"
-              tickFormatter={shortDate}
-              tick={{ fontSize: 10, fill: "#64748b" }}
-              axisLine={{ stroke: "#e2e8f0" }}
-              tickLine={false}
-            />
-
-            <YAxis
-              tick={{ fontSize: 10, fill: "#64748b" }}
-              axisLine={false}
-              tickLine={false}
-              tickFormatter={(v) => `${v}h`}
-            />
-
-            <ChartTooltip
-              labelFormatter={(lbl) => shortDate(lbl)}
-              formatter={(val, name) => [
-                `${val}h`,
-                name === "annotation_hours" || name === "annotation"
-                  ? "Annotation Hours"
-                  : "Review Hours",
-              ]}
-            />
-
-            <Area
-              type="monotone"
-              dataKey="annotation_hours"
-              stroke="#f59e0b"
-              strokeWidth={2.5}
-              fillOpacity={1}
-              fill="url(#colorAnnotation)"
-              name="Annotation"
-            />
-
-            <Area
-              type="monotone"
-              dataKey="review_hours"
-              stroke="#e11d48"
-              strokeWidth={2.5}
-              fillOpacity={1}
-              fill="url(#colorReview)"
-              name="Review"
-            />
-          </AreaChart>
-        </ResponsiveContainer>
-      </div>
-    </div>
+      }
+    >
+      <ChartFrame axis={axis} labels={days.map((d) => d.label)} height={HEIGHT} centered>
+        <div
+          role="img"
+          aria-label={`Stacked daily hours: ${Math.round(annotation)} annotation and ${Math.round(review)} review in total`}
+          className="relative flex items-end border-b border-[#7C84A3]"
+          style={{ height: HEIGHT, gap: days.length > 60 ? 1 : days.length > 35 ? 2 : 5 }}
+        >
+          {Array.from({ length: axis.count }, (_, i) => (
+            <i key={i} className="absolute inset-x-0 border-t border-[#D5DAE7]" style={{ top: (i / axis.count) * HEIGHT }} />
+          ))}
+          {days.map((d, i) => (
+            <div key={i} className="group relative flex h-full min-w-0 max-w-[64px] flex-1 flex-col justify-end gap-px">
+              <i className="rounded-t-[3px] bg-[#F2A51F] group-hover:brightness-95" style={{ height: size(d.annotation) }} />
+              <i className="bg-brand group-hover:brightness-110" style={{ height: size(d.review) }} />
+              <span
+                className={`pointer-events-none absolute top-0 z-20 hidden whitespace-nowrap rounded-[7px] bg-ink px-2.5 py-[5px] leading-[1.5] text-white group-hover:block ${
+                  i > days.length / 2 ? "right-full mr-1" : "left-full ml-1"
+                }`}
+              >
+                {d.label}
+                <br />
+                Annotation <strong className="font-bold">{d.annotation}h</strong>
+                <br />
+                Review <strong className="font-bold">{d.review}h</strong>
+              </span>
+            </div>
+          ))}
+        </div>
+      </ChartFrame>
+      <ChartNote className="mt-auto">
+        <strong>{reviewShare}%</strong> of logged time is review,{" "}
+        <strong>{annotation + review > 0 ? 100 - reviewShare : 0}%</strong> is annotation
+      </ChartNote>
+    </ChartCard>
   );
 };
 

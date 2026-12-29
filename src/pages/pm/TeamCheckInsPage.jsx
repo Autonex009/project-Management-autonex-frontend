@@ -340,7 +340,7 @@ const TeamCheckInsPage = () => {
             <ShieldCheck className="h-3.5 w-3.5" /> {fmtTime(row.pm_confirmed_at)}
           </span>
         ) : (
-          <span className="text-xs text-slate-300">—</span>
+          <span className="text-xs text-slate-400">—</span>
         ),
     },
   ];

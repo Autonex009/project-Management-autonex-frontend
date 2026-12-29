@@ -1,61 +1,47 @@
 import React, { useMemo, useState, useRef, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import toast from "react-hot-toast";
 import { useParams, Link, useNavigate, useLocation } from "react-router-dom";
 
 import {
   allocationApi,
   analyticsApi,
+  assessmentApi,
   authApi,
   employeeApi,
   leaveApi,
+  onboardingApi,
   perfEvalApi,
   subProjectApi,
+  checkinApi,
   wfhApi,
   skillsApi,
   employeeNotesApi,
   badgesApi,
 } from "../../services/api";
-import EncordSyncWidget from "../../components/dashboard/EncordSyncWidget";
+import HeroCard from "../../components/employee/HeroCard";
+import LeaveDetailsModal from "../../components/employee/LeaveDetailsModal";
+import MonthCard from "../../components/employee/MonthCard";
+import { resolveCheckinDays } from "../../components/employee/monthCheckins";
+import { AttentionCard, HoursCard, LeaveLeftCard, RatingCard } from "../../components/employee/StatusCards";
+import { BadgesCard, NotesCard, ProjectsCard } from "../../components/employee/WorkCards";
 import useCheckinStore from "../../store/useCheckinStore";
+import { useTodayCheckin } from "../../hooks/useTodayCheckin";
 
 import {
   AlertCircle,
   AlertTriangle,
   ArrowLeft,
-  Calendar,
   Check,
-  ChevronLeft,
-  ChevronRight,
   ChevronDown,
-  FolderKanban,
-  MessageSquare,
-  Star,
   History,
   X,
-  ShieldCheck,
-  Home,
-  HeartPulse,
-  Mail,
   Phone,
-  Hash,
-  Clock3,
-  Sparkles,
   BadgeCheck,
-  Lock,
-  Camera,
-  Trash2,
-  Pencil,
   Save,
   Loader2,
   Award,
-  FileText,
-  User,
-  TrendingUp,
-  LineChart,
-  Trophy,
-  Target,
   Plus,
-  Info,
 } from "lucide-react";
 
 import {
@@ -68,7 +54,10 @@ import {
   differenceInCalendarDays,
   differenceInMonths,
   differenceInYears,
+  endOfMonth,
   format,
+  getDay,
+  getDaysInMonth,
   parseISO,
   startOfMonth,
 } from "date-fns";
@@ -397,13 +386,37 @@ const formatPhoneNumber = (phone) => {
   return `+91 ${str}`;
 };
 
+/** Turns a badge slot into the drawn badge on the dashboard. */
+function toBadge({ id, earned, label, meta, badgeText }) {
+  const place = { "#1": "1st", "#2": "2nd", "#3": "3rd" }[badgeText] || "1st";
+  const years = Number(String(badgeText || "1").replace(/\D/g, "")) || 1;
+  const look = {
+    hrs_50_week: { title: "50 hours", detail: "Weekly", mark: "50h", shape: "hexagon" },
+    hrs_200_month: { title: "200 hours", detail: "Monthly", mark: "200", shape: "burst" },
+    weekly_top: { title: "Top performer", detail: "Weekly", mark: place, shape: "burst" },
+    monthly_top: { title: "Top performer", detail: "Monthly", mark: place, shape: "burst" },
+    tenure: {
+      title: label === "6 Months" ? "6 months" : "3 months",
+      detail: earned ? "Completed" : "Milestone",
+      mark: label === "6 Months" ? "6M" : "3M",
+      shape: "hexagon",
+    },
+    yearly_milestone: {
+      title: years > 1 ? `${years} years` : "1 year",
+      detail: earned ? "Completed" : "Milestone",
+      mark: `${years}Y`,
+      shape: "burst",
+    },
+  }[id] || { title: label, detail: meta, mark: "", shape: "burst" };
+  return { id, earned, ...look };
+}
+
 const EmployeeDashboard = () => {
   const queryClient = useQueryClient();
   const params = useParams();
   const navigate = useNavigate();
   const location = useLocation();
   const [showFullFeedback, setShowFullFeedback] = useState(false);
-  const [imgError, setImgError] = useState(false);
   const [showLogsModal, setShowLogsModal] = useState(false);
   const [showBadgeLogsModal, setShowBadgeLogsModal] = useState(false);
   const [editEmail, setEditEmail] = useState("");
@@ -412,7 +425,6 @@ const EmployeeDashboard = () => {
   const [bottomTab, setBottomTab] = useState("notes");
   const [notesModal, setNotesModal] = useState({ isOpen: false, type: null, title: "", data: [] });
   const [attendanceModalTab, setAttendanceModalTab] = useState(null);
-  const [modalSelectedMonth, setModalSelectedMonth] = useState(new Date());
   const todayStr = useMemo(() => format(new Date(), "yyyy-MM-dd"), []);
   const [addNoteModal, setAddNoteModal] = useState({ isOpen: false, type: null });
   const [noteForm, setNoteForm] = useState({
@@ -429,11 +441,6 @@ const EmployeeDashboard = () => {
     window.addEventListener("click", handleOutsideClick);
     return () => window.removeEventListener("click", handleOutsideClick);
   }, [showProratedInfo]);
-
-  const handleOpenAttendanceModal = (tabKey) => {
-    setModalSelectedMonth(new Date());
-    setAttendanceModalTab(tabKey);
-  };
 
   const localUser = JSON.parse(localStorage.getItem("user") || "{}");
   const userRole = localStorage.getItem("role") || localUser.role || "employee";
@@ -474,10 +481,20 @@ const EmployeeDashboard = () => {
     enabled: !!employeeId && canLoadDashboard,
   });
 
+  // Allocations carry their project's status. The full project list (~150 KB) is only needed
+  // while the server is a version that does not send it yet.
   const { data: projects = [] } = useQuery({
     queryKey: ["sub-projects"],
     queryFn: () => subProjectApi.getAll(),
-    enabled: canLoadDashboard,
+    enabled: canLoadDashboard && allocations.some((a) => a.project_status === undefined),
+  });
+
+  // How many days the signed-in person checked in on each project (My Projects shares this request).
+  const { data: myProjects } = useQuery({
+    queryKey: ["my-projects"],
+    queryFn: () => subProjectApi.getMyProjects(),
+    enabled: isSelf && canLoadDashboard,
+    staleTime: 60_000,
   });
 
   const loggedInEmpId = Number(localUser.employee_id || account?.employee_id);
@@ -491,6 +508,29 @@ const EmployeeDashboard = () => {
       setBottomTab("performance");
     }
   }, [canViewNotes, bottomTab]);
+
+  // The check-in dates of this month as [date, mode]: a person reads their own, managers and
+  // admins read other people's from the attendance table.
+  const checkinMonth = format(new Date(), "yyyy-MM");
+  const { data: checkinRecord } = useQuery({
+    queryKey: ["employee-month-checkins", employeeId, checkinMonth],
+    queryFn: async () => {
+      if (isSelf) {
+        const { days } = await checkinApi.getMyMonth(checkinMonth);
+        return days.map((d) => [d.date, d.work_mode]);
+      }
+      const fetchMonth = isAdminOrHr ? checkinApi.getAdminMatrix : checkinApi.getTeamMatrix;
+      const res = await fetchMonth(checkinMonth, { search: employee.name.trim(), limit: 50 });
+      const row = (res?.rows || []).find((r) => String(r.employee_id) === String(employeeId));
+      if (!row) return null;
+      return Object.entries(row.checkins)
+        .filter(([, cell]) => cell?.time)
+        .map(([day, cell]) => [`${checkinMonth}-${day.padStart(2, "0")}`, cell.mode || ""]);
+    },
+    enabled: canLoadDashboard && (isSelf || ((isAdminOrHr || isTeamLeadOrPm) && !!employee?.name)),
+    staleTime: 60_000,
+    retry: false,
+  });
 
   const { data: allLeaves = [] } = useQuery({
     queryKey: ["my-leaves", employeeId],
@@ -510,33 +550,35 @@ const EmployeeDashboard = () => {
     enabled: !!employeeId && canLoadDashboard,
   });
 
-  const modalMonthYear = useMemo(() => {
-    return { year: modalSelectedMonth.getFullYear(), month: modalSelectedMonth.getMonth() };
-  }, [modalSelectedMonth]);
-
-  const modalWfhList = useMemo(() => {
-    const { year, month } = modalMonthYear;
-    return myWfh.filter((wfh) => {
-      if (!wfh.wfh_date) return false;
-      const start = new Date(`${wfh.wfh_date}T00:00:00`);
-      const end = wfh.end_date ? new Date(`${wfh.end_date}T00:00:00`) : start;
-      const mStart = new Date(year, month, 1);
-      const mEnd = new Date(year, month + 1, 0, 23, 59, 59);
-      return start <= mEnd && end >= mStart;
-    });
-  }, [myWfh, modalMonthYear]);
-
-  const modalLeavesList = useMemo(() => {
-    const { year, month } = modalMonthYear;
-    return allLeaves.filter((leave) => {
-      if (!leave.start_date) return false;
-      const start = new Date(`${leave.start_date}T00:00:00`);
-      const end = leave.end_date ? new Date(`${leave.end_date}T00:00:00`) : start;
-      const mStart = new Date(year, month, 1);
-      const mEnd = new Date(year, month + 1, 0, 23, 59, 59);
-      return start <= mEnd && end >= mStart;
-    });
-  }, [allLeaves, modalMonthYear]);
+  // Leave and work from home requests in one shape, for the leave details window.
+  const leaveRecords = useMemo(() => {
+    const status = (value) => {
+      const v = (value || "pending").toLowerCase();
+      return ["approved", "rejected"].includes(v) ? v : "pending";
+    };
+    return [
+      ...allLeaves.map((l) => ({
+        id: `leave-${l.leave_id ?? l.id}`,
+        type: normalizeLeaveType(l.leave_type),
+        from: l.start_date,
+        to: l.end_date || l.start_date,
+        half: Boolean(l.is_half_day) || ["first_half", "second_half", "half_day"].includes(l.leave_type),
+        reason: l.reason,
+        status: status(l.status),
+        by: l.approved_by_name,
+      })),
+      ...myWfh.map((w) => ({
+        id: `wfh-${w.id}`,
+        type: "wfh",
+        from: w.wfh_date,
+        to: w.end_date || w.wfh_date,
+        half: false,
+        reason: w.reason,
+        status: status(w.status),
+        by: w.approved_by_name,
+      })),
+    ].filter((r) => r.from);
+  }, [allLeaves, myWfh]);
 
   const { data: perfReviewsData } = useQuery({
     queryKey: ["employee-perf-reviews", employeeId],
@@ -657,11 +699,11 @@ const EmployeeDashboard = () => {
     // ── Line 642: STRICT DOJ (NO created_at fallback) ──
     const rawJoiningDate = employee?.date_of_joining || null;
     const joiningDate = rawJoiningDate
-      ? format(parseISO(String(rawJoiningDate).split("T")[0]), "dd MMM yyyy")
+      ? format(parseISO(String(rawJoiningDate).split("T")[0]), "d MMM yyyy")
       : "-";
     const rawFullTimeDate = employee?.converted_to_fulltime_at || null;
     const fullTimeDate = rawFullTimeDate
-      ? format(parseISO(String(rawFullTimeDate).split("T")[0]), "dd MMM yyyy")
+      ? format(parseISO(String(rawFullTimeDate).split("T")[0]), "d MMM yyyy")
       : "-";
     const tenure = rawJoiningDate ? calculateTenure(rawJoiningDate) : "—";
 
@@ -802,57 +844,6 @@ const EmployeeDashboard = () => {
     }
   };
 
-  /* ── Avatar Mutations ────────────────────────────── */
-  const fileInputRef = useRef(null);
-  const [avatarError, setAvatarError] = useState("");
-
-  const onAvatarSuccess = () => {
-    queryClient.invalidateQueries({
-      queryKey: ["employee-profile", employeeId],
-    });
-    queryClient.invalidateQueries({ queryKey: ["auth-me"] });
-    setAvatarError("");
-  };
-
-  const uploadAvatarMutation = useMutation({
-    mutationFn: (formData) => employeeApi.uploadAvatar(employeeId, formData),
-    onSuccess: onAvatarSuccess,
-    onError: (err) =>
-      setAvatarError(err?.response?.data?.detail || "Upload failed."),
-  });
-
-  const slackAvatarMutation = useMutation({
-    mutationFn: () => employeeApi.setAvatarFromSlack(employeeId),
-    onSuccess: onAvatarSuccess,
-    onError: (err) =>
-      setAvatarError(err?.response?.data?.detail || "Slack sync failed."),
-  });
-
-  const deleteAvatarMutation = useMutation({
-    mutationFn: () => employeeApi.deleteAvatar(employeeId),
-    onSuccess: onAvatarSuccess,
-    onError: (err) =>
-      setAvatarError(err?.response?.data?.detail || "Delete failed."),
-  });
-
-  const handleAvatarFile = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (file.size > 5 * 1024 * 1024) {
-      setAvatarError("Max size 5 MB.");
-      return;
-    }
-    const formData = new FormData();
-    formData.append("file", file);
-    uploadAvatarMutation.mutate(formData);
-    e.target.value = "";
-  };
-
-  const avatarBusy =
-    uploadAvatarMutation.isPending ||
-    slackAvatarMutation.isPending ||
-    deleteAvatarMutation.isPending;
-
   /* ── Performance ─────────────────────────────────── */
   const latestPmReview = useMemo(() => {
     return [...(perfReviews || [])]
@@ -881,9 +872,10 @@ const EmployeeDashboard = () => {
       .map((alloc) => {
         const subProjectId = alloc.sub_project_id || alloc.project_id;
         const project = projects.find((p) => p.id === subProjectId);
+        const projectStatus = alloc.project_status ?? project?.project_status;
         const isActive = alloc.is_active !== undefined
-          ? (alloc.is_active && (project ? project.project_status === "active" : true))
-          : project?.project_status === "active";
+          ? (alloc.is_active && (projectStatus ? projectStatus === "active" : true))
+          : projectStatus === "active";
         return {
           id: alloc.id,
           allocation_id: alloc.id,
@@ -1499,1255 +1491,464 @@ const EmployeeDashboard = () => {
   const complaintsCount = openComplaints.length;
   const warningsCount = openWarnings.length;
 
-  const leaveStatCards = useMemo(
-    () => [
-      {
-        icon: <Home className="w-3 h-3 text-indigo-600" />,
-        label: "WFH",
-        remaining: leavesAndWfhStats.wfhRemaining,
-        quota: leavesAndWfhStats.wfhQuota,
-        tabKey: "wfh",
-      },
-      {
-        icon: <Calendar className="w-3 h-3 text-indigo-600" />,
-        label: "Paid",
-        remaining: leavesAndWfhStats.paidRemaining,
-        quota: leavesAndWfhStats.paidQuota,
-        tabKey: "paid",
-      },
-      // TEMPORARILY PAUSED: Sick leave quick stat is hidden from dashboard
-      /*
-      {
-        icon: <HeartPulse className="w-3 h-3 text-amber-600" />,
-        label: "Sick",
-        remaining: leavesAndWfhStats.isInternOrContractor
-          ? "—"
-          : leavesAndWfhStats.casualRemaining,
-        quota: leavesAndWfhStats.isInternOrContractor
-          ? "—"
-          : leavesAndWfhStats.casualQuota,
-        tabKey: "casual_sick",
-      },
-      */
-      {
-        icon: <Star className="w-3 h-3 text-amber-500 fill-amber-500/20" />,
-        label: "Floater",
-        remaining: leavesAndWfhStats.floaterRemaining,
-        quota: leavesAndWfhStats.floaterQuota,
-        tabKey: "floater",
-      },
-    ],
-    [leavesAndWfhStats]
-  );
+  /* ── Dashboard Hero / Attention / Calendar Data ───── */
+  const openCheckinModal = useCheckinStore((s) => s.open);
+  const { data: todayCheckinData } = useTodayCheckin(isSelf && canLoadDashboard);
+  const todayCheckin = todayCheckinData?.checkin || null;
+  const isCheckedInToday = Boolean(todayCheckin);
+  const todayWorkMode = (todayCheckin?.work_mode || todayCheckin?.location || "").toLowerCase();
+  const isTodayWfh = todayWorkMode === "wfh" || todayWorkMode === "work_from_home" || todayWorkMode === "remote";
+  const todayShortLabel = useMemo(() => format(new Date(), "EEE d MMM"), []);
 
-  const leaveGridColsClass =
-    leaveStatCards.length === 3
-      ? "grid-cols-3"
-      : leaveStatCards.length === 2
-      ? "grid-cols-2"
-      : leaveStatCards.length === 1
-      ? "grid-cols-1"
-      : "grid-cols-4";
+  const handleSaveEncordId = async (encordId) => {
+    try {
+      await saveMutation.mutateAsync({ encord_id: encordId });
+      return true;
+    } catch {
+      toast.error("Could not save your Encord ID. Please try again.");
+      return false;
+    }
+  };
+
+  const { data: myEnrollments = [] } = useQuery({
+    queryKey: ["my-assessment-enrollments"],
+    queryFn: () => assessmentApi.getMyEnrollments(),
+    enabled: isSelf && canLoadDashboard,
+    staleTime: 60_000,
+  });
+
+  const { data: onboardingModules = [] } = useQuery({
+    queryKey: ["onboarding-modules-summary"],
+    queryFn: () => onboardingApi.getModules(false),
+    enabled: isSelf && canLoadDashboard,
+    staleTime: 5 * 60_000,
+  });
+
+  const { data: onboardingProgress = [] } = useQuery({
+    queryKey: ["onboarding-progress-summary", employeeId],
+    queryFn: () => onboardingApi.getProgress(employeeId),
+    enabled: isSelf && !!employeeId && canLoadDashboard,
+    staleTime: 60_000,
+  });
+
+  const { data: holidaysData = [] } = useQuery({
+    queryKey: ["holidays", currentYear],
+    queryFn: () => leaveApi.getHolidays(currentYear),
+    enabled: canLoadDashboard,
+    staleTime: 10 * 60_000,
+  });
+
+  const attentionItems = useMemo(() => {
+    const items = [];
+    const enrollmentsList = Array.isArray(myEnrollments) ? myEnrollments : myEnrollments?.items || [];
+    const pendingAssessments = enrollmentsList.filter((e) => {
+      const status = (e.status || "").toLowerCase();
+      return status !== "completed" && status !== "submitted" && status !== "passed";
+    });
+    pendingAssessments.slice(0, 2).forEach((a) => {
+      const due = a.deadline || a.due_date;
+      const isOverdue = due ? new Date(due) < new Date() : false;
+      const titleText = a.assessment_title || a.title || "Assessment";
+      items.push({
+        id: `assessment-${a.id || titleText}`,
+        kind: "assessment",
+        title: isOverdue ? `${titleText} is overdue` : `${titleText} is pending`,
+        subtitle: due ? (
+          <>
+            The <strong className={isOverdue ? "font-bold text-[#A3142D]" : "font-semibold text-ink"}>deadline</strong>{" "}
+            {isOverdue ? "was" : "is"}{" "}
+            <strong className={isOverdue ? "font-bold text-[#A3142D]" : "font-semibold text-ink"}>
+              {format(new Date(due), "d MMM yyyy")}
+            </strong>
+          </>
+        ) : (
+          "Complete your assigned assessment"
+        ),
+        actionLabel: "Open",
+        onClick: () => navigate("/employee/assessments"),
+      });
+    });
+
+    const mods = Array.isArray(onboardingModules) ? onboardingModules : [];
+    const prog = Array.isArray(onboardingProgress) ? onboardingProgress : [];
+    if (mods.length > 0) {
+      const completedModuleIds = new Set(
+        prog.filter((p) => p.completed || p.is_completed || p.status === "completed").map((p) => p.module_id || p.id)
+      );
+      const doneCount = mods.filter((m) => completedModuleIds.has(m.id)).length;
+      if (doneCount < mods.length) {
+        const nextMod = mods.find((m) => !completedModuleIds.has(m.id));
+        items.push({
+          id: "onboarding-progress",
+          kind: "onboarding",
+          title: "Continue your onboarding",
+          subtitle: `${nextMod?.title ? `Next is ${nextMod.title}, ` : ""}${doneCount} of ${mods.length} done`,
+          actionLabel: "Continue",
+          onClick: () => navigate("/employee/onboarding"),
+        });
+      }
+    }
+
+    const pendingWfh = (myWfh || []).filter((w) => (w.status || "pending").toLowerCase() === "pending");
+    if (pendingWfh.length > 0) {
+      const dates = pendingWfh
+        .filter((w) => w.wfh_date)
+        .map((w) => ({ first: w.wfh_date.split("T")[0], last: (w.end_date || w.wfh_date).split("T")[0] }))
+        .sort((a, b) => a.first.localeCompare(b.first));
+      const listed = dates.slice(0, 2).map((d) => format(parseISO(d.first), "d MMM")).join(" and ");
+      const more = dates.length > 2 ? ` and ${dates.length - 2} more` : "";
+      const allPassed = dates.length > 0 && dates.every((d) => d.last < todayStr);
+      const many = pendingWfh.length > 1;
+      items.push({
+        id: "pending-wfh",
+        kind: "wfh",
+        title: `${pendingWfh.length} WFH request${many ? "s" : ""} ${allPassed ? "never got an answer" : "waiting for an answer"}`,
+        subtitle: listed && `For ${listed}${more}${allPassed ? `, ${many ? "these dates have" : "this date has"} passed` : ""}`,
+        actionLabel: "Review",
+        onClick: () => setAttendanceModalTab("wfh"),
+      });
+    }
+
+    return items;
+  }, [myEnrollments, onboardingModules, onboardingProgress, myWfh, navigate, todayStr]);
+
+  const checkinStatsByProject = useMemo(() => {
+    const all = [...(myProjects?.permanent_projects || []), ...(myProjects?.temporary_projects || [])];
+    return new Map(all.map((p) => [p.id, p.checkin_stats || {}]));
+  }, [myProjects]);
+  const projectCheckins = useMemo(() => {
+    const stats = [...checkinStatsByProject.values()];
+    return {
+      count: Math.max(0, ...stats.map((s) => s.this_month_days || 0)),
+      dates: stats.map((s) => s.last_checkin_date).filter(Boolean),
+    };
+  }, [checkinStatsByProject]);
+
+  const monthCalendar = useMemo(() => {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = now.getMonth();
+    const daysInMonth = getDaysInMonth(now);
+    const firstDayOfMonth = startOfMonth(now);
+    // Monday = 0 .. Sunday = 6
+    const leadingBlanks = (getDay(firstDayOfMonth) + 6) % 7;
+
+    const holidaySet = new Map();
+    (Array.isArray(holidaysData) ? holidaysData : holidaysData?.fixed_holidays || []).forEach((h) => {
+      const d = (h.date || h.holiday_date || "").split("T")[0];
+      if (d) holidaySet.set(d, h.name || h.title || "Holiday");
+    });
+
+    const leaveDateSet = new Set();
+    const halfLeaveSet = new Set();
+    (allLeaves || []).forEach((l) => {
+      if ((l.status || "").toLowerCase() !== "approved") return;
+      if (!l.start_date) return;
+      const start = parseISO(String(l.start_date).split("T")[0]);
+      const end = l.end_date ? parseISO(String(l.end_date).split("T")[0]) : start;
+      for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+        if (d.getFullYear() === year && d.getMonth() === month) {
+          leaveDateSet.add(format(d, "yyyy-MM-dd"));
+          if (l.is_half_day || ["first_half", "second_half", "half_day"].includes(l.leave_type)) {
+            halfLeaveSet.add(format(d, "yyyy-MM-dd"));
+          }
+        }
+      }
+    });
+
+    const wfhDateSet = new Set();
+    (myWfh || []).forEach((w) => {
+      if ((w.status || "").toLowerCase() !== "approved") return;
+      if (!w.wfh_date) return;
+      const start = parseISO(String(w.wfh_date).split("T")[0]);
+      const end = w.end_date ? parseISO(String(w.end_date).split("T")[0]) : start;
+      for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+        if (d.getFullYear() === year && d.getMonth() === month) {
+          wfhDateSet.add(format(d, "yyyy-MM-dd"));
+        }
+      }
+    });
+
+    const activeHoursSet = new Set();
+    (dailyData || []).forEach((d) => {
+      if ((d.employee_hours || 0) > 0 && d.date) {
+        activeHoursSet.add(String(d.date).split("T")[0]);
+      }
+    });
+
+    const todayIso = format(now, "yyyy-MM-dd");
+    const joinedIso = String(employee?.date_of_joining || "").split("T")[0];
+
+    // Working days so far: no weekends, holidays or full days of leave.
+    const workdays = [];
+    for (let day = 1; day <= now.getDate(); day++) {
+      const d = new Date(year, month, day);
+      const iso = format(d, "yyyy-MM-dd");
+      if ([0, 6].includes(d.getDay()) || holidaySet.has(iso) || iso < joinedIso) continue;
+      if (leaveDateSet.has(iso) && !halfLeaveSet.has(iso)) continue;
+      if (iso === todayIso && isSelf && !isCheckedInToday) continue;
+      workdays.push(iso);
+    }
+    const { days: checkinDays, exact: daysAreExact } = resolveCheckinDays({
+      record: checkinRecord,
+      workdays,
+      knownDates: [...activeHoursSet, ...projectCheckins.dates],
+      count: projectCheckins.count,
+    });
+    // Today's own check-in is always the freshest.
+    if (isCheckedInToday) checkinDays.set(todayIso, isTodayWfh ? "WFH" : "WFO");
+
+    let officeCount = 0;
+    let wfhCount = 0;
+    let leaveCount = 0;
+    let holidayCount = 0;
+    let checkedInCount = 0;
+
+    const cells = [];
+    for (let i = 0; i < leadingBlanks; i++) {
+      cells.push({ empty: true, key: `blank-${i}` });
+    }
+
+    for (let day = 1; day <= daysInMonth; day++) {
+      const dateObj = new Date(year, month, day);
+      const iso = format(dateObj, "yyyy-MM-dd");
+      const dayOfWeek = dateObj.getDay();
+      const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
+      const isToday = iso === todayIso;
+      const isPastOrToday = iso <= todayIso;
+
+      let type = "neutral";
+      if (holidaySet.has(iso)) {
+        type = "holiday";
+        holidayCount += 1;
+      } else if (leaveDateSet.has(iso) && !isWeekend) {
+        type = "leave";
+        leaveCount += halfLeaveSet.has(iso) ? 0.5 : 1;
+        // The other half of a half-day leave is a working half day.
+        if (halfLeaveSet.has(iso) && isPastOrToday && checkinDays.has(iso)) {
+          if (checkinDays.get(iso) === "WFH") wfhCount += 0.5;
+          else officeCount += 0.5;
+          checkedInCount += 1;
+        }
+      } else if (
+        checkinDays.get(iso) === "WFH" ||
+        // An approved day counts, unless the record shows they came in or did not check in.
+        (wfhDateSet.has(iso) &&
+          !isWeekend &&
+          checkinDays.get(iso) !== "WFO" &&
+          !(daysAreExact && iso < todayIso && !checkinDays.has(iso)))
+      ) {
+        type = "wfh";
+        wfhCount += 1;
+        if (isPastOrToday) checkedInCount += 1;
+      } else if (isPastOrToday && checkinDays.has(iso)) {
+        type = "office";
+        officeCount += 1;
+        checkedInCount += 1;
+      }
+
+      cells.push({
+        empty: false,
+        key: iso,
+        day,
+        iso,
+        label: format(dateObj, "EEE d MMM"),
+        type,
+        isToday,
+        isWeekend,
+        isFuture: iso > todayIso,
+        isHalfLeave: type === "leave" && halfLeaveSet.has(iso),
+        unconfirmed: !daysAreExact && type === "neutral" && iso < todayIso && !isWeekend,
+        noCheckin: daysAreExact && type === "neutral" && iso < todayIso && !isWeekend,
+        holidayName: holidaySet.get(iso),
+      });
+    }
+
+    // Without the exact days, the count still says how many were in the office.
+    const totalCheckedIn = checkinRecord
+      ? checkinDays.size
+      : Math.max(checkedInCount, projectCheckins.count);
+    if (!daysAreExact) officeCount += totalCheckedIn - checkedInCount;
+    return {
+      monthName: format(now, "MMMM"),
+      monthShort: format(now, "MMM"),
+      daysInMonth,
+      todayDay: now.getDate(),
+      cells,
+      officeCount,
+      wfhCount,
+      leaveCount,
+      holidayCount,
+      totalCheckedIn,
+    };
+  }, [holidaysData, allLeaves, myWfh, dailyData, isSelf, isCheckedInToday, isTodayWfh, projectCheckins, checkinRecord, employee?.date_of_joining]);
+
+  const firstName = useMemo(() => {
+    const n = (profile.name || "").trim();
+    if (!n) return "there";
+    return n.split(/\s+/)[0];
+  }, [profile.name]);
+
+  const monthActiveDaySet = useMemo(() => {
+    const s = new Set();
+    (dailyData || []).forEach((d) => {
+      if ((d.employee_hours || 0) > 0 && d.date) {
+        s.add(parseISO(String(d.date).split("T")[0]).getDate());
+      }
+    });
+    return s;
+  }, [dailyData]);
+
+  /* ── What the cards show ─────────────────────────── */
+  const portal = location.pathname.startsWith("/admin") ? "/admin" : isPortalView ? "/pm" : "/employee";
+  const goToLeaves = () =>
+    navigate({ "/admin": "/admin/leaves", "/pm": "/pm/my-leaves", "/employee": "/employee/leaves" }[portal]);
+
+  const workPlace = isTodayWfh ? "working from home" : "working from office";
+  // Only the signed-in person's own check-in is known here.
+  const checkinStatus = !isSelf
+    ? null
+    : isCheckedInToday
+      ? { done: true, title: "Checked in today", detail: `${todayShortLabel}, ${workPlace}` }
+      : { done: false, title: "Not checked in yet", detail: `${todayShortLabel}, click to check in`, onClick: openCheckinModal };
+  const todayText = !isSelf ? null : isCheckedInToday ? workPlace : "not checked in";
+
+  const rankText = (rank) => (!isSelf ? "Not shown" : rank ? `#${rank}` : "No rank yet");
+
+  const leaveRows = [
+    { key: "paid", label: "Paid leave", icon: "cal", tone: "brand", left: leavesAndWfhStats.paidRemaining, total: leavesAndWfhStats.paidQuota },
+    { key: "floater", label: "Floater leave", icon: "star", tone: "amber", left: leavesAndWfhStats.floaterRemaining, total: leavesAndWfhStats.floaterQuota },
+    { key: "wfh", label: "Work from home", icon: "home", tone: "violet", left: leavesAndWfhStats.wfhRemaining, total: leavesAndWfhStats.wfhQuota },
+  ].map((row) => ({ ...row, onClick: () => setAttendanceModalTab(row.key) }));
+
+  const projectRows = allEmployeeProjects.map((p) => {
+    const stats = checkinStatsByProject.get(p.sub_project_id);
+    return {
+      id: p.id,
+      name: p.name,
+      symbol: (p.name.match(/[a-z0-9]/i)?.[0] || "P").toUpperCase(),
+      detail: `${p.role}${p.startDate !== "-" ? `, since ${p.startDate.replace(/^0/, "")}` : ""}`,
+      active: p.status === "active",
+      monthDays: stats?.this_month_days ?? 0,
+      totalDays: stats?.total_days,
+    };
+  });
+
+  const noteRows = [
+    { key: "complaints", title: "Complaints", count: complaintsCount, emptyText: "No open complaints", icon: "alert", tone: "red", data: complaintsList, addType: "complaint" },
+    { key: "warnings", title: "Warnings", count: warningsCount, emptyText: "No open warnings", icon: "warn", tone: "amber", data: warningsList, addType: "warning" },
+    { key: "recognitions", title: "Recognition", count: recognitionsList.length, emptyText: "No recognition yet", icon: "medal", tone: "brand", data: recognitionsList, addType: "recognition" },
+  ].map(({ data, addType, ...row }) => ({
+    ...row,
+    onHistory: () => setNotesModal({ isOpen: true, type: row.key, title: `${row.title} History`, data }),
+    onAdd:
+      canManageNotes && !isSelf
+        ? () => {
+            setNoteForm({ title: "", content: "", severity: "medium" });
+            setNoteFormError("");
+            setAddNoteModal({ isOpen: true, type: addType });
+          }
+        : undefined,
+  }));
+
+  const reviewRows = [...perfReviews]
+    .sort((a, b) => String(b.period || "").localeCompare(String(a.period || "")))
+    .map((review) => {
+      const ratings = (review.parameter_values || []).map((p) => p.pm_rating).filter((r) => r != null);
+      return {
+        id: review.id,
+        period: /^\d{4}-\d{2}$/.test(review.period || "")
+          ? format(parseISO(`${review.period}-01`), "MMMM yyyy")
+          : review.period || "Review",
+        comment: review.overall_comment || "No detailed comments.",
+        rating: ratings.length ? (ratings.reduce((sum, r) => sum + r, 0) / ratings.length).toFixed(1) : null,
+      };
+    });
 
   return (
-    <div
-      className="w-full h-full text-stone-800 font-sans flex flex-col gap-2 sm:gap-3"
-      style={{ fontFamily: "'Inter', system-ui, sans-serif" }}
-    >
-      {/* ════════════════ TOP SECTION ════════════════ */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-2 sm:gap-3 items-stretch">
-        {/* ──────────── PROFILE CARD ──────────── */}
-        <div className="lg:col-span-5 rounded-xl border border-stone-200 p-3 shadow-sm bg-white flex gap-3">
-          {/* Left Column: Avatar, Date, Phone, Skills */}
-          <div className="flex flex-col items-center shrink-0 w-[155px]">
-            <div className="relative mb-2.5 flex justify-center w-full">
-              {profile.avatarUrl && !imgError ? (
-                <img
-                  src={profile.avatarUrl}
-                  alt={profile.name}
-                  onError={() => setImgError(true)}
-                  className="w-28 h-28 rounded-full object-cover border border-stone-100 shadow-sm"
-                />
-              ) : (
-                <div className="w-28 h-28 rounded-full bg-gradient-to-br from-emerald-50 to-stone-100 border border-stone-100 text-emerald-800 font-bold text-4xl flex items-center justify-center shadow-sm uppercase">
-                  {profile.initials}
-                </div>
-              )}
-            </div>
-
-
-            {/* Role */}
-            <div className="flex items-center justify-center gap-1.5 text-[11px] text-stone-500 w-full mb-2 whitespace-nowrap text-center">
-              <User className="w-3.5 h-3.5 text-stone-400 shrink-0" />
-              <span className="whitespace-nowrap">
-                Role: <span className="font-normal text-stone-700">{display(profile.jobTitle, "Annotator/Reviewer")}</span>
-              </span>
-            </div>
-
-            {profile.skills?.length > 0 && (
-              <div className="flex flex-col items-center gap-1 w-full mt-0.5">
-                <span className="text-[9px] font-bold text-stone-400 uppercase tracking-wider text-center">
-                  Skills
-                </span>
-                <div className="flex flex-wrap gap-1.5 w-full justify-center">
-                  {profile.skills.slice(0, 3).map((skill, idx) => (
-                    <span
-                      key={idx}
-                      className="bg-indigo-50/70 text-stone-700 px-2 py-0.5 rounded-full text-[9px] font-medium border border-indigo-100/50 leading-tight break-words max-w-full text-center"
-                    >
-                      {skill}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Right Column */}
-          <div className="flex-1 min-w-0 flex flex-col justify-between pt-1">
-            <div>
-              <div className="flex items-center gap-2 flex-wrap mb-2.5">
-                <h1 className="font-display text-[16px] font-bold text-stone-900 truncate leading-none">
-                  {display(profile.name, "Employee")}
-                </h1>
-                {profile.badge && (
-                  <span className="text-[9px] font-semibold uppercase tracking-wider text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-200">
-                    {profile.badge}
-                  </span>
-                )}
-              </div>
-
-              <div className="text-[11px] text-stone-600 space-y-1.5 mb-2">
-                <div className="flex items-center gap-2 truncate">
-                  <Mail className="w-3.5 h-3.5 text-stone-400 shrink-0" />
-                  <span className="text-stone-500">
-                    Email:{" "}
-                    <span
-                      className={
-                        profile.email ? "text-stone-700 font-normal" : "text-stone-400 italic"
-                      }
-                    >
-                      {display(profile.email)}
-                    </span>
-                  </span>
-                </div>
-                <div className="flex items-center gap-2 truncate">
-                  <Phone className="w-3.5 h-3.5 text-stone-400 shrink-0" />
-                  <span className="text-stone-500">
-                    Contact:{" "}
-                    <span
-                      className={
-                        profile.phone ? "text-stone-700 font-normal" : "text-stone-400 italic"
-                      }
-                    >
-                      {profile.phone || "No phone"}
-                    </span>
-                  </span>
-                </div>
-                <div className="flex items-center gap-2 truncate">
-                  <span className="w-3.5 h-3.5 flex items-center justify-center text-[8px] font-bold border border-stone-400 rounded-sm text-stone-500 shrink-0">
-                    E
-                  </span>
-                  <span className="text-stone-500">
-                    Encord ID:{" "}
-                    {profile.encordId ? (
-                      <span className="text-stone-700">{profile.encordId}</span>
-                    ) : (
-                      <span className="text-stone-400 italic">Not updated</span>
-                    )}
-                  </span>
-                </div>
-                <div className="flex items-center gap-3.5 flex-wrap">
-                  {/* DOJ with Light-Mode Hover Tooltip */}
-                  <div className="group relative flex items-center gap-2 cursor-help select-none">
-                    <Calendar className="w-3.5 h-3.5 text-stone-400 shrink-0" />
-                    <span className="text-stone-500">
-                      DOJ:{" "}
-                      <span className="text-stone-700 font-semibold">
-                        {profile.joiningDate || "-"}
-                      </span>
-                    </span>
-
-                    {/* Light-Mode Hover Tooltip for DOJ */}
-                    <div className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 hidden group-hover:flex flex-col items-center z-50 transition-all">
-                      <div className="bg-white text-stone-800 border border-stone-200/90 shadow-md rounded-lg py-1 px-2.5 text-[11px] font-semibold whitespace-nowrap">
-                        Date of Joining
-                      </div>
-                      <div className="w-2 h-2 bg-white border-r border-b border-stone-200 rotate-45 -mt-1 shadow-2xs" />
-                    </div>
-                  </div>
-
-                  {/* DOF with Light-Mode Hover Tooltip */}
-                  <div className="group relative flex items-center gap-1.5 cursor-help select-none">
-                    <span className="text-stone-500">
-                      DOF:{" "}
-                      <span className="text-stone-700 font-semibold">
-                        {profile.fullTimeDate || "-"}
-                      </span>
-                    </span>
-
-                    {/* Light-Mode Hover Tooltip for DOF */}
-                    <div className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 hidden group-hover:flex flex-col items-center z-50 transition-all">
-                      <div className="bg-white text-stone-800 border border-stone-200/90 shadow-md rounded-lg py-1 px-2.5 text-[11px] font-semibold whitespace-nowrap">
-                        Date of Full Time
-                      </div>
-                      <div className="w-2 h-2 bg-white border-r border-b border-stone-200 rotate-45 -mt-1 shadow-2xs" />
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex flex-col gap-1.5 mt-auto">
-              <div className="flex items-center justify-end">
-                <h3 className="font-display text-[15px] font-extrabold text-stone-800">
-                  Leaves
-                </h3>
-              </div>
-
-              <div className={`grid ${leaveGridColsClass} gap-2 pt-0.5`}>
-                {leaveStatCards.map(({ icon, label, remaining, quota, tabKey }) => (
-                  <div
-                    key={label}
-                    onClick={() => handleOpenAttendanceModal(tabKey)}
-                    title={`Click to view ${label} records`}
-                    className="relative flex flex-col items-center gap-0.5 border border-stone-200/90 rounded-xl pt-2 pb-1.5 px-2 bg-white shadow-2xs hover:shadow-xs hover:border-stone-300 transition-all cursor-pointer select-none"
-                  >
-                    <div
-                      className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${
-                        label === "Sick" ? "bg-orange-50" : label === "Floater" ? "bg-amber-50" : "bg-indigo-50"
-                      }`}
-                    >
-                      {icon}
-                    </div>
-                    <div className="text-center w-full">
-                      <div className="font-data text-[15px] sm:text-base font-extrabold text-stone-800 leading-none flex items-baseline justify-center gap-0.5">
-                        <span>{remaining}</span>
-                        {quota !== "—" && (
-                          <span className="text-[10px] sm:text-[11px] font-semibold text-stone-400">
-                            /{quota}
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex items-center justify-center gap-1 mt-0.5">
-                        <span className="text-[9px] font-bold text-stone-400 uppercase tracking-wider">
-                          {label}
-                        </span>
-
-                        {label === "Paid" && (
-                          <div
-                            className="group/prorated relative inline-flex items-center"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setShowProratedInfo((prev) => !prev);
-                            }}
-                          >
-                            <span
-                              className="w-3.5 h-3.5 rounded-full bg-indigo-50 hover:bg-indigo-100 text-indigo-500 hover:text-indigo-700 flex items-center justify-center transition-all cursor-pointer"
-                              title="Prorated Leaves Policy"
-                            >
-                              <Info className="w-2.5 h-2.5" />
-                            </span>
-
-                            {/* Light-Mode Hover / Click Popover */}
-                            <div
-                              className={`pointer-events-auto absolute bottom-full left-1/2 -translate-x-1/2 mb-2 ${
-                                showProratedInfo ? "flex" : "hidden group-hover/prorated:flex"
-                              } flex-col items-center z-50 transition-all w-64`}
-                              onClick={(e) => e.stopPropagation()}
-                            >
-                              <div className="bg-white text-stone-800 border border-stone-200/90 shadow-xl rounded-xl p-3 text-left w-full">
-                                {/* Header */}
-                                <div className="flex items-center justify-between pb-1.5 mb-2 border-b border-stone-100">
-                                  <div className="flex items-center gap-1.5">
-                                    <div className="w-4 h-4 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
-                                      <Info className="w-2.5 h-2.5" />
-                                    </div>
-                                    <span className="font-bold text-[12px] text-stone-900">
-                                      Prorated Paid Leaves
-                                    </span>
-                                  </div>
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setShowProratedInfo(false);
-                                    }}
-                                    className="text-stone-400 hover:text-stone-600 p-0.5 rounded"
-                                    title="Close"
-                                  >
-                                    <X className="w-3 h-3" />
-                                  </button>
-                                </div>
-
-                                {/* Plain English explanation */}
-                                <p className="text-[11px] text-stone-600 leading-relaxed">
-                                  You receive <strong className="text-stone-900 font-semibold">1 paid leave per month</strong> for the remaining months of {currentYear}
-                                  {profile.fullTimeDate && profile.fullTimeDate !== "-"
-                                    ? ` from your full-time date (${profile.fullTimeDate})`
-                                    : profile.joiningDate && profile.joiningDate !== "-"
-                                    ? ` from your joining date (${profile.joiningDate})`
-                                    : ""}.
-                                </p>
-
-                                {/* Current Quota Badge */}
-                                <div className="my-2 px-2.5 py-1.5 bg-indigo-50/70 border border-indigo-100 rounded-lg flex items-center justify-between text-[11px]">
-                                  <span className="text-stone-600 font-medium">{currentYear} Paid Quota:</span>
-                                  <span className="font-bold text-indigo-700 bg-white px-2 py-0.5 rounded border border-indigo-200 shadow-2xs">
-                                    {quota} {quota === 1 ? "Day" : "Days"}
-                                  </span>
-                                </div>
-
-                                {/* New Leave Policy Notice */}
-                                <div className="mt-2 pt-2 border-t border-stone-100 flex items-start gap-1.5 text-[10.5px] text-emerald-800 bg-emerald-50/70 p-2 rounded-lg border border-emerald-100">
-                                  <Sparkles className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
-                                  <span className="leading-snug">
-                                    Leaves will reset to <strong className="text-emerald-950 font-bold">15 on January 1</strong> as per the new leave policy for full-timers.
-                                  </span>
-                                </div>
-                              </div>
-
-                              {/* Caret Arrow pointing down */}
-                              <div className="w-2.5 h-2.5 bg-white border-r border-b border-stone-200 rotate-45 -mt-1.5 shadow-2xs" />
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
+    <div className="flex w-full flex-col gap-[11.2px] text-ink">
+      {/* Back button when viewing from Admin/PM */}
+      {showBackButton && (
+        <div>
+          <button
+            type="button"
+            onClick={() => navigate(-1)}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted hover:text-ink transition-colors"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" /> Back
+          </button>
         </div>
+      )}
 
-        {/* ───────── BADGE (col-7) ───────── */}
-        <div className="lg:col-span-7 bg-white border border-stone-200 rounded-xl p-3 flex flex-col gap-2 shadow-[0_1px_4px_rgba(28,25,23,0.06)]">
-          <div className="flex items-center justify-between pb-1">
-            <div className="flex items-center gap-2">
-              <h2 className="font-display text-[15px] font-extrabold text-stone-800">
-                Badges
-              </h2>
-              <button
-                onClick={() => setShowBadgeLogsModal(true)}
-                className="text-[10px] font-semibold text-indigo-600 hover:text-indigo-800 transition-colors"
-              >
-                Logs
-              </button>
-            </div>
-            <div className="text-[10px] font-medium text-stone-500">
-              <span className="text-indigo-600 font-bold">
-                {earnedBadgeCount}/{achievementBadges.length}
-              </span>{" "}
-              badges earned
-            </div>
-          </div>
+      <HeroCard
+        profile={{ ...profile, tenure: profile.tenure.replace(/ (Month|Year)/g, (word) => word.toLowerCase()) }}
+        title={isSelf ? `Welcome back, ${firstName}` : profile.name}
+        showPhoto={!isSelf}
+        onMoreSkills={isSelf ? () => navigate(`${portal}/profile`) : undefined}
+        status={checkinStatus}
+        onRequestLeave={isSelf ? goToLeaves : undefined}
+        profileLabel={isSelf ? "My profile" : "Edit profile"}
+        onProfile={() => (isSelf ? navigate(`${portal}/profile`) : enterEditMode())}
+        encord={{ canAdd: isSelf, saving: saveMutation.isPending, onSave: handleSaveEncordId }}
+      />
 
-          <div className="grid grid-cols-6 gap-2">
-            {achievementBadges.map((badge) => (
-              <div
-                key={badge.id}
-                className="relative flex flex-col items-center justify-between text-center p-2 rounded-2xl border border-stone-200 bg-white shadow-sm h-full"
-              >
-                <div className="absolute top-2 right-2 z-10">
-                  {badge.earned ? (
-                    <div className="w-3.5 h-3.5 rounded-full bg-indigo-50 flex items-center justify-center border border-indigo-200">
-                      <Check className="w-2.5 h-2.5 text-indigo-500 stroke-[3]" />
-                    </div>
-                  ) : (
-                    <div className="w-3.5 h-3.5 rounded-full bg-stone-100 flex items-center justify-center border border-white">
-                      <Lock className="w-2 h-2 text-stone-400" />
-                    </div>
-                  )}
-                </div>
-
-                <img
-                  src={badge.image}
-                  alt={badge.label}
-                  className={`w-9 h-9 object-contain mt-1 mb-1 relative z-0 ${badge.earned ? "" : "grayscale opacity-40"
-                    }`}
-                />
-
-                <div className="flex flex-col items-center w-full">
-                  <span
-                    className={`text-[9px] font-bold leading-tight w-full truncate px-1 ${badge.earned ? "text-stone-800" : "text-stone-400"
-                      }`}
-                  >
-                    {badge.label}
-                  </span>
-                  <span className="text-[8px] font-medium text-stone-400 mt-0.5 truncate w-full px-1">
-                    {badge.meta}
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <div className="flex flex-col gap-1.5 flex-1">
-            <h3 className="font-display text-[15px] font-extrabold text-stone-800">
-              Stats
-            </h3>
-            <div className="grid grid-cols-4 gap-2 flex-1">
-              {/* Previous Day Rank */}
-              <div className="bg-white border border-stone-200 rounded-2xl p-2.5 flex flex-col justify-between shadow-sm">
-                <div className="flex items-start justify-between">
-                  <span className="text-[10px] font-semibold text-stone-500 leading-tight max-w-[50%]">
-                    Prev Day Rank
-                  </span>
-                  <div className="w-6 h-6 rounded-full bg-indigo-50 flex items-center justify-center shrink-0">
-                    <TrendingUp className="w-3.5 h-3.5 text-indigo-600" />
-                  </div>
-                </div>
-                <div className="flex items-end justify-between mt-2.5">
-                  <div className="flex items-end gap-0.5">
-                    <span className="font-data text-[22px] font-extrabold text-stone-800 leading-none">
-                      {dailyRank ? `#${dailyRank}` : "–"}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-0.5 text-[8.5px] font-semibold text-indigo-600 -mb-0.5">
-                    {dailyRank ? (
-                      <>
-                        <span className="text-[10px]">↑</span>
-                        <span>{(dailyRank % 5) + 1}</span>
-                      </>
-                    ) : (
-                      <span className="text-stone-400">—</span>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* Weekly Rank */}
-              <div className="bg-white border border-stone-200 rounded-2xl p-2.5 flex flex-col justify-between shadow-sm">
-                <div className="flex items-start justify-between">
-                  <span className="text-[10px] font-semibold text-stone-500 leading-tight max-w-[50%]">
-                    Weekly Rank
-                  </span>
-                  <div className="w-6 h-6 rounded-full bg-violet-50 flex items-center justify-center shrink-0">
-                    <Calendar className="w-3.5 h-3.5 text-violet-600" />
-                  </div>
-                </div>
-                <div className="flex items-end justify-between mt-2.5">
-                  <div className="flex items-end gap-0.5">
-                    <span className="font-data text-[22px] font-extrabold text-stone-800 leading-none">
-                      {weeklyRank ? `#${weeklyRank}` : "—"}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-0.5 text-[8.5px] font-semibold text-violet-600 -mb-0.5">
-                    {weeklyRank ? (
-                      <>
-                        <span className="text-[10px]">↑</span>
-                        <span>{(weeklyRank % 3) + 1}</span>
-                      </>
-                    ) : (
-                      <span className="text-stone-400">—</span>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* Monthly Rank */}
-              <div className="bg-white border border-stone-200 rounded-2xl p-2.5 flex flex-col justify-between shadow-sm">
-                <div className="flex items-start justify-between">
-                  <span className="text-[10px] font-semibold text-stone-500 leading-tight max-w-[50%]">
-                    Monthly Rank
-                  </span>
-                  <div className="w-6 h-6 rounded-full bg-blue-50 flex items-center justify-center shrink-0">
-                    <Award className="w-3.5 h-3.5 text-blue-600" />
-                  </div>
-                </div>
-                <div className="flex items-end justify-between mt-2.5">
-                  <span className="font-data text-[22px] font-extrabold text-stone-800 leading-none">
-                    {monthlyRank ? `#${monthlyRank}` : "—"}
-                  </span>
-                  <div className="flex items-center gap-0.5 text-[8.5px] font-semibold text-stone-400 -mb-0.5">
-                    <span>—</span>
-                    {monthlyRank && <span>No change</span>}
-                  </div>
-                </div>
-              </div>
-
-              {/* Monthly Rating */}
-              <div className="relative bg-white border border-stone-200 rounded-2xl p-2.5 flex flex-col justify-between shadow-sm group cursor-default">
-                <div className="flex items-start justify-between">
-                  <span className="text-[10px] font-semibold text-stone-500 leading-tight max-w-[50%]">
-                    Monthly Rating
-                  </span>
-                  <div className="w-6 h-6 rounded-full bg-amber-50 flex items-center justify-center shrink-0">
-                    <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
-                  </div>
-                </div>
-                <div className="flex items-end justify-between mt-2.5">
-                  <div className="flex items-baseline gap-0.5">
-                    <span className="font-data text-[22px] font-extrabold text-stone-800 leading-none">
-                      {latestRating || "—"}
-                    </span>
-                    {latestRating && (
-                      <span className="font-data text-[9px] font-bold text-stone-500">
-                        /5
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-0.5 -mb-0.5">
-                    {[1, 2, 3, 4, 5].map((s) => (
-                      <Star
-                        key={s}
-                        className={`w-2.5 h-2.5 ${latestRating && s <= Math.floor(latestRating)
-                          ? "fill-amber-400 text-amber-400"
-                          : "fill-stone-200 text-stone-200"
-                          }`}
-                      />
-                    ))}
-                  </div>
-                </div>
-                <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-48 opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity duration-200 z-20">
-                  <div className="bg-stone-800 text-white text-[10px] leading-relaxed rounded-lg p-2.5 shadow-xl text-center">
-                    {latestPmReview?.overall_comment || "No comments recorded."}
-                  </div>
-                  <div className="w-2 h-2 bg-stone-800 rotate-45 mx-auto -mt-1" />
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+      <div className="flex flex-wrap items-stretch gap-[11.2px]">
+        {(isSelf || attentionItems.length > 0) && (
+          <AttentionCard items={attentionItems} style={{ flex: "38 1 min(100%, 416px)", animationDelay: "0.22s" }} />
+        )}
+        <MonthCard
+          title={isSelf ? `My ${monthCalendar.monthName}` : monthCalendar.monthName}
+          month={monthCalendar}
+          todayText={todayText}
+          style={{ flex: "62 1 min(100%, 608px)", animationDelay: "0.28s" }}
+        />
       </div>
 
-      {/* ══════════════════════════════════════════
-          ROW 2 — Productivity Trend | Project Status
-      ══════════════════════════════════════════ */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
-        {/* ───────── PRODUCTIVITY TREND (col-7) ───────── */}
-        <div className="lg:col-span-7 bg-white border border-stone-200 rounded-2xl p-4 flex flex-col gap-3 h-[260px] shadow-[0_1px_4px_rgba(28,25,23,0.06)]">
-          {/* Header */}
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <h3 className="font-display text-sm font-bold text-stone-800">
-                Daily Working Hours
-              </h3>
-              <p className="text-[10px] text-stone-400 mt-0.5">
-                {currentMonthLabel}
-              </p>
-            </div>
-            <div className="flex items-center gap-3">
-              {/* <EncordSyncWidget employeeId={employeeId} /> */}
-              <div className="flex items-center gap-1.5 shrink-0 bg-indigo-50/50 px-3 py-1 rounded border border-indigo-100">
-                <span className="font-data text-lg font-extrabold text-indigo-700 leading-none">
-                  {totalDailyHours}h
-                </span>
-                <span className="text-[10px] font-medium text-stone-500">
-                  Total Hours
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-3 gap-2">
-            {[
-              {
-                label: "Daily Avg",
-                value: `${activityStats.avgHours}h`,
-                color: "text-stone-800",
-              },
-              {
-                label: "Active Days",
-                value: String(activityStats.activeDays),
-                color: "text-stone-800",
-              },
-              {
-                label: "vs Team Avg",
-                value: `${activityStats.deltaPct >= 0 ? "+" : ""}${activityStats.deltaPct
-                  }%`,
-                color:
-                  activityStats.deltaPct >= 0
-                    ? "text-indigo-600"
-                    : "text-rose-500",
-              },
-            ].map(({ label, value, color }) => (
-              <div key={label} className="bg-white border border-stone-200 rounded-xl px-3 py-2 text-center">
-                <span className="text-[9px] font-bold uppercase text-stone-400 block">{label}</span>
-                <span className={`font-data text-sm font-bold ${color} block mt-0.5`}>{value}</span>
-              </div>
-            ))}
-          </div>
-
-          <div className="flex-1 min-h-[100px]">
-            {dailyData.length === 0 ? (
-              <div className="h-full flex items-center justify-center text-xs text-stone-400 bg-white rounded-xl border border-stone-100">
-                No activity recorded yet this month
-              </div>
-            ) : (
-              <div className="relative bg-white/60 border border-stone-100 rounded-xl p-2 h-full">
-                <div className="flex h-full">
-                  <div className="flex flex-col justify-between h-full pr-2 text-[8px] text-stone-400 shrink-0 font-data">
-                    {[
-                      chartMax,
-                      chartMax * 0.75,
-                      chartMax * 0.5,
-                      chartMax * 0.25,
-                      0,
-                    ].map((n, i) => (
-                      <span key={i}>{Math.round(n)}h</span>
-                    ))}
-                  </div>
-                  <div className="relative flex-1">
-                    <svg
-                      ref={svgRef}
-                      viewBox={`0 0 ${CHART_W} ${CHART_H}`}
-                      preserveAspectRatio="none"
-                      className="w-full h-full cursor-crosshair"
-                      onMouseMove={handleChartMouseMove}
-                      onMouseLeave={handleChartMouseLeave}
-                    >
-                      <defs>
-                        <linearGradient id="empFill" x1="0" y1="0" x2="0" y2="1">
-                          <stop
-                            offset="0%"
-                            stopColor="#0D9488"
-                            stopOpacity="0.12"
-                          />
-                          <stop
-                            offset="100%"
-                            stopColor="#0D9488"
-                            stopOpacity="0"
-                          />
-                        </linearGradient>
-                      </defs>
-                      {[0, 1, 2, 3, 4].map((i) => (
-                        <line
-                          key={i}
-                          x1="0"
-                          x2={CHART_W}
-                          y1={(CHART_H / 4) * i}
-                          y2={(CHART_H / 4) * i}
-                          stroke="#e7e5e4"
-                          strokeWidth="1"
-                        />
-                      ))}
-                      {hoverPoint && (
-                        <line
-                          x1={hoverPoint.x}
-                          x2={hoverPoint.x}
-                          y1="0"
-                          y2={CHART_H}
-                          stroke="#d6d3d1"
-                          strokeWidth="1"
-                          strokeDasharray="2 3"
-                        />
-                      )}
-                      <polygon
-                        points={chartGeometry.areaFill}
-                        fill="url(#empFill)"
-                      />
-                      <polyline
-                        points={chartGeometry.teamLine}
-                        fill="none"
-                        stroke="#a8a29e"
-                        strokeWidth="1.25"
-                        strokeDasharray="3 3"
-                        strokeOpacity="0.7"
-                      />
-                      <polyline
-                        points={chartGeometry.empLine}
-                        fill="none"
-                        stroke="#0f766e"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                      {hoverPoint && (
-                        <>
-                          <circle
-                            cx={hoverPoint.x}
-                            cy={hoverPoint.yTeam}
-                            r="2.5"
-                            fill="#a8a29e"
-                            stroke="white"
-                            strokeWidth="1"
-                          />
-                          <circle
-                            cx={hoverPoint.x}
-                            cy={hoverPoint.yEmp}
-                            r="3.5"
-                            fill="#0f766e"
-                            stroke="white"
-                            strokeWidth="1.5"
-                          />
-                        </>
-                      )}
-                    </svg>
-                    {hoverPoint && (
-                      <div
-                        className="absolute -top-1 bg-white/95 text-stone-700 text-[9px] rounded-lg px-2 py-1.5 pointer-events-none shadow-md border border-stone-200/70 whitespace-nowrap z-10 font-data"
-                        style={{
-                          left: `${(hoverPoint.x / CHART_W) * 100}%`,
-                          transform:
-                            hoverPoint.x / CHART_W > 0.85
-                              ? "translate(-100%, -100%)"
-                              : hoverPoint.x / CHART_W < 0.15
-                                ? "translate(0%, -100%)"
-                                : "translate(-50%, -100%)",
-                        }}
-                      >
-                        <p className="font-display font-medium text-stone-500 mb-0.5">
-                          {format(parseISO(hoverPoint.date), "EEE, d MMM")}
-                        </p>
-                        <p>
-                          You:{" "}
-                          <span className="font-semibold text-stone-800">
-                            {hoverPoint.employee_hours}h
-                          </span>
-                        </p>
-                        <p className="text-stone-400">
-                          Team: {hoverPoint.team_avg_hours}h
-                        </p>
-                      </div>
-                    )}
-                    <div className="relative w-full mt-0.5 h-3">
-                      {chartGeometry.points.map((p, i) => (
-                        <span
-                          key={i}
-                          className="absolute top-0 text-[7.5px] text-stone-400 font-medium font-data -translate-x-1/2 whitespace-nowrap"
-                          style={{ left: `${(p.x / CHART_W) * 100}%` }}
-                        >
-                          {format(parseISO(p.date), "d")}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* ───────── PROJECT STATUS (col-5) ───────── */}
-        <div className="lg:col-span-5 bg-white border border-stone-200 rounded-2xl p-4 flex flex-col gap-3 h-[260px] shadow-[0_1px_4px_rgba(28,25,23,0.06)]">
-          {/* Header */}
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <FolderKanban className="w-4 h-4 text-indigo-600" />
-              <h3 className="font-display text-sm font-bold text-stone-800">Project Status</h3>
-            </div>
-            <button
-              onClick={() => setShowLogsModal(true)}
-              className="flex items-center gap-1 text-[10px] font-semibold text-indigo-700 hover:text-indigo-800 bg-indigo-50 hover:bg-indigo-100 border border-indigo-100 px-2 py-1 rounded-lg transition-colors cursor-pointer"
-            >
-              <History className="w-3 h-3" /> Logs
-            </button>
-          </div>
-
-          {/* Project list — fills available height, scrolls for more */}
-          <div className="flex-1 min-h-0 flex flex-col gap-1.5 overflow-y-auto db-scroll">
-            {allEmployeeProjects.length === 0 ? (
-              <div className="flex-1 flex items-center justify-center text-xs text-stone-400 italic">
-                No projects assigned currently.
-              </div>
-            ) : (
-              allEmployeeProjects.slice(0, 6).map((proj) => (
-                <div key={proj.id} className="flex items-center gap-2 p-1.5 rounded-lg border border-stone-200 bg-white hover:bg-stone-100/60 transition-colors">
-                  <span className="w-7 h-7 rounded-md bg-indigo-100 text-indigo-700 flex items-center justify-center font-extrabold text-[10px] shrink-0">
-                    {proj.symbol}
-                  </span>
-                  <div className="flex-1 min-w-0">
-                    <p className="font-bold text-stone-800 text-[11px] truncate">{proj.name}</p>
-                    <p className="text-[9px] text-stone-500 truncate mt-0.5">{proj.role}</p>
-                  </div>
-                  <div className="text-right shrink-0">
-                    <span className={`inline-block px-1.5 py-0.5 text-[8px] font-semibold uppercase rounded-sm ${proj.status === "active" ? "bg-indigo-50 text-indigo-600 border border-indigo-200" : "bg-stone-100 text-stone-400 border border-stone-200"}`}>
-                      {proj.status === "active" ? "Active" : "Done"}
-                    </span>
-                    <p className="text-[8px] text-stone-400 font-data mt-0.5">{proj.startDate}</p>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-
-          <div className="border-t border-stone-100 pt-2 flex items-center justify-between text-[10px] text-stone-400">
-            <span>Active allocations</span>
-            <strong className="text-stone-700 font-data">
-              {allEmployeeProjects.length} total
-            </strong>
-          </div>
-        </div>
+      <div className="flex flex-wrap items-stretch gap-[11.2px]">
+        <LeaveLeftCard rows={leaveRows} onSeeDetails={() => setAttendanceModalTab("paid")} style={{ flex: "1 1 300px", animationDelay: "0.34s" }} />
+        <RatingCard
+          rating={latestRating}
+          ranks={[
+            { label: "Previous day", value: rankText(dailyRank) },
+            { label: "This week", value: rankText(weeklyRank) },
+            { label: "This month", value: rankText(monthlyRank) },
+          ]}
+          style={{ flex: "1 1 300px", animationDelay: "0.40s" }}
+        />
+        <HoursCard
+          month={monthCalendar}
+          monthLabel={currentMonthLabel}
+          total={totalDailyHours}
+          stats={activityStats}
+          activeDays={monthActiveDaySet}
+          style={{ flex: "1 1 300px", animationDelay: "0.46s" }}
+        />
       </div>
 
-      {/* ══════════════════════════════════════════
-          ROW 3 — Notes/Perf History  |  Awards
-      ══════════════════════════════════════════ */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
-        {/* ───────── NOTES & PERFORMANCE HISTORY (col-8) ───────── */}
-        <div className="lg:col-span-8 bg-white border border-stone-200 rounded-2xl p-4 flex flex-col gap-3 shadow-[0_1px_4px_rgba(28,25,23,0.06)]">
-          <div className="flex flex-col gap-3 h-full">
-            <div className="flex gap-5 border-b border-stone-100 pb-0.5">
-              {canViewNotes && (
-                <button
-                  type="button"
-                  onClick={() => setBottomTab("notes")}
-                  className={`flex items-center gap-1.5 pb-2 -mb-[3px] border-b-[2px] font-semibold text-[13px] transition-colors ${bottomTab === "notes"
-                    ? "border-indigo-500 text-indigo-600"
-                    : "border-transparent text-stone-400 hover:text-stone-600"
-                    }`}
-                >
-                  <FileText className="w-4 h-4" /> Notes
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setBottomTab("performance")}
-                className={`flex items-center gap-1.5 pb-2 -mb-[3px] border-b-[2px] font-semibold text-[13px] transition-colors ${bottomTab === "performance" || !canViewNotes
-                  ? "border-indigo-500 text-indigo-600"
-                  : "border-transparent text-stone-400 hover:text-stone-600"
-                  }`}
-              >
-                <TrendingUp className="w-4 h-4" /> Performance History
-              </button>
-            </div>
-            {/* Tab body */}
-            {bottomTab === "notes" && canViewNotes ? (
-              <div className="grid grid-cols-3 gap-3 flex-1">
-                {/* Complaints */}
-                <div className="flex flex-col bg-white border border-stone-200 rounded-xl p-2.5 h-[210px]">
-                  <div className="flex items-center justify-between gap-1.5 mb-2 shrink-0">
-                    <div className="flex items-center gap-1.5">
-                      <AlertCircle className="w-3.5 h-3.5 text-rose-500 shrink-0" />
-                      <h3 className="text-[10px] font-bold text-stone-700 uppercase tracking-wider">Complaints</h3>
-                      <span className="px-1.5 py-0.5 text-[10px] font-extrabold rounded-full bg-rose-50 text-rose-600 border border-rose-200/80 leading-none ml-0.5">
-                        {complaintsCount}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <button onClick={() => setNotesModal({ isOpen: true, type: 'complaints', title: 'Complaints History', data: complaintsList })} className="flex items-center gap-1 text-[9px] font-semibold text-stone-500 hover:text-stone-800 bg-stone-100 hover:bg-stone-200 border border-stone-200 px-1.5 py-0.5 rounded transition-colors cursor-pointer">
-                        <History className="w-2.5 h-2.5" /> History
-                      </button>
-
-
-                      {canManageNotes && !isSelf && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setNoteForm({
-                              title: "",
-                              content: "",
-                              severity: "medium",
-                            });
-                            setNoteFormError("");
-                            setAddNoteModal({
-                              isOpen: true,
-                              type: "complaint",
-                            });
-                          }}
-                          className="flex items-center justify-center bg-stone-100 hover:bg-stone-200 border border-stone-200 w-5 h-5 rounded transition-colors text-stone-600"
-                        >
-                          <Plus className="w-3 h-3" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="flex flex-col gap-1.5 flex-1 min-h-0 overflow-y-auto db-scroll pr-1">
-                    {openComplaints.length > 0 ? (
-                      <>
-                        {[...(openComplaints || [])]
-                          .reverse()
-                          .map((item, idx) => (
-                            <div
-                              key={item.id ?? idx}
-                              className="group relative flex items-start gap-1.5 bg-rose-50/50 border border-rose-100/70 p-1.5 rounded-lg"
-                            >
-                              <p className="text-[10px] text-stone-600 leading-snug flex-1 min-w-0 break-words">
-                                {item.title
-                                  ? `${item.title}${item.content ? ` — ${item.content}` : ""
-                                  }`
-                                  : item.message ||
-                                  item.reason ||
-                                  item.note ||
-                                  "Complaint recorded"}
-                              </p>
-
-                              {canManageNotes && !isSelf && item.id && (
-                                <div className="flex items-center gap-0.5 shrink-0 opacity-0 group-hover:opacity-100 transition-all">
-                                  <button
-                                    type="button"
-                                    title="Mark as resolved"
-                                    onClick={() => {
-                                      if (
-                                        window.confirm(
-                                          "Mark this complaint as resolved?"
-                                        )
-                                      ) {
-                                        resolveNoteMutation.mutate({
-                                          id: item.id,
-                                        });
-                                      }
-                                    }}
-                                    disabled={resolveNoteMutation.isPending}
-                                    className="p-0.5 rounded text-stone-400 hover:text-indigo-600 hover:bg-indigo-50"
-                                  >
-                                    <Check className="w-3 h-3" />
-                                  </button>
-
-                                  <button
-                                    type="button"
-                                    title="Delete"
-                                    onClick={() => {
-                                      if (
-                                        window.confirm(
-                                          "Delete this complaint?"
-                                        )
-                                      ) {
-                                        deleteNoteMutation.mutate(item.id);
-                                      }
-                                    }}
-                                    disabled={deleteNoteMutation.isPending}
-                                    className="p-0.5 rounded text-stone-400 hover:text-rose-600 hover:bg-rose-100"
-                                  >
-                                    <Trash2 className="w-3 h-3" />
-                                  </button>
-                                </div>
-                              )}
-                            </div>
-                          ))}
-
-                      </>
-                    ) : (
-                      <p className="text-[10px] text-stone-400 italic">
-                        No open complaints.
-                      </p>
-                    )}
-                  </div>
-                </div>
-
-                {/* Warnings */}
-                <div className="flex flex-col bg-white border border-stone-200 rounded-xl p-2.5 h-[210px]">
-                  <div className="flex items-center justify-between gap-1.5 mb-2 shrink-0">
-                    <div className="flex items-center gap-1.5">
-                      <AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                      <h3 className="text-[10px] font-bold text-stone-700 uppercase tracking-wider">Warnings</h3>
-                      <span className="px-1.5 py-0.5 text-[10px] font-extrabold rounded-full bg-amber-50 text-amber-600 border border-amber-200/80 leading-none ml-0.5">
-                        {warningsCount}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <button onClick={() => setNotesModal({ isOpen: true, type: 'warnings', title: 'Warnings History', data: warningsList })} className="flex items-center gap-1 text-[9px] font-semibold text-stone-500 hover:text-stone-800 bg-stone-100 hover:bg-stone-200 border border-stone-200 px-1.5 py-0.5 rounded transition-colors cursor-pointer">
-                        <History className="w-2.5 h-2.5" /> History
-                      </button>
-
-
-                      {canManageNotes && !isSelf && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setNoteForm({
-                              title: "",
-                              content: "",
-                              severity: "medium",
-                            });
-                            setNoteFormError("");
-                            setAddNoteModal({
-                              isOpen: true,
-                              type: "warning",
-                            });
-                          }}
-                          className="flex items-center justify-center bg-stone-100 hover:bg-stone-200 border border-stone-200 w-5 h-5 rounded transition-colors text-stone-600"
-                        >
-                          <Plus className="w-3 h-3" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="flex flex-col gap-1.5 flex-1 min-h-0 overflow-y-auto db-scroll pr-1">
-                    {openWarnings.length > 0 ? (
-                      <>
-                        {[...(openWarnings || [])]
-                          .reverse()
-                          .map((item, idx) => (
-                            <div
-                              key={item.id ?? idx}
-                              className="group relative flex items-start gap-1.5 bg-amber-50/50 border border-amber-100/70 p-1.5 rounded-lg"
-                            >
-                              <p className="text-[10px] text-stone-600 leading-snug flex-1 min-w-0 break-words">
-                                {item.title
-                                  ? `${item.title}${item.content ? ` — ${item.content}` : ""
-                                  }`
-                                  : item.message ||
-                                  item.reason ||
-                                  item.note ||
-                                  "Warning issued"}
-                              </p>
-
-                              {canManageNotes && !isSelf && item.id && (
-                                <div className="flex items-center gap-0.5 shrink-0 opacity-0 group-hover:opacity-100 transition-all">
-                                  <button
-                                    type="button"
-                                    title="Mark as resolved"
-                                    onClick={() => {
-                                      if (
-                                        window.confirm(
-                                          "Mark this warning as resolved?"
-                                        )
-                                      ) {
-                                        resolveNoteMutation.mutate({
-                                          id: item.id,
-                                        });
-                                      }
-                                    }}
-                                    disabled={resolveNoteMutation.isPending}
-                                    className="p-0.5 rounded text-stone-400 hover:text-indigo-600 hover:bg-indigo-50"
-                                  >
-                                    <Check className="w-3 h-3" />
-                                  </button>
-
-                                  <button
-                                    type="button"
-                                    title="Delete"
-                                    onClick={() => {
-                                      if (
-                                        window.confirm("Delete this warning?")
-                                      ) {
-                                        deleteNoteMutation.mutate(item.id);
-                                      }
-                                    }}
-                                    disabled={deleteNoteMutation.isPending}
-                                    className="p-0.5 rounded text-stone-400 hover:text-rose-600 hover:bg-rose-100"
-                                  >
-                                    <Trash2 className="w-3 h-3" />
-                                  </button>
-                                </div>
-                              )}
-                            </div>
-                          ))}
-
-                      </>
-                    ) : (
-                      <p className="text-[10px] text-stone-400 italic">
-                        No open warnings.
-                      </p>
-                    )}
-                  </div>
-                </div>
-
-                {/* Recognition */}
-                <div className="flex flex-col bg-white border border-stone-200 rounded-xl p-2.5 h-[210px]">
-                  <div className="flex items-center justify-between gap-1.5 mb-2 shrink-0">
-                    <div className="flex items-center gap-1.5">
-                      <Award className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-                      <h3 className="text-[10px] font-bold text-stone-700 uppercase tracking-wider">Recognition</h3>
-                      <span className="px-1.5 py-0.5 text-[10px] font-extrabold rounded-full bg-indigo-50 text-indigo-600 border border-indigo-200/80 leading-none ml-0.5">
-                        {recognitionsList.length}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <button onClick={() => setNotesModal({ isOpen: true, type: 'recognitions', title: 'Recognition History', data: recognitionsList })} className="flex items-center gap-1 text-[9px] font-semibold text-stone-500 hover:text-stone-800 bg-stone-100 hover:bg-stone-200 border border-stone-200 px-1.5 py-0.5 rounded transition-colors cursor-pointer">
-                        <History className="w-2.5 h-2.5" /> History
-                      </button>
-
-
-                      {canManageNotes && !isSelf && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setNoteForm({
-                              title: "",
-                              content: "",
-                              severity: "medium",
-                            });
-                            setNoteFormError("");
-                            setAddNoteModal({
-                              isOpen: true,
-                              type: "recognition",
-                            });
-                          }}
-                          className="flex items-center justify-center bg-stone-100 hover:bg-stone-200 border border-stone-200 w-5 h-5 rounded transition-colors text-stone-600"
-                        >
-                          <Plus className="w-3 h-3" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="flex flex-col gap-1.5 flex-1 min-h-0 overflow-y-auto db-scroll pr-1">
-                    {openRecognitions.length > 0 ? (
-                      <>
-                        {[...(openRecognitions || [])]
-                          .reverse()
-                          .map((item, idx) => (
-                            <div
-                              key={item.id ?? idx}
-                              className="group relative flex items-start gap-1.5 bg-indigo-50/50 border border-indigo-100/70 p-1.5 rounded-lg"
-                            >
-                              <p className="text-[10px] text-stone-600 leading-snug flex-1 min-w-0 break-words">
-                                {item.title
-                                  ? `${item.title}${item.content ? ` — ${item.content}` : ""
-                                  }`
-                                  : item.message ||
-                                  item.reason ||
-                                  item.note ||
-                                  "Recognition received"}
-                              </p>
-
-                              {canManageNotes && !isSelf && item.id && (
-                                <div className="flex items-center gap-0.5 shrink-0 opacity-0 group-hover:opacity-100 transition-all">
-                                  <button
-                                    type="button"
-                                    title="Mark as resolved"
-                                    onClick={() => {
-                                      if (
-                                        window.confirm(
-                                          "Mark this recognition as resolved?"
-                                        )
-                                      ) {
-                                        resolveNoteMutation.mutate({
-                                          id: item.id,
-                                        });
-                                      }
-                                    }}
-                                    disabled={resolveNoteMutation.isPending}
-                                    className="p-0.5 rounded text-stone-400 hover:text-indigo-600 hover:bg-indigo-50"
-                                  >
-                                    <Check className="w-3 h-3" />
-                                  </button>
-
-                                  <button
-                                    type="button"
-                                    title="Delete"
-                                    onClick={() => {
-                                      if (
-                                        window.confirm(
-                                          "Delete this recognition?"
-                                        )
-                                      ) {
-                                        deleteNoteMutation.mutate(item.id);
-                                      }
-                                    }}
-                                    disabled={deleteNoteMutation.isPending}
-                                    className="p-0.5 rounded text-stone-400 hover:text-rose-600 hover:bg-rose-100"
-                                  >
-                                    <Trash2 className="w-3 h-3" />
-                                  </button>
-                                </div>
-                              )}
-                            </div>
-                          ))}
-
-                      </>
-                    ) : (
-                      <p className="text-[10px] text-stone-400 italic">
-                        No open recognition messages.
-                      </p>
-                    )}
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <div className="flex flex-col gap-2 flex-1 min-h-0 max-h-[210px] overflow-y-auto db-scroll pr-1">
-                {perfReviews.length > 0 ? (
-                  [...(perfReviews || [])].reverse().map((review, idx) => {
-                    const rts = review.parameter_values?.map((p) => p.pm_rating).filter((r) => r != null) || [];
-                    const rAvg = rts.length ? (rts.reduce((s, v) => s + v, 0) / rts.length).toFixed(1) : null;
-                    return (
-                      <div key={idx} className="flex items-start gap-3 bg-white border border-stone-100 rounded-xl p-3">
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2 mb-1">
-                            <span className="text-[11px] font-bold text-stone-800">{review.period || "Review"}</span>
-                            {rAvg && (
-                              <span className="flex items-center gap-0.5 text-[9px] font-bold text-amber-700 bg-amber-50 border border-amber-100 px-1.5 py-0.5 rounded-md">
-                                <Star className="w-2.5 h-2.5 fill-amber-400 text-amber-400" />{" "}
-                                {rAvg}
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-[10px] text-stone-600 leading-relaxed">
-                            {review.overall_comment || "No detailed comments."}
-                          </p>
-                        </div>
-                      </div>
-                    );
-                  })
-                ) : (
-                  <p className="text-[10px] text-stone-400 italic">
-                    No performance history found.
-                  </p>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* ───────── AWARDS (col-4) ───────── */}
-        <div className="lg:col-span-4 bg-white border border-stone-200 rounded-2xl p-4 flex flex-col gap-3 shadow-[0_1px_4px_rgba(28,25,23,0.06)]">
-          <div className="flex items-center gap-2 border-b border-stone-100 pb-3">
-            <Award className="w-4 h-4 text-indigo-600" />
-            <h3 className="font-display text-sm font-bold text-stone-800">
-              Awards
-            </h3>
-
-          </div>
-
-          <div className="flex flex-col gap-2 flex-1 overflow-y-auto db-scroll">
-            {[
-              {
-                icon: Trophy,
-                title: "Top Performer",
-                date: "August 2026",
-                earned: false,
-                color: "text-amber-500",
-              },
-              {
-                icon: Star,
-                title: "Quality Champion",
-                date: "July 2026",
-                earned: false,
-                color: "text-amber-500",
-              },
-              {
-                icon: Target,
-                title: "Perfect Attendance",
-                date: "June 2026",
-                earned: false,
-                color: "text-indigo-500",
-              },
-            ].map(({ icon: Icon, title, date, earned, color }) => (
-              <div
-                key={title}
-                className={`flex items-center gap-3 p-2.5 rounded-xl border transition-colors ${earned
-                  ? "bg-stone-50 border-stone-200 hover:bg-stone-100/60"
-                  : "bg-stone-50/40 border-stone-200/50 opacity-50"
-                  }`}
-              >
-                <span
-                  className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${earned ? "bg-white border border-stone-200" : "bg-stone-100"
-                    }`}
-                >
-                  <Icon
-                    className={`w-4 h-4 ${earned ? color : "text-stone-400"
-                      }`}
-                  />
-                </span>
-                <div className="min-w-0">
-                  <p
-                    className={`text-[11px] font-bold truncate ${earned ? "text-stone-800" : "text-stone-500"
-                      }`}
-                  >
-                    {title}
-                  </p>
-                  <p
-                    className={`text-[9.5px] ${earned ? "text-stone-400" : "text-stone-300"
-                      }`}
-                  >
-                    {date}
-                  </p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
+      <div className="flex flex-wrap items-stretch gap-[11.2px]">
+        <ProjectsCard
+          title={isSelf ? "My projects" : "Projects"}
+          projects={projectRows}
+          onLogs={() => setShowLogsModal(true)}
+          onViewAll={() => navigate(`${portal}/projects`)}
+          onOpen={() => navigate(`${portal}/projects`)}
+          style={{ flex: "60 1 min(100%, 608px)", animationDelay: "0.52s" }}
+        />
+        <NotesCard
+          tab={bottomTab}
+          onTab={setBottomTab}
+          showNotes={canViewNotes}
+          notes={noteRows}
+          reviews={reviewRows}
+          style={{ flex: "40 1 min(100%, 384px)", animationDelay: "0.58s" }}
+        />
       </div>
+
+      <BadgesCard badges={achievementBadges.map(toBadge)} onLogs={() => setShowBadgeLogsModal(true)} style={{ animationDelay: "0.64s" }} />
 
       {/* ════════════ ADD NOTE MODAL ════════════ */}
       {addNoteModal.isOpen && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-stone-900/40 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[rgba(13,18,48,.55)]">
           <div className="bg-white border border-stone-200 rounded-t-2xl sm:rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
             <div className="px-4 py-3 border-b border-stone-100 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
@@ -2783,7 +1984,7 @@ const EmployeeDashboard = () => {
               </div>
               <button
                 onClick={() => setAddNoteModal({ isOpen: false, type: null })}
-                className="w-8 h-8 rounded-xl text-stone-400 hover:text-stone-600 hover:bg-stone-100 flex items-center justify-center"
+                className="w-8 h-8 rounded-control-sm text-stone-400 hover:text-stone-600 hover:bg-stone-100 flex items-center justify-center"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -2904,7 +2105,7 @@ const EmployeeDashboard = () => {
 
       {/* ════════════════ NOTES HISTORY MODAL ════════════════ */}
       {notesModal.isOpen && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-stone-900/40 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[rgba(13,18,48,.55)]">
           <div className="bg-white border border-stone-200 rounded-t-2xl sm:rounded-2xl w-full max-w-xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh] sm:max-h-[85vh]">
             <div className="px-4 py-3 border-b border-stone-100 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
@@ -2935,7 +2136,7 @@ const EmployeeDashboard = () => {
               </div>
               <button
                 onClick={() => setNotesModal({ ...notesModal, isOpen: false })}
-                className="w-8 h-8 rounded-xl text-stone-400 hover:text-stone-600 hover:bg-stone-100 flex items-center justify-center transition-colors cursor-pointer"
+                className="w-8 h-8 rounded-control-sm text-stone-400 hover:text-stone-600 hover:bg-stone-100 flex items-center justify-center transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -3012,7 +2213,7 @@ const EmployeeDashboard = () => {
 
       {/* ════════════════ PROJECT LOGS MODAL ════════════════ */}
       {showLogsModal && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-stone-900/40 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[rgba(13,18,48,.55)]">
           <div className="bg-white border border-stone-200 rounded-t-2xl sm:rounded-2xl w-full max-w-xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh] sm:max-h-[85vh]">
             <div className="px-4 py-3 border-b border-stone-100 flex items-center justify-between bg-white/50">
               <div className="flex items-center gap-2.5">
@@ -3030,7 +2231,7 @@ const EmployeeDashboard = () => {
               </div>
               <button
                 onClick={() => setShowLogsModal(false)}
-                className="w-8 h-8 rounded-xl text-stone-400 hover:text-stone-600 hover:bg-stone-200/50 flex items-center justify-center transition-colors cursor-pointer"
+                className="w-8 h-8 rounded-control-sm text-stone-400 hover:text-stone-600 hover:bg-stone-200/50 flex items-center justify-center transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -3097,7 +2298,7 @@ const EmployeeDashboard = () => {
       )}
 
       {showBadgeLogsModal && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-stone-900/40 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[rgba(13,18,48,.55)]">
           <div className="bg-white border border-stone-200 rounded-t-2xl sm:rounded-2xl w-full max-w-xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh] sm:max-h-[85vh]">
             <div className="px-4 py-3 border-b border-stone-100 flex items-center justify-between bg-white/50">
               <div className="flex items-center gap-2.5">
@@ -3115,7 +2316,7 @@ const EmployeeDashboard = () => {
               </div>
               <button
                 onClick={() => setShowBadgeLogsModal(false)}
-                className="w-8 h-8 rounded-xl text-stone-400 hover:text-stone-600 hover:bg-stone-200/50 flex items-center justify-center transition-colors cursor-pointer"
+                className="w-8 h-8 rounded-control-sm text-stone-400 hover:text-stone-600 hover:bg-stone-200/50 flex items-center justify-center transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -3184,315 +2385,22 @@ const EmployeeDashboard = () => {
         </div>
       )}
 
-      {/* ════════════ ATTENDANCE / LEAVE DETAILS MODAL ════════════ */}
+      {/* ════════════ LEAVE DETAILS ════════════ */}
       {attendanceModalTab && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/40 backdrop-blur-sm animate-in fade-in duration-150">
-          <div className="bg-white border border-stone-200 rounded-2xl w-[580px] sm:w-[620px] h-[520px] shadow-2xl overflow-hidden flex flex-col">
-            <div className="px-5 py-4 border-b border-stone-100 flex items-center justify-between bg-stone-50/50 flex-shrink-0">
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center font-semibold border border-indigo-100">
-                  {attendanceModalTab === "wfh" ? (
-                    <Home className="w-4 h-4 text-indigo-600" />
-                  ) : attendanceModalTab === "paid" ? (
-                    <Calendar className="w-4 h-4 text-indigo-600" />
-                  ) : attendanceModalTab === "floater" ? (
-                    <Star className="w-4 h-4 text-orange-500" />
-                  ) : (
-                    <HeartPulse className="w-4 h-4 text-amber-600" />
-                  )}
-                </div>
-                <div>
-                  <h3 className="font-display text-sm font-bold text-stone-800 flex items-center gap-2">
-                    Attendance & Leave Records
-                    <span className="text-xs font-normal text-stone-500">
-                      • {employee?.name || "Employee"}
-                    </span>
-                  </h3>
-                  <p className="text-[11px] text-stone-500 mt-0.5">
-                    View detailed history of WFH and leave applications
-                  </p>
-                </div>
-              </div>
-
-              {/* Month Navigator Controls & Close button */}
-              <div className="flex items-center gap-3">
-                <div className="flex items-center justify-between w-[130px] shrink-0 bg-stone-100/80 border border-stone-200/80 p-0.5 rounded-full text-xs font-semibold text-stone-700 shadow-2xs">
-                  <button
-                    disabled={
-                      modalSelectedMonth.getFullYear() < 2025 ||
-                      (modalSelectedMonth.getFullYear() === 2025 &&
-                        modalSelectedMonth.getMonth() <= 7)
-                    }
-                    onClick={() =>
-                      setModalSelectedMonth(
-                        (prev) =>
-                          new Date(prev.getFullYear(), prev.getMonth() - 1, 1)
-                      )
-                    }
-                    className="w-6 h-6 rounded-full flex items-center justify-center shrink-0 hover:bg-white hover:text-stone-900 transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-stone-400"
-                    title="Previous month"
-                  >
-                    <ChevronLeft className="w-3.5 h-3.5" />
-                  </button>
-                  <span
-                    onClick={() => setModalSelectedMonth(new Date())}
-                    className="text-center flex-1 text-[11px] font-bold tracking-wide uppercase text-stone-700 select-none truncate cursor-pointer hover:text-blue-600 transition-colors"
-                    title="Click to return to current month"
-                  >
-                    {format(modalSelectedMonth, "MMM yyyy")}
-                  </span>
-                  <button
-                    disabled={
-                      modalSelectedMonth.getFullYear() > new Date().getFullYear() + 1 ||
-                      (modalSelectedMonth.getFullYear() === new Date().getFullYear() + 1 &&
-                        modalSelectedMonth.getMonth() >= 11)
-                    }
-                    onClick={() =>
-                      setModalSelectedMonth(
-                        (prev) =>
-                          new Date(prev.getFullYear(), prev.getMonth() + 1, 1)
-                      )
-                    }
-                    className="w-6 h-6 rounded-full flex items-center justify-center shrink-0 hover:bg-white hover:text-stone-900 transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-stone-400"
-                    title="Next month"
-                  >
-                    <ChevronRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-                <button
-                  onClick={() => setAttendanceModalTab(null)}
-                  className="w-8 h-8 rounded-xl text-stone-400 hover:text-stone-600 hover:bg-stone-100 flex items-center justify-center transition-colors cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-
-            {/* Modal Tabs */}
-            <div className="flex border-b border-stone-100 bg-stone-50/30 px-5 pt-3 gap-2 flex-shrink-0">
-              {[
-                {
-                  key: "wfh",
-                  label: "WFH",
-                  count: modalWfhList.length,
-                  icon: <Home className="w-3.5 h-3.5" />,
-                },
-                {
-                  key: "paid",
-                  label: "Paid",
-                  count: modalLeavesList.filter(
-                    (l) => normalizeLeaveType(l.leave_type) === "paid"
-                  ).length,
-                  icon: <Calendar className="w-3.5 h-3.5" />,
-                },
-                {
-                  key: "casual_sick",
-                  label: "Sick / Casual",
-                  isPaused: true,
-                  tooltip: "Sick / Casual leave is temporarily paused. Viewing historical records only.",
-                  count: modalLeavesList.filter(
-                    (l) => normalizeLeaveType(l.leave_type) === "casual_sick"
-                  ).length,
-                  icon: <HeartPulse className="w-3.5 h-3.5 text-amber-600" />,
-                },
-              
-                  {
-                    key: "floater",
-                    label: "Floater",
-                    count: modalLeavesList.filter(
-                      (l) => normalizeLeaveType(l.leave_type) === "floater"
-                    ).length,
-                    icon: <Star className="w-3.5 h-3.5" />,
-                  },
-].map((tab) => (
-                <button
-                  key={tab.key}
-                  onClick={() => setAttendanceModalTab(tab.key)}
-                  title={tab.tooltip || `View ${tab.label} records`}
-                  className={`flex items-center gap-2 px-3 py-2 text-xs font-semibold rounded-t-xl border-b-2 transition-all cursor-pointer ${attendanceModalTab === tab.key
-                    ? "border-indigo-600 text-indigo-700 bg-white shadow-xs"
-                    : tab.isPaused
-                    ? "border-transparent text-amber-700 hover:text-amber-800 bg-amber-50/60 hover:bg-amber-100/60"
-                    : "border-transparent text-stone-500 hover:text-stone-700 hover:bg-stone-100/50"
-                    }`}
-                >
-                  {tab.icon}
-                  <span>{tab.label}</span>
-                  {tab.isPaused && (
-                    <span className="px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider rounded-md bg-amber-100 text-amber-800 border border-amber-300/80">
-                      Paused
-                    </span>
-                  )}
-                  <span
-                    className={`px-1.5 py-0.5 text-[10px] font-bold rounded-full ${attendanceModalTab === tab.key
-                      ? "bg-indigo-100 text-indigo-700"
-                      : tab.isPaused
-                      ? "bg-amber-100 text-amber-800"
-                      : "bg-stone-100 text-stone-600"
-                      }`}
-                  >
-                    {tab.count}
-                  </span>
-                </button>
-              ))}
-            </div>
-
-            {/* Modal Body */}
-            <div className="p-5 overflow-y-auto flex-1">
-              {attendanceModalTab === "wfh" && (
-                <div>
-                  {modalWfhList.length === 0 ? (
-                    <div className="text-center py-10 text-stone-400">
-                      <Home className="w-8 h-8 mx-auto mb-2 opacity-40 text-stone-400" />
-                      <p className="text-xs font-medium">
-                        No WFH requests recorded for {format(modalSelectedMonth, "MMMM yyyy")}.
-                      </p>
-                    </div>
-                  ) : (
-                    <div className="space-y-2.5">
-                      {modalWfhList.map((wfh) => (
-                        <div
-                          key={wfh.id}
-                          className="p-3.5 rounded-xl border border-stone-100 bg-stone-50/50 hover:bg-stone-50 transition-colors flex items-center justify-between gap-4"
-                        >
-                          <div className="space-y-1">
-                            <div className="flex items-center gap-2">
-                              <span className="text-xs font-bold text-stone-800">
-                                {wfh.wfh_date}
-                                {wfh.end_date && wfh.end_date !== wfh.wfh_date
-                                  ? ` to ${wfh.end_date}`
-                                  : ""}
-                              </span>
-                              <span
-                                className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${(wfh.status || "pending").toLowerCase() ===
-                                  "approved"
-                                  ? "bg-indigo-100 text-indigo-700"
-                                  : (wfh.status || "pending").toLowerCase() ===
-                                    "rejected"
-                                    ? "bg-rose-100 text-rose-700"
-                                    : "bg-amber-100 text-amber-700"
-                                  }`}
-                              >
-                                {wfh.status || "Pending"}
-                              </span>
-                            </div>
-                            <p className="text-xs text-stone-600">
-                              {wfh.reason || "No reason specified"}
-                            </p>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {(attendanceModalTab === "paid" ||
-                attendanceModalTab === "casual_sick" ||
-                attendanceModalTab === "floater") && (
-                  <div>
-                    {attendanceModalTab === "casual_sick" && (
-                      <div className="mb-3.5 p-3 rounded-xl bg-amber-50/80 border border-amber-200/90 flex items-start gap-2.5 text-xs text-amber-900 shadow-2xs">
-                        <HeartPulse className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                        <div>
-                          <span className="font-bold">Sick / Casual Leave is Temporarily Paused</span>
-                          <p className="text-amber-800 text-[11px] mt-0.5">
-                            New sick leave applications are temporarily disabled. Your past approved and rejected sick leave records for {format(modalSelectedMonth, "MMMM yyyy")} are preserved below.
-                          </p>
-                        </div>
-                      </div>
-                    )}
-                    {modalLeavesList.filter(
-                      (l) =>
-                        normalizeLeaveType(l.leave_type) === attendanceModalTab
-                    ).length === 0 ? (
-                      <div className="text-center py-10 text-stone-400">
-                        <Calendar className="w-8 h-8 mx-auto mb-2 opacity-40 text-stone-400" />
-                        <p className="text-xs font-medium">
-                          {attendanceModalTab === "casual_sick"
-                            ? `No historical Sick/Casual leave records found for ${format(modalSelectedMonth, "MMMM yyyy")}.`
-                            : `No ${attendanceModalTab === "paid" ? "Paid" : "Floater"} leave records found for ${format(modalSelectedMonth, "MMMM yyyy")}.`}
-                        </p>
-                      </div>
-                    ) : (
-                      <div className="space-y-2.5">
-                        {modalLeavesList
-                          .filter(
-                            (l) =>
-                              normalizeLeaveType(l.leave_type) ===
-                              attendanceModalTab
-                          )
-                          .map((leave) => (
-                            <div
-                              key={leave.id}
-                              className="p-3.5 rounded-xl border border-stone-100 bg-stone-50/50 hover:bg-stone-50 transition-colors flex items-center justify-between gap-4"
-                            >
-                              <div className="space-y-1">
-                                <div className="flex items-center gap-2">
-                                  <span className="text-xs font-bold text-stone-800">
-                                    {leave.start_date || "—"}
-                                    {leave.end_date &&
-                                      leave.end_date !== leave.start_date
-                                      ? ` to ${leave.end_date}`
-                                      : ""}
-                                  </span>
-                                  {leave.is_half_day && (
-                                    <span className="text-[10px] bg-indigo-50 text-indigo-700 font-semibold px-2 py-0.5 rounded-md">
-                                      Half Day
-                                    </span>
-                                  )}
-                                  <span
-                                    className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${(leave.status || "pending").toLowerCase() ===
-                                      "approved"
-                                      ? "bg-indigo-100 text-indigo-700"
-                                      : (leave.status || "pending").toLowerCase() ===
-                                        "rejected"
-                                        ? "bg-rose-100 text-rose-700"
-                                        : "bg-amber-100 text-amber-700"
-                                      }`}
-                                  >
-                                    {leave.status || "Pending"}
-                                  </span>
-                                </div>
-                                <p className="text-xs text-stone-600">
-                                  {leave.reason || "No reason specified"}
-                                </p>
-                              </div>
-                              <div className="text-right flex-shrink-0">
-                                <span className="text-xs font-semibold text-stone-500">
-                                  {leave.is_half_day
-                                    ? "0.5 day"
-                                    : leave.start_date && leave.end_date
-                                      ? `${getWorkingDayCount(
-                                        leave.start_date,
-                                        leave.end_date
-                                      )} days`
-                                      : "1 day"}
-                                </span>
-                              </div>
-                            </div>
-                          ))}
-                      </div>
-                    )}
-                  </div>
-                )}
-            </div>
-
-            <div className="px-5 py-3 border-t border-stone-100 bg-stone-50/50 flex justify-end flex-shrink-0">
-              <button
-                onClick={() => setAttendanceModalTab(null)}
-                className="px-4 py-1.5 text-xs font-semibold text-stone-600 bg-white border border-stone-200 rounded-xl hover:bg-stone-100 transition-colors cursor-pointer"
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
+        <LeaveDetailsModal
+          name={employee?.name || profile.name}
+          tab={attendanceModalTab}
+          onTabChange={setAttendanceModalTab}
+          records={leaveRecords}
+          balances={Object.fromEntries(leaveRows.map((row) => [row.key, { left: row.left, total: row.total }]))}
+          onClose={() => setAttendanceModalTab(null)}
+          onOpenAll={isSelf ? goToLeaves : undefined}
+        />
       )}
 
       {/* ════════════ EDIT PROFILE MODAL ════════════ */}
       {isEditing && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-stone-900/40 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[rgba(13,18,48,.55)]">
           <div className="bg-white border border-stone-200 rounded-t-2xl sm:rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
             <div className="px-4 py-3 border-b border-stone-100 flex items-center justify-between">
               <h3 className="font-display text-sm font-bold text-stone-800">
@@ -3500,7 +2408,7 @@ const EmployeeDashboard = () => {
               </h3>
               <button
                 onClick={cancelEdit}
-                className="w-8 h-8 rounded-xl text-stone-400 hover:text-stone-600 hover:bg-stone-100 flex items-center justify-center"
+                className="w-8 h-8 rounded-control-sm text-stone-400 hover:text-stone-600 hover:bg-stone-100 flex items-center justify-center"
               >
                 <X className="w-4 h-4" />
               </button>

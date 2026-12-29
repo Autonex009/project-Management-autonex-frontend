@@ -230,7 +230,7 @@ const SideProjectsPage = () => {
           </div>
         ) : sideProjects.length === 0 ? (
           <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center">
-            <Rocket className="w-12 h-12 text-slate-300 mx-auto mb-4" />
+            <Rocket className="w-12 h-12 text-slate-400 mx-auto mb-4" />
             <p className="text-slate-500 font-medium">No side projects yet</p>
             <p className="text-sm text-slate-400 mt-1">
               Click "Add Project" to get started.

@@ -1,8 +1,10 @@
 import { useState, useRef, useEffect } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import Spinner from "../components/ui/LoadingSpinner";
-import { X, ChevronDown } from "lucide-react";
+import { X, ChevronDown, ChevronLeft, Send } from "lucide-react";
+import RequestAccessShowcase from "../components/brand/RequestAccessShowcase";
+import { AuthLogo, InputField, SCALE } from "../components/brand/authParts";
 import {
   User,
   Mail,
@@ -96,7 +98,7 @@ const WorkCategoryMultiSelect = ({ value = [], onChange }) => {
     <div ref={ref} className="relative">
       <div
         onClick={() => setIsOpen(!isOpen)}
-        className="w-full px-4 py-2 border border-slate-200 rounded-xl bg-white cursor-pointer flex items-center justify-between min-h-[42px]"
+        className="w-full px-4 py-2 border border-slate-200 rounded-control bg-white cursor-pointer flex items-center justify-between min-h-[42px]"
       >
         <div className="flex flex-wrap gap-1 flex-1">
           {value.length > 0 ? (
@@ -184,6 +186,8 @@ const WorkCategoryMultiSelect = ({ value = [], onChange }) => {
 
 const EmployeeSignupPage = () => {
   const [searchParams] = useSearchParams();
+  // Go back to the sign-in page this one was opened from.
+  const signInPath = `/login/${useLocation().state?.portal || "employee"}`;
   const token = searchParams.get("token");
 
   // ── Step 1 state ──────────────────────────────────────────────────
@@ -287,88 +291,73 @@ const EmployeeSignupPage = () => {
   // ── Step 1: no token — verify the email first ─────────────────────
   if (!token) {
     return (
-      <div className="min-h-screen flex">
-        <AuthBrandPanel
-          accent="employee"
-          eyebrow="Employee Onboarding"
-          title="Join the Autonex team"
-          description="Start by confirming your email. We'll send you a link to the signup form so your account is always tied to an address you can actually reach."
-          flowSteps={[
-            {
-              title: "Sign up request",
-              copy: "Submit your email, and you will get a link for sign up.",
-            },
-            {
-              title: "Admin approval",
-              copy: "After approval, you will get a link with a temporary password in your same email.",
-            },
-            {
-              title: "Change password",
-              copy: "Log in using your temporary password, then change it using the reset password button.",
-            },
-            {
-              title: "Sign in",
-              copy: "Log into your employee portal securely.",
-            },
-          ]}
-        />
+      <div
+        style={{ "--role": "#0B7D62", "--role-tint": "#E6F5EF" }}
+        className={`${SCALE} flex min-h-screen items-stretch bg-[#FBFBFD] font-sans leading-[1.45] text-ink`}
+      >
+        {/* Left: Request access form */}
+        <section
+          aria-label="Request access"
+          style={{ animationDelay: ".16s" }}
+          className="flex min-w-0 flex-[1_1_480px] animate-rise flex-col px-[clamp(20px,3.8vw,72px)] py-[calc(27*var(--f))]"
+        >
+          <AuthLogo />
 
-        <div className={PANEL_CLASS}>
-          <div className={CARD_CLASS}>
-            <div className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-              <div>
-                <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-                  {sent ? "Check your inbox" : "Verify your email"}
-                </h1>
-                <p className="mt-0.5 text-xs text-slate-400">
-                  {sent ? "Step 2 of 2" : "Step 1 of 2"} · Join the Autonex
-                  Workspace
-                </p>
-              </div>
-              <Link
-                to="/login/employee"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-emerald-600 transition-all hover:bg-slate-100 hover:border-slate-300"
-              >
-                Sign In
-              </Link>
+          <div className="m-auto flex w-full max-w-[max(464px,calc(464*var(--f)))] flex-col gap-[calc(20*var(--f))] py-[calc(20*var(--f))]">
+            <Link
+              to={signInPath}
+              className="inline-flex min-h-[calc(32*var(--f))] items-center gap-[calc(6*var(--f))] self-start rounded-[calc(9*var(--f))] border border-line bg-white pl-[calc(8*var(--f))] pr-[calc(11*var(--f))] text-[length:calc(12*var(--f))] font-semibold text-ink transition-colors hover:bg-surface-head"
+            >
+              <ChevronLeft className="h-[calc(14*var(--f))] w-[calc(14*var(--f))]" strokeWidth={2} aria-hidden="true" />
+              Back to sign in
+            </Link>
+
+            <div>
+              <h1 className="text-[length:calc(29*var(--f))] font-bold leading-[1.15] tracking-[-0.03em]">
+                {sent ? "Check your inbox" : "Request access"}
+              </h1>
+              <p className="mt-[calc(6*var(--f))] text-[length:calc(13.5*var(--f))] text-muted">
+                {sent
+                  ? `We sent a verification link to ${sent.email}`
+                  : "An admin will review your request"}
+              </p>
             </div>
 
             {sent ? (
-              <div className="space-y-5">
-                <div className="flex items-start gap-3 rounded-2xl border border-emerald-100 bg-emerald-50 p-4">
-                  <MailCheck className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
-                  <div className="text-sm text-emerald-900">
+              <div className="space-y-4">
+                <div className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+                  <MailCheck className="mt-0.5 h-5 w-5 shrink-0 text-[#0B7D62]" />
+                  <div className="text-[13px] text-emerald-900">
                     <p className="font-semibold">
-                      Signup link sent to {sent.email}
+                      Request link sent to {sent.email}
                     </p>
                     <p className="mt-1 text-emerald-800/90">
-                      Open it to fill in the rest of your details. The link
-                      expires in {sent.expires_in_minutes} minutes.
+                      Open it to fill in your details. The link expires in{" "}
+                      {sent.expires_in_minutes} minutes.
                     </p>
                   </div>
                 </div>
 
-                {/* Only present when the server runs with DEV_RETURN_SIGNUP_LINK=true. */}
                 {sent.verification_link && (
-                  <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm">
-                    <p className="font-semibold text-amber-900">
+                  <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-[12.5px]">
+                    <p className="font-semibold text-[#6B4100]">
                       Dev mode — email skipped
                     </p>
                     <a
                       href={sent.verification_link}
-                      className="mt-1 block break-all text-xs text-amber-800 underline"
+                      className="mt-1 block break-all text-xs text-[#8F5200] underline"
                     >
                       {sent.verification_link}
                     </a>
                   </div>
                 )}
 
-                <p className="text-xs text-slate-400">
+                <p className="text-[12.5px] text-muted">
                   Didn't get it? Check your spam folder, or{" "}
                   <button
                     type="button"
                     onClick={() => setSent(null)}
-                    className="font-semibold text-emerald-600 hover:underline"
+                    className="font-semibold text-[#0B7D62] hover:underline cursor-pointer"
                   >
                     use a different email
                   </button>
@@ -376,47 +365,42 @@ const EmployeeSignupPage = () => {
                 </p>
               </div>
             ) : (
-              <form onSubmit={handleSendLink} className="space-y-5">
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                    Email <span className="text-red-500">*</span>
-                  </label>
-                  <div className="relative">
-                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-                    <input
-                      type="email"
-                      autoFocus
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="you@company.com"
-                      required
-                      className={INPUT_CLASS}
-                    />
-                  </div>
-                  <div className="mt-3 flex items-start gap-2.5 rounded-xl border border-blue-200 bg-blue-50/80 p-3 shadow-sm">
-                    <Info className="h-5 w-5 shrink-0 text-blue-600 mt-0.5" />
-                    <p className="text-sm font-semibold text-blue-900 leading-relaxed">
-                      We'll email you a link to the signup form. Your account will
-                      use this exact address, so double-check it.
-                    </p>
-                  </div>
-                </div>
+              <form onSubmit={handleSendLink} className="flex flex-col gap-[calc(20*var(--f))]">
+                <InputField
+                  id="request-email"
+                  label="Email"
+                  icon={Mail}
+                  type="email"
+                  autoFocus
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@example.com"
+                />
 
                 <button
                   type="submit"
                   disabled={sendLinkMutation.isPending}
-                  className="w-full flex items-center justify-center gap-2 rounded-2xl px-4 py-3 font-semibold text-white transition-all disabled:cursor-not-allowed disabled:opacity-70 bg-emerald-600 shadow-[0_16px_38px_rgba(5,150,105,0.24)] hover:bg-emerald-700"
+                  className="flex min-h-[calc(45*var(--f))] w-full cursor-pointer items-center justify-center gap-[calc(9*var(--f))] rounded-[calc(11*var(--f))] bg-[var(--role)] px-[calc(16*var(--f))] text-[length:calc(14.5*var(--f))] font-bold text-white transition-[filter] hover:brightness-90 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {sendLinkMutation.isPending ? (
                     <Spinner size="sm" color="white" text="Sending..." />
                   ) : (
-                    "Send Verification Link"
+                    <>
+                      Send request
+                      <Send className="h-[calc(15*var(--f))] w-[calc(15*var(--f))]" strokeWidth={2} aria-hidden="true" />
+                    </>
                   )}
                 </button>
               </form>
             )}
           </div>
-        </div>
+
+          <span className="text-[length:calc(11.5*var(--f))] text-muted">© {new Date().getFullYear()} Autonex</span>
+        </section>
+
+        {/* Right: the five animated steps */}
+        <RequestAccessShowcase onFinish={() => document.getElementById("request-email")?.focus()} />
       </div>
     );
   }

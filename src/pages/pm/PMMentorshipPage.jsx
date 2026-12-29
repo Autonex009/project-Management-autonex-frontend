@@ -16,7 +16,7 @@ const PMMentorshipPage = () => {
 
 
       {/* Tabs */}
-      <div className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5 w-fit">
+      <div className="seg inline-flex items-center bg-slate-50 w-fit">
         {TABS.map(({ key, label, icon: Icon }) => (
           <button
             key={key}

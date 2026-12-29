@@ -1,21 +1,14 @@
+/* eslint-disable react/prop-types */
 import { createPortal } from "react-dom";
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  Camera,
-  CheckCircle2,
-  Clock,
-  Keyboard,
-  Play,
-  RotateCcw,
-  ShieldAlert,
-  ShieldCheck,
-  XCircle,
-} from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Camera, CheckCircle2, Clock, Eye, Keyboard, ListChecks, Play, RefreshCw, ShieldAlert, ShieldCheck, Target, X, XCircle } from "lucide-react";
+import Badge from "../ui/Badge";
 import Button from "../ui/Button";
 import ConfirmDialog from "../ui/ConfirmDialog";
-import ExamRoom, { formatClock, groupIntoSections } from "./ExamRoom";
 import { PreviewCameraMonitor } from "./CameraMonitorCard";
-import { plural, ui } from "./trainingStyles";
+import { ExamBanner, ExamHeader, ExamScreen, FactTiles, GroupBars, ResultHead, RuleList, TypingSheet, formatClock } from "./ExamParts";
+import ExamRoom from "./ExamRoom";
+import { plural } from "./trainingStyles";
 
 /**
  * "Preview as candidate".
@@ -88,286 +81,125 @@ function scorePaper(paper, answers, passingScore) {
     bySection.set(q.category_name, s);
   });
   const pct = total > 0 ? Math.round((earned / total) * 1000) / 10 : 0;
-  const hasPassMark = passingScore !== null && passingScore !== undefined && passingScore !== "";
+  const marked = passingScore != null && passingScore !== "";
   return {
     earned,
     total,
     correct,
     count: paper.length,
     pct,
-    pass: hasPassMark ? pct >= Number(passingScore) : null,
+    pass: marked ? pct >= Number(passingScore) : null,
     sections: [...bySection.values()],
   };
 }
 
-/** Light page chrome shared by the instruction, typing and result screens. */
-function Screen({ title, subtitle, onClose, children, width = "max-w-2xl" }) {
+const SAVED_NOTE = (
+  <Badge tone="brand" icon={Eye}>
+    Preview, nothing is saved
+  </Badge>
+);
+const hasPassMark = (test) => test?.passing_score != null && test.passing_score !== "";
+
+function PreviewHeader({ test, onClose, ...props }) {
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col text-slate-900">
-      <header className="bg-white border-b border-slate-200 h-14 px-6 flex items-center justify-between gap-4">
-        <div className="min-w-0 flex items-center gap-3">
-          <span className="h-8 w-8 rounded-lg bg-slate-100 border border-slate-200/80 flex items-center justify-center shrink-0">
-            <ShieldCheck className="h-4 w-4 text-slate-700" strokeWidth={1.5} />
-          </span>
-          <div className="min-w-0">
-            <h1 className="text-sm font-medium text-slate-900 truncate">{title}</h1>
-            <div className="text-xs text-slate-500">{subtitle}</div>
-          </div>
-        </div>
-        <Button variant="outline" size="sm" className="h-8 px-3 rounded-lg shadow-none text-xs" onClick={onClose}>
-          Exit preview
-        </Button>
-      </header>
-      <main className={`flex-1 w-full ${width} mx-auto p-6`}>{children}</main>
-    </div>
+    <ExamHeader title={test?.title} badge={SAVED_NOTE} {...props}>
+      <Button variant="outline" className="!min-h-[37px]" onClick={onClose}>
+        <X className="h-[14px] w-[14px]" strokeWidth={2} aria-hidden="true" />
+        Exit preview
+      </Button>
+    </ExamHeader>
   );
 }
 
 function Intro({ test, paperSize, isTyping, requireCamera, maxTabs, onStart, onClose }) {
-  const tiles = [
-    { label: "Duration", value: `${test?.duration_minutes || 20} mins` },
-    isTyping
-      ? { label: "Target", value: `${test?.test_config?.target_wpm || 40} WPM` }
-      : { label: "Questions", value: String(paperSize) },
-    {
-      label: "Pass mark",
-      value:
-        test?.passing_score !== null && test?.passing_score !== undefined && test?.passing_score !== ""
-          ? `${test.passing_score}%`
-          : "Not set",
-    },
-    { label: "Tab limit", value: !maxTabs || maxTabs >= 99 ? "Monitored" : `Max ${maxTabs}` },
-  ];
   const empty = !isTyping && paperSize === 0;
-
   return (
-    <Screen title={test?.title} subtitle="Author preview · nothing is saved" onClose={onClose}>
-      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-        <div className="px-6 py-5 border-b border-slate-100">
-          <span className="text-xs font-medium text-indigo-600">Proctored assessment</span>
-          <h2 className="text-lg font-medium text-slate-900 mt-0.5">{test?.title}</h2>
-          {test?.description && (
-            <p className="text-sm text-slate-600 leading-relaxed mt-2">{test.description}</p>
-          )}
+    <ExamScreen header={<PreviewHeader test={test} onClose={onClose} details="What a candidate sees, step by step" />}>
+      <div className="space-y-5 p-5 sm:p-[29px]">
+        <div>
+          <h2 className="text-[20px] font-semibold tracking-[-0.01em]">Before you begin</h2>
+          {test?.description && <p className="mt-1 text-[13px] leading-normal text-muted">{test.description}</p>}
         </div>
-
-        <div className="p-6 space-y-6">
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 tabular-nums">
-            {tiles.map((t) => (
-              <div key={t.label} className="rounded-lg bg-slate-50 border border-slate-200 p-3">
-                <div className="text-xs text-slate-500">{t.label}</div>
-                <div className="text-sm font-medium text-slate-900 mt-0.5">{t.value}</div>
-              </div>
-            ))}
-          </div>
-
-          <div className="space-y-3">
-            <div className="text-sm font-medium text-slate-900">Before you begin</div>
-            <ul className="space-y-2 text-sm text-slate-600 list-disc pl-5">
-              <li>Keep this tab active. Tab switches and focus losses are recorded for candidates.</li>
-              {requireCamera && (
-                <li>
-                  <span className="inline-flex items-center gap-1.5">
-                    <Camera className="h-3.5 w-3.5 text-slate-400" strokeWidth={1.75} />
-                    Candidates must enable their webcam before they can start. The camera is off in this preview.
-                  </span>
-                </li>
-              )}
-              {isTyping ? (
-                <li>Pasting is blocked. Type the passage exactly as shown.</li>
-              ) : (
-                <li>Use the question palette to move around, and mark any question for review.</li>
-              )}
-              <li>Nothing from this preview is saved or scored against anyone.</li>
-            </ul>
-          </div>
-
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-xs text-rose-600">
-              {empty ? "No questions yet. Open Configure and add questions to a group first." : ""}
-            </p>
-            <Button variant="primary" disabled={empty} onClick={onStart}>
-              <Play className="h-4 w-4 mr-1.5" strokeWidth={1.75} />
-              Start preview
-            </Button>
-          </div>
-        </div>
+        <FactTiles
+          items={[
+            { icon: Clock, value: `${test?.duration_minutes || 20} min`, label: "time limit", tone: "blue" },
+            isTyping
+              ? { icon: Keyboard, value: test?.test_config?.target_wpm || 40, label: "words a minute", tone: "brand" }
+              : { icon: ListChecks, value: paperSize, label: "questions", tone: "brand" },
+            { icon: Target, value: hasPassMark(test) ? `${test.passing_score}%` : "None", label: "to pass", tone: "green" },
+            { icon: ShieldCheck, value: !maxTabs || maxTabs >= 99 ? "No limit" : maxTabs, label: "tab switches", tone: "red" },
+          ]}
+        />
+        <RuleList
+          rules={[
+            { icon: ShieldAlert, text: "Stay on this tab. Switching tabs or leaving the window is recorded for candidates." },
+            requireCamera && { icon: Camera, text: "Candidates must turn on their camera to start. In this preview it is optional." },
+            isTyping
+              ? { icon: Keyboard, text: "Pasting is blocked. Type the passage exactly as it is shown." }
+              : { icon: ListChecks, text: "Answer in any order, and mark a question to come back to it later." },
+          ]}
+        />
       </div>
-    </Screen>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line bg-surface px-5 py-4 sm:px-[29px]">
+        <p className="text-[12.5px] text-[#A3142D]">{empty ? "No questions yet. Add some in Configure first." : ""}</p>
+        <Button className="!min-h-10" disabled={empty} onClick={onStart}>
+          <Play className="h-[14px] w-[14px]" strokeWidth={2} aria-hidden="true" />
+          Start preview
+        </Button>
+      </div>
+    </ExamScreen>
   );
 }
 
 function Result({ test, result, onRetry, onClose }) {
   const isMcq = result.type === "mcq";
-  const failed = result.pass === false;
   return (
-    <Screen title={test?.title} subtitle="Author preview · nothing is saved" onClose={onClose} width="max-w-xl">
-      <div className="bg-white rounded-xl border border-slate-200 p-8 space-y-6">
-        <div className="text-center space-y-2">
-          {failed ? (
-            <XCircle className="h-9 w-9 text-rose-500 mx-auto" strokeWidth={1.5} />
-          ) : (
-            <CheckCircle2 className="h-9 w-9 text-emerald-600 mx-auto" strokeWidth={1.5} />
-          )}
-          {isMcq ? (
-            <>
-              <div className="text-4xl font-medium text-slate-900 tabular-nums">{result.pct}%</div>
-              <div className="text-sm text-slate-600 tabular-nums">
-                {result.correct} / {result.count} correct
-                {result.pass !== null && (
-                  <>
-                    {" · "}
-                    <span className={result.pass ? "text-emerald-700 font-medium" : "text-rose-600 font-medium"}>
-                      {result.pass ? "Passed" : "Not passed"}
-                    </span>
-                    {` (pass mark ${test.passing_score}%)`}
-                  </>
-                )}
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="text-4xl font-medium text-slate-900 tabular-nums">{result.wpm} WPM</div>
-              <div className="text-sm text-slate-600 tabular-nums">
-                {result.accuracy}% accuracy
-                {result.pass !== null && (
-                  <>
-                    {" · "}
-                    <span className={result.pass ? "text-emerald-700 font-medium" : "text-rose-600 font-medium"}>
-                      {result.pass ? "Passed" : "Not passed"}
-                    </span>
-                  </>
-                )}
-              </div>
-            </>
-          )}
-          <div className="text-xs text-slate-500 tabular-nums">Time taken {formatClock(result.spent)}</div>
-        </div>
-
+    <ExamScreen width="max-w-[560px]" header={<PreviewHeader test={test} onClose={onClose} details="Result" />}>
+      <ResultHead
+        icon={result.pass === false ? XCircle : CheckCircle2}
+        passed={result.pass}
+        title={isMcq ? "Score" : "Speed"}
+        value={isMcq ? `${result.pct}%` : `${result.wpm} WPM`}
+        note={`${isMcq ? `${result.correct} of ${result.count} correct` : `${result.accuracy}% accuracy`}, ${formatClock(result.spent)} taken${
+          isMcq && result.pass !== null ? `, ${test.passing_score}% to pass` : ""
+        }`}
+      />
+      <div className="space-y-5 px-5 py-6 sm:px-[29px]">
         {isMcq && result.sections.length > 1 && (
-          <ul className="divide-y divide-slate-100 border-y border-slate-100">
-            {result.sections.map((s) => (
-              <li key={s.name} className="py-3 flex items-center justify-between text-sm">
-                <span className="text-slate-700">{s.name}</span>
-                <span className="tabular-nums text-slate-900">
-                  {s.correct} / {s.count}
-                </span>
-              </li>
-            ))}
-          </ul>
+          <GroupBars groups={result.sections.map((s) => ({ name: s.name, percent: (s.correct / s.count) * 100, label: `${s.correct}/${s.count}` }))} />
         )}
-
-        <p className="text-xs text-slate-500 text-center">
-          Candidates see this summary after they submit. They never see which answers were right.
-        </p>
-
-        <div className="flex items-center justify-center gap-2">
-          <Button variant="outline" size="sm" onClick={onRetry}>
-            <RotateCcw className="h-4 w-4 mr-1.5" strokeWidth={1.75} />
-            {isMcq ? "Try a new draw" : "Try again"}
-          </Button>
-          <Button variant="primary" size="sm" onClick={onClose}>
-            Exit preview
-          </Button>
-        </div>
+        <p className="text-center text-[12.5px] text-muted">Candidates see their score after they submit, but not which answers were right.</p>
       </div>
-    </Screen>
+      <div className="flex justify-end gap-2 border-t border-line bg-surface px-5 py-4 sm:px-[29px]">
+        <Button variant="outline" onClick={onRetry}>
+          <RefreshCw className="h-[14px] w-[14px]" strokeWidth={2} aria-hidden="true" />
+          Try again
+        </Button>
+        <Button onClick={onClose}>Exit preview</Button>
+      </div>
+    </ExamScreen>
   );
 }
 
-function TypingRoom({ test, secondsLeft, banner = "", bannerTone = "warn", onFinish, onClose }) {
-  const [typedText, setTypedText] = useState("");
-  const [pasteNotice, setPasteNotice] = useState(false);
-  const urgent = secondsLeft <= 120;
-
+function TypingRoom({ test, secondsLeft, banner, bannerTone, typedRef, onFinish, onClose }) {
+  const [typed, setTyped] = useState("");
+  const [pasted, setPasted] = useState(false);
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col text-slate-900">
-      <header className="bg-white border-b border-slate-200 h-14 px-6 flex items-center justify-between gap-4">
-        <div className="min-w-0 flex items-center gap-3">
-          <span className="h-8 w-8 rounded-lg bg-slate-100 border border-slate-200/80 flex items-center justify-center shrink-0">
-            <ShieldCheck className="h-4 w-4 text-slate-700" strokeWidth={1.5} />
-          </span>
-          <div className="min-w-0">
-            <h1 className="text-sm font-medium text-slate-900 truncate">{test?.title}</h1>
-            <div className="text-xs text-slate-500">Author preview · nothing is saved</div>
-          </div>
-        </div>
-        <div className="flex items-center gap-4">
-          <div
-            className={`flex items-center gap-2.5 px-3 py-1 rounded-lg border ${
-              urgent
-                ? "bg-rose-50 border-rose-200 text-rose-700"
-                : "bg-slate-50 border-slate-200/80 text-slate-900"
-            }`}
-            aria-label="Time left"
-          >
-            <Clock className={`h-4 w-4 ${urgent ? "text-rose-600" : "text-slate-400"}`} strokeWidth={1.5} />
-            <div className="flex items-baseline gap-2">
-              <span className="text-xs text-slate-500 hidden sm:inline">Time left</span>
-              <span className={`font-mono text-sm font-medium tabular-nums ${urgent ? "text-rose-700" : "text-slate-900"}`}>
-                {formatClock(secondsLeft)}
-              </span>
-            </div>
-          </div>
-          <Button variant="outline" size="sm" className="h-8 px-3 rounded-lg shadow-none text-xs" onClick={onClose}>
-            Exit preview
-          </Button>
-        </div>
-      </header>
-
-      {banner ? (
-        <div
-          className={`px-6 py-2 text-xs font-medium flex items-center justify-center gap-2 border-b ${
-            bannerTone === "danger"
-              ? "bg-rose-50 border-rose-200 text-rose-800"
-              : "bg-amber-50 border-amber-200 text-amber-800"
-          }`}
-        >
-          <ShieldAlert
-            className={`h-4 w-4 ${bannerTone === "danger" ? "text-rose-600" : "text-amber-600"}`}
-            strokeWidth={1.5}
-          />
-          {banner}
-        </div>
-      ) : null}
-
-      <main className="flex-1 w-full max-w-3xl mx-auto p-6">
-        <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-5">
-          <div className="flex items-center justify-between text-sm">
-            <span className="inline-flex items-center gap-2 font-medium text-slate-900">
-              <Keyboard className="h-4 w-4 text-teal-600" strokeWidth={1.75} /> Typing assessment passage
-            </span>
-            <span className="text-xs text-slate-500 tabular-nums">
-              Target {test?.test_config?.target_wpm || 40} WPM · {test?.test_config?.min_accuracy_percent || 90}% accuracy
-            </span>
-          </div>
-          <div className="rounded-lg border border-slate-200 bg-slate-50 p-5 text-[15px] leading-relaxed text-slate-800 font-mono select-none">
-            {test?.test_config?.passage_text}
-          </div>
-          {pasteNotice && (
-            <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 flex items-center gap-2">
-              <ShieldAlert className="h-4 w-4 text-amber-600" strokeWidth={1.75} /> Paste is blocked during typing assessments
-            </div>
-          )}
-          <textarea
-            rows={8}
-            value={typedText}
-            onChange={(e) => setTypedText(e.target.value)}
-            onPaste={(e) => {
-              e.preventDefault();
-              setPasteNotice(true);
-            }}
-            placeholder="Begin typing the passage above"
-            className={`${ui.textarea} font-mono`}
-          />
-          <div className="flex items-center justify-between">
-            <span className="text-xs text-slate-500 tabular-nums">{typedText.length} characters</span>
-            <Button variant="primary" size="sm" onClick={() => onFinish(typedText)}>
-              Submit test
-            </Button>
-          </div>
-        </div>
-      </main>
+    <div className="flex min-h-screen flex-col bg-[#F4F5F9] text-ink">
+      <PreviewHeader test={test} onClose={onClose} details="Typing test" secondsLeft={secondsLeft} />
+      <ExamBanner tone={bannerTone}>{banner || (pasted && "Pasting is blocked in typing tests.")}</ExamBanner>
+      <TypingSheet
+        passage={test?.test_config?.passage_text}
+        targetWpm={test?.test_config?.target_wpm || 40}
+        minAccuracy={test?.test_config?.min_accuracy_percent || 90}
+        value={typed}
+        onChange={(text) => {
+          typedRef.current = text;
+          setTyped(text);
+        }}
+        onPasteBlocked={() => setPasted(true)}
+        onSubmit={() => onFinish(typed)}
+      />
     </div>
   );
 }
@@ -391,6 +223,7 @@ function PreviewFlow({ test, onClose }) {
   const cameraPromptActiveRef = useRef(false);
   const cameraPromptCooldownUntilRef = useRef(0);
 
+  const typedRef = useRef("");
   const answersRef = useRef(answers);
   answersRef.current = answers;
 
@@ -446,7 +279,7 @@ function PreviewFlow({ test, onClose }) {
 
   useEffect(() => {
     if (stage === "exam" && secondsLeft === 0) {
-      if (isTyping) finishTyping("");
+      if (isTyping) finishTyping(typedRef.current);
       else finishMcq();
     }
   }, [stage, secondsLeft, isTyping, finishMcq, finishTyping]);
@@ -462,8 +295,8 @@ function PreviewFlow({ test, onClose }) {
         const next = prev + 1;
         setProctorBanner(
           limitConfigured && next > maxTabs
-            ? `Tab switch detected (${next} / ${maxTabs} max) — candidate attempt would be flagged.`
-            : `Tab switch detected (${next}${limitConfigured ? ` / ${maxTabs} max` : ""}) — candidates' sittings record this.`
+            ? `Tab switch ${next} of ${maxTabs} allowed. A candidate would be flagged.`
+            : `Tab switch ${next}${limitConfigured ? ` of ${maxTabs} allowed` : ""}. This is recorded for candidates.`
         );
         return next;
       });
@@ -471,7 +304,7 @@ function PreviewFlow({ test, onClose }) {
 
     const onBlur = () => {
       if (document.hidden || isCameraPromptGrace()) return;
-      setProctorBanner((prev) => prev || "Window focus lost — recorded as focus loss for candidates.");
+      setProctorBanner((prev) => prev || "You left the window. This is recorded for candidates.");
     };
 
     document.addEventListener("visibilitychange", onVisibility);
@@ -483,6 +316,7 @@ function PreviewFlow({ test, onClose }) {
   }, [stage, maxTabs, isCameraPromptGrace]);
 
   const start = () => {
+    typedRef.current = "";
     startedAt.current = Date.now();
     setTabSwitches(0);
     setProctorBanner("");
@@ -509,11 +343,6 @@ function PreviewFlow({ test, onClose }) {
       ),
     [test]
   );
-  const sections = useMemo(
-    () => groupIntoSections(paper, blueprintSectionOrder).sections,
-    [paper, blueprintSectionOrder]
-  );
-
   if (stage === "intro") {
     return (
       <Intro
@@ -542,6 +371,7 @@ function PreviewFlow({ test, onClose }) {
         secondsLeft={secondsLeft}
         banner={proctorBanner}
         bannerTone={bannerTone}
+        typedRef={typedRef}
         onFinish={finishTyping}
         onClose={onClose}
       />
@@ -549,15 +379,15 @@ function PreviewFlow({ test, onClose }) {
   }
 
   const previewChips = [
-    ...(requireCamera ? [{ icon: Camera, label: "Camera required for candidates" }] : []),
+    ...(requireCamera ? [{ icon: Camera, label: "Camera needed for candidates" }] : []),
     ...(tabSwitches > 0
       ? [
           {
             icon: ShieldAlert,
             label:
               maxTabs > 0 && maxTabs < 99
-                ? `Tab switches: ${tabSwitches}/${maxTabs}`
-                : `Tab switches: ${tabSwitches}`,
+                ? `${tabSwitches} of ${maxTabs} tab switches`
+                : plural(tabSwitches, "tab switch", "tab switches"),
             tone: limitExceeded ? "danger" : "warn",
           },
         ]
@@ -568,8 +398,7 @@ function PreviewFlow({ test, onClose }) {
     <>
       <ExamRoom
         title={test?.title}
-        previewBanner="Preview mode · nothing is saved. Candidates see this exact screen."
-        eyebrow={`${plural(paper.length, "question")} in ${plural(sections.length, "section")}`}
+        badge={SAVED_NOTE}
         chips={previewChips}
         questions={paper}
         sectionOrder={blueprintSectionOrder}
@@ -585,7 +414,6 @@ function PreviewFlow({ test, onClose }) {
         onActiveIndexChange={setActiveIndex}
         secondsLeft={secondsLeft}
         onSubmit={() => setConfirmOpen(true)}
-        submitLabel="Submit test"
         banner={proctorBanner}
         bannerTone={bannerTone}
         onExit={onClose}
@@ -623,7 +451,7 @@ export default function ProctoredTestRoomModal({ test, onClose }) {
   }, [onClose]);
 
   return createPortal(
-    <div className="fixed inset-0 z-[9999] overflow-y-auto bg-slate-50" role="dialog" aria-modal="true">
+    <div className="fixed inset-0 z-[9999] overflow-y-auto bg-[#F4F5F9]" role="dialog" aria-modal="true" aria-label="Preview as candidate">
       <PreviewFlow test={test} onClose={onClose} />
     </div>,
     document.body

@@ -19,51 +19,51 @@ import { formatDistanceToNow } from "date-fns";
 const TYPE_CONFIG = {
   leave_applied: {
     icon: FileText,
-    bg: "bg-blue-50 text-blue-600 border border-blue-100/50",
+    bg: "bg-blue-50 text-blue-700 border border-blue-200",
   },
   leave_approved: {
     icon: CheckCircle2,
-    bg: "bg-emerald-50 text-emerald-600 border border-emerald-100/50",
+    bg: "bg-emerald-50 text-emerald-700 border border-emerald-200",
   },
   leave_rejected: {
     icon: XCircle,
-    bg: "bg-rose-50 text-rose-600 border border-rose-100/50",
+    bg: "bg-rose-50 text-rose-700 border border-rose-200",
   },
   wfh_applied: {
     icon: FileText,
-    bg: "bg-blue-50 text-blue-600 border border-blue-100/50",
+    bg: "bg-blue-50 text-blue-700 border border-blue-200",
   },
   wfh_approved: {
     icon: CheckCircle2,
-    bg: "bg-emerald-50 text-emerald-600 border border-emerald-100/50",
+    bg: "bg-emerald-50 text-emerald-700 border border-emerald-200",
   },
   wfh_rejected: {
     icon: XCircle,
-    bg: "bg-rose-50 text-rose-600 border border-rose-100/50",
+    bg: "bg-rose-50 text-rose-700 border border-rose-200",
   },
   signup_request: {
     icon: UserPlus,
-    bg: "bg-amber-50 text-amber-600 border border-amber-100/50",
+    bg: "bg-amber-50 text-amber-700 border border-amber-200",
   },
   signup_approved: {
     icon: CheckCircle2,
-    bg: "bg-emerald-50 text-emerald-600 border border-emerald-100/50",
+    bg: "bg-emerald-50 text-emerald-700 border border-emerald-200",
   },
   employee_converted: {
     icon: CheckCircle2,
-    bg: "bg-emerald-50 text-emerald-600 border border-emerald-100/50",
+    bg: "bg-emerald-50 text-emerald-700 border border-emerald-200",
   },
   referral: {
     icon: UserPlus,
-    bg: "bg-blue-50 text-blue-600 border border-blue-100/50",
+    bg: "bg-blue-50 text-blue-700 border border-blue-200",
   },
   perf_submitted: {
     icon: FileText,
-    bg: "bg-blue-50 text-blue-600 border border-blue-100/50",
+    bg: "bg-blue-50 text-blue-700 border border-blue-200",
   },
   perf_pm_submitted: {
     icon: FileText,
-    bg: "bg-indigo-50 text-indigo-600 border border-indigo-100/50",
+    bg: "bg-indigo-50 text-indigo-700 border border-indigo-200",
   },
 };
 
@@ -71,7 +71,7 @@ const getNotificationConfig = (type) => {
   return (
     TYPE_CONFIG[type] || {
       icon: Info,
-      bg: "bg-slate-50 text-slate-600 border border-slate-100",
+      bg: "bg-surface-sunken text-ink border border-line",
     }
   );
 };
@@ -228,9 +228,8 @@ const NotificationBell = () => {
             return next;
           })
         }
-        // Styled button matching image copy 10.png
-        className={`relative flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 shadow-2xs transition-colors hover:bg-slate-50 hover:text-slate-900 cursor-pointer ${
-          open ? "ring-2 ring-indigo-500/20 bg-slate-50" : ""
+        className={`relative grid h-8 w-8 place-items-center rounded-control-sm border bg-white text-ink transition-colors hover:bg-surface-head cursor-pointer ${
+          open ? "border-brand" : "border-line"
         }`}
         aria-label={
           unreadCount > 0
@@ -239,11 +238,11 @@ const NotificationBell = () => {
         }
         aria-expanded={open}
       >
-        <Bell className="h-4 w-4 text-slate-700" />
+        <Bell className="h-[14px] w-[14px]" />
         {unreadCount > 0 && (
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute -top-1.5 -right-1.5 flex h-4 min-w-[17px] items-center justify-center rounded-full bg-rose-600 px-1 text-[9px] font-bold leading-none text-white ring-2 ring-white shadow-xs"
+            className="pointer-events-none absolute -top-1.5 -right-1.5 rounded-[8px] bg-[#C8263C] px-[5px] text-[10px] font-bold leading-[1.45] text-white"
           >
             <span>{unreadCount > 9 ? "9+" : unreadCount}</span>
           </span>
@@ -251,19 +250,19 @@ const NotificationBell = () => {
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full mt-2 w-[calc(100vw-2rem)] sm:w-96 max-w-sm bg-white rounded-2xl shadow-[0_20px_50px_rgba(15,23,42,0.15)] border border-slate-100/80 z-50 flex flex-col max-h-[490px] overflow-hidden animate-in fade-in slide-in-from-top-3 duration-200">
+        <div className="absolute right-0 top-full mt-2 w-[calc(100vw-2rem)] sm:w-[344px] bg-white rounded-2xl shadow-pop border border-line z-50 flex flex-col max-h-[448px] overflow-hidden animate-scale-in">
           {/* Header */}
-          <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 bg-slate-50/50">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-b border-line bg-surface">
             <div>
-              <h3 className="text-sm font-bold text-slate-800">
+              <h3 className="text-[13.5px] font-semibold text-ink">
                 Notifications
               </h3>
               {unreadCount > 0 ? (
-                <p className="text-[11px] font-semibold text-blue-600 mt-0.5">
+                <p className="text-[11.5px] font-semibold text-brand-dark">
                   {unreadCount} unread
                 </p>
               ) : (
-                <p className="text-[11px] font-medium text-slate-400 mt-0.5">
+                <p className="text-[11.5px] text-muted">
                   All caught up
                 </p>
               )}
@@ -273,20 +272,20 @@ const NotificationBell = () => {
               {unreadCount > 0 && (
                 <button
                   onClick={() => markAllReadMutation.mutate()}
-                  className="flex items-center gap-1 rounded-lg border border-blue-100 bg-blue-50/50 px-2.5 py-1.5 text-xs font-semibold text-blue-700 transition-all hover:bg-blue-100"
+                  className="flex h-9 items-center gap-[5px] rounded-control border border-brand-line bg-brand-soft px-2.5 text-[11.5px] font-semibold text-brand-dark transition-colors hover:bg-indigo-100"
                   title="Mark all as read"
                 >
-                  <CheckCheck className="w-3.5 h-3.5" />
+                  <CheckCheck className="w-4 h-4" />
                   <span>Mark all read</span>
                 </button>
               )}
               {readCount > 0 && (
                 <button
                   onClick={() => clearReadMutation.mutate()}
-                  className="flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition-all hover:text-red-600 hover:border-red-100 hover:bg-red-50"
+                  className="flex h-9 items-center gap-[5px] rounded-control border border-line bg-white px-2.5 text-[11.5px] font-semibold text-ink transition-colors hover:text-[#A3142D] hover:border-rose-200 hover:bg-rose-50"
                   title="Clear all read notifications"
                 >
-                  <Trash2 className="w-3.5 h-3.5" />
+                  <Trash2 className="w-4 h-4" />
                   <span>Clear read</span>
                 </button>
               )}
@@ -294,16 +293,16 @@ const NotificationBell = () => {
           </div>
 
           {/* List */}
-          <div className="overflow-y-auto flex-1 divide-y divide-slate-50 py-1 max-h-[350px]">
+          <div className="overflow-y-auto flex-1 divide-y divide-line-soft max-h-[344px]">
             {notifications.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-16 px-4 text-center text-slate-400">
-                <div className="w-12 h-12 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-center mb-3">
-                  <Calendar className="w-6 h-6 text-slate-400 opacity-60" />
+                <div className="w-[37px] h-[37px] rounded-[8px] bg-brand-soft flex items-center justify-center mb-3">
+                  <Calendar className="w-[18px] h-[18px] text-brand" />
                 </div>
-                <h4 className="text-sm font-bold text-slate-700">
+                <h4 className="text-[13px] font-semibold text-ink">
                   No notifications yet
                 </h4>
-                <p className="text-xs text-slate-500 mt-1 max-w-[200px] leading-relaxed">
+                <p className="text-[12.5px] text-muted mt-1 max-w-[224px] leading-normal">
                   We'll notify you here when leaves are requested, approved, or
                   changed.
                 </p>
@@ -321,41 +320,38 @@ const NotificationBell = () => {
                       navigate(route);
                       setOpen(false);
                     }}
-                    className={`relative w-full text-left px-5 py-3.5 transition-all duration-200 border-l-[3px] hover:bg-slate-50/70 flex gap-3.5 items-start ${
+                    className={`relative w-full text-left px-5 py-3.5 transition-colors hover:bg-surface flex gap-2.5 items-start ${
                       !n.is_read
-                        ? "bg-blue-50/25 border-l-blue-600"
-                        : "border-l-transparent"
+                        ? "bg-[#F7F8FF]"
+                        : ""
                     }`}
                   >
                     {/* Icon badge */}
                     <div
-                      className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${config.bg}`}
+                      className={`w-[30px] h-[30px] rounded-full flex items-center justify-center shrink-0 mt-0.5 ${config.bg}`}
                     >
-                      <IconComponent className="w-4 h-4" />
+                      <IconComponent className="w-[14px] h-[14px]" />
                     </div>
 
                     {/* Content text */}
                     <div className="min-w-0 flex-1">
                       <div className="flex items-start justify-between gap-2">
                         <p
-                          className={`text-xs leading-snug break-words ${!n.is_read ? "font-bold text-slate-800" : "font-medium text-slate-600"}`}
+                          className={`text-[12.5px] leading-snug break-words ${!n.is_read ? "font-semibold text-ink" : "font-medium text-ink-soft"}`}
                         >
                           {n.title}
                         </p>
                         {!n.is_read && (
-                          <span className="shrink-0 mt-1.5 flex h-2 w-2 relative">
-                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
-                            <span className="relative inline-flex rounded-full h-2 w-2 bg-blue-500"></span>
-                          </span>
+                          <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-brand" />
                         )}
                       </div>
-                      <p className="text-xs text-slate-500 mt-1 leading-relaxed break-words">
+                      <p className="text-[11.5px] text-muted mt-0.5 leading-normal break-words">
                         {n.message}
                       </p>
 
                       {/* Timestamp */}
-                      <div className="flex items-center gap-1 text-[10px] text-slate-400 mt-2 font-medium">
-                        <Clock className="w-3 h-3" />
+                      <div className="flex items-center gap-[5px] text-[11px] text-muted mt-1.5">
+                        <Clock className="w-3.5 h-3.5" />
                         <span>
                           {formatDistanceToNow(new Date(n.created_at), {
                             addSuffix: true,

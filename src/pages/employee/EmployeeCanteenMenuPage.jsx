@@ -335,7 +335,7 @@ const EmployeeCanteenMenuPage = () => {
                   <div className="flex items-center gap-2 flex-1 min-w-0">
                     {/* Grip Handle */}
                     <span
-                      className="cursor-grab active:cursor-grabbing text-slate-300 hover:text-slate-500 shrink-0 p-1 touch-none"
+                      className="cursor-grab active:cursor-grabbing text-slate-400 hover:text-slate-500 shrink-0 p-1 touch-none"
                       title="Drag to reorder"
                     >
                       <GripVertical className="h-4 w-4" />
@@ -384,7 +384,7 @@ const EmployeeCanteenMenuPage = () => {
                   {/* Bottom / Right Controls (Veg/Non-Veg, Extra Charge, Actions) */}
                   <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 justify-between sm:justify-end shrink-0 pl-7 sm:pl-0">
                     {/* Dietary Segmented Switch */}
-                    <div className="inline-flex p-0.5 rounded-lg bg-slate-100 border border-slate-200 shrink-0">
+                    <div className="seg seg-sm inline-flex bg-slate-100 shrink-0">
                       <button
                         type="button"
                         onClick={() => handleUpdateMenuItem(i, "is_veg", true)}

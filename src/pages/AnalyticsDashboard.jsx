@@ -11,7 +11,11 @@ import Dropdown from "../components/ui/Dropdown";
 import Modal from "../components/ui/Modal";
 import UserAvatar from "../components/ui/UserAvatar";
 import { formatDisplayName } from "../utils/displayName";
-import GlassKpiCard from "../components/analytics/GlassKpiCard";
+import KpiCard, { KpiGauge, KpiGrid, KpiPeople, KpiRing, KpiSpark } from "../components/ui/KpiCard";
+import SearchBar from "../components/ui/SearchBar";
+import IconTile from "../components/ui/IconTile";
+import Badge from "../components/ui/Badge";
+import { hoursOf, oneDecimal } from "../utils/chartMath";
 import DailyPlatformHoursChart from "../components/analytics/DailyPlatformHoursChart";
 import ProjectVelocityBarChart from "../components/analytics/ProjectVelocityBarChart";
 import WorkforceRoleInsightCard from "../components/analytics/WorkforceRoleInsightCard";
@@ -39,7 +43,6 @@ import {
   XCircle,
   ChevronDown,
   X,
-  Search,
   ArrowUpDown,
   Filter,
   Maximize2,
@@ -52,7 +55,7 @@ const AUTONEX_RANGES = [
   { key: "7", label: "Last 7 days" },
   { key: "30", label: "Last 30 days" },
   { key: "current_month", label: "Current month" },
-  { key: "custom", label: "Custom Range" },
+  { key: "custom", label: "Custom range" },
 ];
 
 const sentimentStyle = (s) => {
@@ -164,7 +167,7 @@ const AnalyticsDashboard = () => {
     queryFn: () => analyticsApi.getSummary(queryParams),
   });
 
-  const { data: autonex } = useQuery({
+  const { data: autonex, isLoading: isAutonexLoading } = useQuery({
     queryKey: ["autonex-kpis", queryParams],
     queryFn: () => analyticsApi.getAutonexKpis(queryParams),
   });
@@ -359,11 +362,9 @@ const AnalyticsDashboard = () => {
     const pct = Math.min(100, Math.round((activeMembers / safeTotal) * 100));
 
     return {
-      value: `${pct}% Active`,
-      subtitle: `${activeMembers} / ${totalMembers} active in period`,
-      tone: pct >= 80 ? "emerald" : "amber",
-      trend: pct >= 80 ? 6 : -4,
-      trendLabel: "vs prev",
+      percent: pct,
+      active: activeMembers,
+      total: safeTotal,
     };
   }, [isGlobal, activeKpis, projectAnalytics, selectedProjectObj]);
 
@@ -385,6 +386,7 @@ const AnalyticsDashboard = () => {
       return {
         id: email || name || idx,
         name,
+        avatarUrl: m.avatar_url,
         email,
         role,
         hours,
@@ -438,97 +440,171 @@ const AnalyticsDashboard = () => {
     });
   }, [workforceMemberList, workforceSearch, workforceActivityFilter, workforceSortOrder]);
 
-  const getMemberStatusConfig = (hours) => {
-    if (hours > 4) {
-      return {
-        cardBg: "bg-slate-50/60 border-slate-200/80 hover:bg-slate-100/80",
-        badge: "bg-emerald-50 text-emerald-700 border-emerald-200 font-bold",
-        statusText: "Active",
-      };
-    } else if (hours > 0) {
-      return {
-        cardBg: "bg-amber-500/10 border-amber-300/90 hover:bg-amber-500/15 shadow-xs ring-1 ring-amber-400/40",
-        badge: "bg-amber-50 text-amber-700 border-amber-200 font-bold",
-        statusText: "Active",
-      };
-    } else {
-      return {
-        cardBg: "bg-rose-500/10 border-rose-300/80 hover:bg-rose-500/15 shadow-xs ring-1 ring-rose-400/30",
-        badge: "bg-slate-100 text-slate-500 border-slate-200 font-medium",
-        statusText: "Inactive",
-      };
-    }
-  };
+  const activeAnnotators = activeKpis?.active_annotators || activeKpis?.autonex_annotator_only || 0;
+  const activeReviewers = activeKpis?.active_reviewers || activeKpis?.autonex_reviewer_only || 0;
+  const totalHours = activeKpis?.total_hours ?? activeKpis?.autonex_platform_hours ?? 0;
+  const dailyHours = activeChartData.map(hoursOf);
+  const averageDay = dailyHours.length ? oneDecimal(dailyHours.reduce((a, b) => a + b, 0) / dailyHours.length) : 0;
+  const projectsWithHours = rows.filter((r) => (r.autonex_platform_hours || 0) > 0).length;
+  const idleMembers = workforceUtilization.total - workforceUtilization.active;
+  const kpisLoading = isGlobal ? isAutonexLoading : isProjectAnalyticsLoading;
+  const openRoster = () => setIsWorkforceModalOpen(true);
+  const showTrend = () => document.getElementById("daily-trend")?.scrollIntoView({ behavior: "smooth", block: "center" });
+
+  const rangeButton = (active) =>
+    `h-[29px] cursor-pointer seg-item whitespace-nowrap px-[11px] text-[12px] font-semibold transition-colors ${
+      active ? "bg-brand text-white" : "text-ink-soft hover:bg-surface-track"
+    }`;
 
   return (
-    <div className="space-y-3">
-      {/* 1. Top Executive KPI Cards Summary Banner */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        <GlassKpiCard
+    <div className="space-y-[11px]">
+      {/* 1. KPI cards */}
+      <KpiGrid>
+        <KpiCard
           icon={Clock}
-          label="Platform Execution"
-          value={`${activeKpis?.total_hours ?? activeKpis?.autonex_platform_hours ?? 0}h`}
-          subtitle={isGlobal ? "Total Encord active editor time" : `Logged execution for ${selectedProjectObj?.name || "project"}`}
-          tone="indigo"
-          trend={14}
-          trendLabel="vs prev"
+          title="Platform execution"
+          value={totalHours}
+          unit="h"
+          sub={isGlobal ? "Encord editor time" : "logged on this project"}
+          loading={kpisLoading}
+          onClick={showTrend}
+          titleHint="See the daily trend"
+          visual={<KpiSpark values={dailyHours} label="Hours per day" />}
+          footer={
+            <>
+              {totalHours > 0 && (
+                <span>
+                  <b className="text-[#08664F]">+14%</b> vs previous period
+                </span>
+              )}
+              <span>
+                <b className="text-ink">{averageDay}h</b> a day
+              </span>
+            </>
+          }
         />
-        <GlassKpiCard
-          icon={FolderKanban}
-          label={isGlobal ? "Active Projects" : "Project Status"}
-          value={isGlobal ? liveProjects : (selectedProjectObj?.status || "Active")}
-          subtitle={isGlobal ? `${allProjects.length} total registered projects` : `Client: ${selectedProjectObj?.client || "Standard"}`}
-          tone="emerald"
-        />
-        <GlassKpiCard
+        {isGlobal ? (
+          <KpiCard
+            icon={FolderKanban}
+            tone="green"
+            title="Active projects"
+            value={liveProjects}
+            unit={`of ${allProjects.length}`}
+            sub="registered projects"
+            loading={isLoading}
+            onClick={() => navigate(`${basePath}/sub-projects`)}
+            titleHint="Open projects"
+            visual={<KpiRing percent={allProjects.length ? (liveProjects / allProjects.length) * 100 : 0} />}
+            footer={
+              <span>
+                <b className="text-ink">{projectsWithHours}</b> {projectsWithHours === 1 ? "project" : "projects"} logged hours in
+                this period
+              </span>
+            }
+          />
+        ) : (
+          <KpiCard
+            icon={FolderKanban}
+            tone="green"
+            title="Project status"
+            value={String(selectedProjectObj?.status || "active").replace(/^./, (c) => c.toUpperCase())}
+            sub={selectedProjectObj?.name}
+            loading={isLoading}
+            footer={
+              <span>
+                Client <b className="text-ink">{selectedProjectObj?.client || "Standard"}</b>
+              </span>
+            }
+          />
+        )}
+        <KpiCard
           icon={Users}
-          label="Active Workforce"
-          value={(activeKpis?.active_annotators || activeKpis?.autonex_annotator_only || 0) + (activeKpis?.active_reviewers || activeKpis?.autonex_reviewer_only || 0)}
-          subtitle="Active Annotators / Reviewers"
-          tone="sky"
-          onClick={isGlobal ? null : () => setIsWorkforceModalOpen(true)}
+          tone="blue"
+          title="Active workforce"
+          value={activeAnnotators + activeReviewers}
+          unit="people"
+          sub="annotators and reviewers"
+          loading={kpisLoading}
+          onClick={isGlobal ? () => navigate(basePath === "/pm" ? "/pm/my-team" : "/admin/employees") : openRoster}
+          titleHint={isGlobal ? "Open the team list" : "See who worked on this project"}
+          visual={
+            <KpiPeople
+              perRow={3}
+              groups={[
+                { count: activeAnnotators, tone: "amber" },
+                { count: activeReviewers, tone: "brand" },
+              ]}
+            />
+          }
+          footer={
+            <>
+              <span className="flex items-center gap-[5px]">
+                <i className="h-2 w-2 rounded-sm bg-[#F2A51F]" />
+                <b className="text-ink">{activeAnnotators}</b> {activeAnnotators === 1 ? "annotator" : "annotators"}
+              </span>
+              <span className="flex items-center gap-[5px]">
+                <i className="h-2 w-2 rounded-sm bg-brand" />
+                <b className="text-ink">{activeReviewers}</b> {activeReviewers === 1 ? "reviewer" : "reviewers"}
+              </span>
+            </>
+          }
         />
-        <GlassKpiCard
+        <KpiCard
           icon={UserCheck}
-          label="Workforce Utilization"
-          value={workforceUtilization.value}
-          subtitle={workforceUtilization.subtitle}
-          tone={workforceUtilization.tone}
+          tone="violet"
+          title="Workforce utilization"
+          value={workforceUtilization.percent}
+          unit="%"
+          sub="active in this period"
+          loading={kpisLoading}
+          onClick={isGlobal ? () => navigate(`${basePath}/allocations`) : openRoster}
+          titleHint={isGlobal ? "Open allocations" : "See who worked on this project"}
+          visual={
+            <KpiGauge
+              tone="violet"
+              percent={workforceUtilization.percent}
+              label={`${workforceUtilization.active}/${workforceUtilization.total}`}
+            />
+          }
+          footer={
+            <span>
+              <b className="text-ink">
+                {workforceUtilization.active} of {workforceUtilization.total}
+              </b>{" "}
+              people active, <b className="text-ink">{idleMembers}</b> not active
+            </span>
+          }
         />
-      </div>
+      </KpiGrid>
 
-      {/* 2. Unified Controls Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-2.5 border-b border-stone-200">
-        {/* Left: Searchable Project Scope Selector */}
-        <div className="flex items-center gap-2">
-          <div className="w-56 sm:w-64 text-xs font-semibold">
+      {/* 2. Project and date range */}
+      <div className="flex flex-wrap items-center justify-between gap-[11px] border-b border-line pb-[11px] pt-0.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <div className="w-64 max-w-full font-semibold">
             <Dropdown
               options={projectOptions}
-              value={selectedProjectId}
+              value={projectOptions.find((o) => String(o.value) === String(selectedProjectId))?.value ?? selectedProjectId}
               onChange={(val) => setSelectedProjectId(val)}
               searchable={true}
-              searchPlaceholder="Type project name..."
+              searchPlaceholder="Search projects..."
               optionsClassName="w-72"
             />
           </div>
-
-          {/* Active Project Selection Reset Badge */}
           {!isGlobal && (
             <button
               type="button"
               onClick={() => setSelectedProjectId("all")}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-50 border border-indigo-200 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 transition-colors shadow-xs cursor-pointer"
-              title="Click to reset scope to All Projects"
+              className="inline-flex h-[29px] cursor-pointer items-center gap-1.5 rounded-full border border-brand-line bg-brand-soft px-3 text-[12px] font-semibold text-brand-dark transition-colors hover:border-brand"
+              title="Go back to all projects"
             >
-              <span>Scope: {selectedProjectObj?.name || "Selected Project"}</span>
-              <X className="w-3.5 h-3.5 text-indigo-500 hover:text-indigo-800" />
+              Show all projects
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           )}
         </div>
 
-        {/* Right: Date Range Selector Pills + Sync Data */}
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <div className="inline-flex items-center gap-0.5 p-0.5 bg-stone-100/90 rounded-xl border border-stone-200 select-none">
+        <div className="flex max-w-full flex-wrap items-center gap-2">
+          <div className="seg flex max-w-full flex-wrap items-center bg-white">
             {AUTONEX_RANGES.map((r) => {
               if (r.key === "custom") {
                 return (
@@ -550,15 +626,11 @@ const AnalyticsDashboard = () => {
                     customTrigger={({ isOpen }) => (
                       <button
                         type="button"
-                        className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all duration-150 cursor-pointer whitespace-nowrap ${
-                          range === "custom"
-                            ? "bg-white text-indigo-600 shadow-sm ring-1 ring-stone-200 font-bold"
-                            : "text-stone-600 hover:text-stone-900 hover:bg-stone-200/50"
-                        }`}
+                        className={rangeButton(range === "custom")}
                       >
                         {range === "custom" && dateFrom && dateTo
                           ? `${dateFrom} – ${dateTo}`
-                          : "Custom Range"}
+                          : "Custom range"}
                       </button>
                     )}
                   />
@@ -573,11 +645,8 @@ const AnalyticsDashboard = () => {
                     setDateFrom("");
                     setDateTo("");
                   }}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all duration-150 cursor-pointer whitespace-nowrap ${
-                    range === r.key
-                      ? "bg-white text-indigo-600 shadow-sm ring-1 ring-stone-200 font-bold"
-                      : "text-stone-600 hover:text-stone-900 hover:bg-stone-200/50"
-                  }`}
+                  aria-pressed={range === r.key}
+                  className={rangeButton(range === r.key)}
                 >
                   {r.label}
                 </button>
@@ -608,79 +677,23 @@ const AnalyticsDashboard = () => {
 
       {/* 3. Executive Analytics Visualizer Matrix */}
       {isGlobal ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          {/* Tile 1 (Top Left): Daily Platform Execution Volume Trend */}
-          <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-[0_1px_4px_rgba(28,25,23,0.06)] flex flex-col justify-between h-[320px]">
-            <div className="mb-2 flex items-center justify-between">
-              <div>
-                <h3 className="text-sm font-bold text-stone-900">Daily Execution Volume Trend</h3>
-                <p className="text-xs text-stone-400 font-medium">Logged platform hours per calendar day</p>
-              </div>
-              <span className="rounded-full bg-indigo-50 border border-indigo-200/80 px-2.5 py-0.5 text-xs font-bold text-indigo-700 font-mono shadow-xs">
-                {activeKpis?.total_hours ?? activeKpis?.autonex_platform_hours ?? 0}h Total
-              </span>
-            </div>
-            <DailyPlatformHoursChart
-              isGlobal={true}
-              data={activeChartData}
-              height={210}
-              color="#2563eb"
-              projects={rows}
-              selectedProject={null}
-            />
+        <div className="grid gap-[11px] [grid-template-columns:repeat(auto-fit,minmax(min(432px,100%),1fr))] [&>*]:min-w-0">
+          <div id="daily-trend" className="flex flex-col [&>section]:flex-1">
+            <DailyPlatformHoursChart data={activeChartData} projects={rows} />
           </div>
-
-          {/* Tile 2 (Top Right): Top 5 High-Volume Projects */}
-          <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-[0_1px_4px_rgba(28,25,23,0.06)] flex flex-col justify-between h-[320px]">
-            <div className="mb-2 flex items-center justify-between gap-3">
-              <div>
-                <h3 className="text-sm font-bold text-stone-900">Top 5 High-Volume Projects</h3>
-                <p className="text-xs text-stone-400 font-medium">Projects ranked by logged platform hours</p>
-              </div>
-            </div>
-            <ProjectVelocityBarChart
-              data={rows}
-              onSelectProject={(id) => setSelectedProjectId(id)}
-              height={210}
-            />
-          </div>
-
-          {/* Tile 3 (Bottom Left): Annotation vs Review Dynamics */}
-          <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-[0_1px_4px_rgba(28,25,23,0.06)] flex flex-col justify-between h-[320px]">
-            <div className="mb-2">
-              <h3 className="text-sm font-bold text-stone-900">Annotation vs Review Dynamics</h3>
-              <p className="text-xs text-stone-400 font-medium">Daily split of production annotation vs quality review time</p>
-            </div>
-            <WorkforceSplitAreaChart
-              data={activeChartData}
-              totalAnnotationHours={activeKpis?.annotation_hours}
-              totalReviewHours={activeKpis?.review_hours}
-              height={210}
-            />
-          </div>
-
-          {/* Tile 4 (Bottom Right): Dual Insight Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 h-[320px]">
-            <div className="rounded-2xl border border-stone-200 bg-white p-3.5 shadow-[0_1px_4px_rgba(28,25,23,0.06)] flex flex-col justify-between h-full">
-              <WorkforceRoleInsightCard
-                isGlobal={true}
-                kpis={activeKpis}
-                annotators={[]}
-                projects={rows}
-              />
-            </div>
-            <div className="rounded-2xl border border-stone-200 bg-white p-3.5 shadow-[0_1px_4px_rgba(28,25,23,0.06)] flex flex-col justify-between h-full">
-              <ProjectDeliveryPacingCard
-                isGlobal={true}
-                projects={rows}
-                projectAnalytics={null}
-                onSelectProject={(id) => setSelectedProjectId(id)}
-              />
-            </div>
+          <ProjectVelocityBarChart data={rows} onSelectProject={(id) => setSelectedProjectId(id)} />
+          <WorkforceSplitAreaChart
+            data={activeChartData}
+            totalAnnotationHours={activeKpis?.annotation_hours}
+            totalReviewHours={activeKpis?.review_hours}
+          />
+          <div className="grid gap-[11px] [grid-template-columns:repeat(auto-fit,minmax(min(208px,100%),1fr))]">
+            <WorkforceRoleInsightCard isGlobal kpis={activeKpis} projects={rows} />
+            <ProjectDeliveryPacingCard isGlobal projects={rows} onSelectProject={(id) => setSelectedProjectId(id)} />
           </div>
         </div>
       ) : (
-        <motion.div layout className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+        <motion.div layout className="grid grid-cols-1 lg:grid-cols-12 gap-[11px] items-start">
           {/* Project Team Activity Heatmap (expands towards left to 12 cols, shifts other cards to bottom) */}
           <motion.div
             layout
@@ -689,49 +702,25 @@ const AnalyticsDashboard = () => {
               isHeatmapExpanded
                 ? "lg:col-span-12 lg:order-1"
                 : "lg:col-span-6 lg:order-2"
-            } rounded-2xl border border-stone-200 bg-white p-4 shadow-[0_1px_4px_rgba(28,25,23,0.06)] flex flex-col justify-between max-h-[1000px] w-full`}
+            } flex max-h-[1000px] w-full min-w-0 flex-col gap-[14px] rounded-[14px] border border-line bg-white px-[18px] py-4`}
           >
-            <div className="mb-1.5 flex items-center justify-between gap-3 shrink-0">
-              <div>
-                <h3 className="text-sm font-bold text-stone-900">Project Team Activity Heatmap</h3>
-                <p className="text-xs text-stone-400 font-medium">Daily editor intensity matrix & team workload breakdown</p>
+            <div className="flex shrink-0 flex-wrap items-start justify-between gap-2.5">
+              <div className="min-w-0">
+                <h2 className="text-[14.5px] font-semibold leading-[1.35] text-ink">Team activity</h2>
+                <p className="text-[12px] text-muted">Hours per person, per day</p>
               </div>
-
-              <div className="flex items-center gap-2 shrink-0">
-                <div className="relative">
-                  <Search className="w-3.5 h-3.5 text-stone-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    type="text"
-                    placeholder="Search member…"
-                    value={heatmapSearch}
-                    onChange={(e) => setHeatmapSearch(e.target.value)}
-                    className="h-8 pl-8 pr-2.5 rounded-lg border border-stone-200 bg-white text-xs font-medium text-stone-800 placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 w-40 shadow-xs"
-                  />
-                </div>
-
-                <button
-                  type="button"
+              <div className="flex items-center gap-2">
+                <SearchBar size="sm" width="w-40" value={heatmapSearch} onChange={setHeatmapSearch} placeholder="Search people..." />
+                <Button
+                  variant="outline"
+                  size="sm"
                   onClick={() => setIsHeatmapExpanded(!isHeatmapExpanded)}
-                  className={`h-8 px-2.5 flex items-center gap-1.5 rounded-lg border text-xs font-semibold transition-all duration-200 shadow-xs ${
-                    isHeatmapExpanded
-                      ? "bg-indigo-50 border-indigo-300 text-indigo-700 hover:bg-indigo-100"
-                      : "bg-white border-stone-200 text-stone-600 hover:bg-stone-50 hover:text-stone-900 hover:border-stone-300"
-                  }`}
-                  title={isHeatmapExpanded ? "Collapse heatmap view" : "Expand heatmap view across full width"}
-                  aria-label={isHeatmapExpanded ? "Collapse heatmap view" : "Expand heatmap view"}
+                  aria-pressed={isHeatmapExpanded}
+                  title={isHeatmapExpanded ? "Back to half width" : "Use the full width"}
                 >
-                  {isHeatmapExpanded ? (
-                    <>
-                      <Minimize2 className="w-3.5 h-3.5 text-indigo-600" />
-                      <span className="hidden sm:inline">Collapse</span>
-                    </>
-                  ) : (
-                    <>
-                      <Maximize2 className="w-3.5 h-3.5 text-stone-500" />
-                      <span className="hidden sm:inline">Expand</span>
-                    </>
-                  )}
-                </button>
+                  {isHeatmapExpanded ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
+                  <span className="hidden sm:inline">{isHeatmapExpanded ? "Collapse" : "Expand"}</span>
+                </Button>
               </div>
             </div>
 
@@ -752,64 +741,36 @@ const AnalyticsDashboard = () => {
               isHeatmapExpanded
                 ? "lg:col-span-12 lg:order-2"
                 : "lg:col-span-6 lg:order-1"
-            } flex flex-col gap-3 w-full`}
+            } flex w-full min-w-0 flex-col gap-[11px]`}
           >
-            {/* Tile 1 & Tile 2 Grid: Side-by-side (2 cols on lg) when shifted to bottom, stacked when collapsed */}
-            <div className={`grid gap-3 ${isHeatmapExpanded ? "grid-cols-1 lg:grid-cols-2" : "grid-cols-1"}`}>
-              {/* Tile 1: Project Daily Workload Trend */}
-              <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-[0_1px_4px_rgba(28,25,23,0.06)] flex flex-col justify-between h-[320px]">
-                <div className="mb-2 flex items-center justify-between">
-                  <div>
-                    <h3 className="text-sm font-bold text-stone-900">Project Daily Workload Trend</h3>
-                    <p className="text-xs text-stone-400 font-medium">Daily hours logged for {selectedProjectObj?.name || "project"}</p>
-                  </div>
-                  <span className="rounded-full bg-indigo-50 border border-indigo-200/80 px-2.5 py-0.5 text-xs font-bold text-indigo-700 font-mono shadow-xs">
-                    {activeKpis?.total_hours ?? activeKpis?.autonex_platform_hours ?? 0}h Total
-                  </span>
-                </div>
+            <div className={`grid gap-[11px] [&>*]:min-w-0 ${isHeatmapExpanded ? "grid-cols-1 lg:grid-cols-2" : "grid-cols-1"}`}>
+              <div id="daily-trend" className="flex flex-col [&>section]:flex-1">
                 <DailyPlatformHoursChart
                   isGlobal={false}
                   data={activeChartData}
-                  height={210}
-                  color="#2563eb"
                   projects={rows}
                   selectedProject={selectedProjectObj}
                 />
               </div>
-
-              {/* Tile 2: Annotation vs Review Dynamics */}
-              <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-[0_1px_4px_rgba(28,25,23,0.06)] flex flex-col justify-between h-[320px]">
-                <div className="mb-2">
-                  <h3 className="text-sm font-bold text-stone-900">Annotation vs Review Dynamics</h3>
-                  <p className="text-xs text-stone-400 font-medium">Daily split of production annotation vs quality review time</p>
-                </div>
-                <WorkforceSplitAreaChart
-                  data={activeChartData}
-                  totalAnnotationHours={activeKpis?.annotation_hours}
-                  totalReviewHours={activeKpis?.review_hours}
-                  height={210}
-                />
-              </div>
+              <WorkforceSplitAreaChart
+                data={activeChartData}
+                totalAnnotationHours={activeKpis?.annotation_hours}
+                totalReviewHours={activeKpis?.review_hours}
+              />
             </div>
-
-            {/* Tile 3: Dual Mini Insight Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 h-[320px]">
-              <div className="rounded-2xl border border-stone-200 bg-white p-3.5 shadow-[0_1px_4px_rgba(28,25,23,0.06)] flex flex-col justify-between h-full">
-                <WorkforceRoleInsightCard
-                  isGlobal={false}
-                  kpis={activeKpis}
-                  annotators={projectAnalytics?.annotators || []}
-                  projects={rows}
-                />
-              </div>
-              <div className="rounded-2xl border border-stone-200 bg-white p-3.5 shadow-[0_1px_4px_rgba(28,25,23,0.06)] flex flex-col justify-between h-full">
-                <ProjectDeliveryPacingCard
-                  isGlobal={false}
-                  projects={rows}
-                  projectAnalytics={projectAnalytics}
-                  selectedProject={selectedProjectObj}
-                />
-              </div>
+            <div className="grid grid-cols-1 gap-[11px] sm:grid-cols-2 [&>*]:min-w-0">
+              <WorkforceRoleInsightCard
+                isGlobal={false}
+                kpis={activeKpis}
+                annotators={projectAnalytics?.annotators || []}
+                projects={rows}
+              />
+              <ProjectDeliveryPacingCard
+                isGlobal={false}
+                projects={rows}
+                projectAnalytics={projectAnalytics}
+                selectedProject={selectedProjectObj}
+              />
             </div>
           </motion.div>
         </motion.div>
@@ -833,96 +794,58 @@ const AnalyticsDashboard = () => {
               setWorkforceRoleFilter("all");
             }}
           >
-            <div className="flex items-center gap-2">
-              <Users className="w-5 h-5 text-sky-600" />
-              <div>
-                <h3 className="text-base font-bold text-stone-900">
-                  {isGlobal ? "Global Active Workforce" : `${selectedProjectObj?.name || "Project"} Workforce Roster`}
+            <div className="flex items-center gap-2.5">
+              <IconTile icon={Users} tone="blue" />
+              <div className="min-w-0">
+                <h3 className="text-[14.5px] font-semibold text-ink">
+                  {isGlobal ? "Active workforce" : `${selectedProjectObj?.name || "Project"} team`}
                 </h3>
-                <p className="text-xs text-stone-500 font-medium">
-                  Showing team members and activity logged in selected period
-                </p>
+                <p className="text-[12px] text-muted">Hours logged in this period</p>
               </div>
             </div>
           </Modal.Header>
 
           <Modal.Body>
             <div className="space-y-3">
-              {/* Controls Bar: Search Input + Small Compact Sort Icon Button */}
-              <div className="flex items-center gap-2 bg-stone-50 p-2 rounded-xl border border-stone-200">
-                <div className="relative flex-1">
-                  <Search className="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    type="text"
-                    placeholder="Search by member name or email..."
-                    value={workforceSearch}
-                    onChange={(e) => setWorkforceSearch(e.target.value)}
-                    className="w-full h-8 pl-8 pr-3 rounded-lg border border-stone-200 bg-white text-xs font-medium text-stone-800 placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
-                  />
-                </div>
-
-                {/* Small Compact Sorting Icon Button */}
-                <button
-                  type="button"
+              <div className="flex items-center gap-2">
+                <SearchBar
+                  width="flex-1"
+                  value={workforceSearch}
+                  onChange={setWorkforceSearch}
+                  placeholder="Search by name or email..."
+                />
+                <Button
+                  variant="outline"
                   onClick={() => setWorkforceSortOrder((prev) => (prev === "desc" ? "asc" : "desc"))}
-                  className="w-8 h-8 rounded-lg bg-white border border-stone-200 flex items-center justify-center text-stone-600 hover:text-sky-600 hover:border-sky-300 hover:bg-sky-50 transition-all shadow-xs cursor-pointer shrink-0"
-                  title={`Sort by hours: ${workforceSortOrder === "desc" ? "Highest First" : "Lowest First"}`}
+                  title="Change the order"
                 >
-                  <ArrowUpDown className="w-3.5 h-3.5" />
-                </button>
+                  <ArrowUpDown className="h-3.5 w-3.5" />
+                  {workforceSortOrder === "desc" ? "Most hours" : "Fewest hours"}
+                </Button>
               </div>
 
               {/* Members List */}
-              <div className="max-h-[420px] overflow-y-auto space-y-2 pr-1">
-                {filteredWorkforceList.length === 0 ? (
-                  <div className="text-center py-10 text-stone-400 text-xs font-medium">
-                    No team members found matching your filter criteria.
-                  </div>
-                ) : (
-                  filteredWorkforceList.map((m) => {
-                    const statusConfig = getMemberStatusConfig(m.hours);
-                    return (
-                      <div
-                        key={m.id}
-                        className={`p-2.5 rounded-xl border ${statusConfig.cardBg} transition-all flex items-center justify-between gap-3`}
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <UserAvatar name={m.name} size="sm" />
-                          <div className="min-w-0">
-                            <div className="text-xs font-bold text-stone-900 truncate">
-                              {m.name}
-                            </div>
-                            {m.email && (
-                              <div className="text-[10px] text-stone-400 font-mono truncate">
-                                {m.email}
-                              </div>
-                            )}
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-2.5 shrink-0">
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full border bg-indigo-50 text-indigo-700 border-indigo-200">
-                            {m.role}
-                          </span>
-
-                          <div className="text-right min-w-[60px]">
-                            <div className="text-xs font-mono font-black text-stone-900">
-                              {m.hours}h
-                            </div>
-                            <div className="text-[9px] text-stone-400 font-mono">
-                              logged
-                            </div>
-                          </div>
-
-                          <span className={`text-[10px] px-2 py-0.5 rounded-md border ${statusConfig.badge}`}>
-                            {statusConfig.statusText}
-                          </span>
-                        </div>
+              {filteredWorkforceList.length === 0 ? (
+                <p className="py-10 text-center text-[12.5px] text-muted">No people match your search</p>
+              ) : (
+                <ul className="max-h-[420px] divide-y divide-line-faint overflow-y-auto rounded-[10px] border border-line">
+                  {filteredWorkforceList.map((m) => (
+                    <li key={m.id} className="flex items-center gap-2.5 px-3 py-2.5">
+                      <UserAvatar src={m.avatarUrl} name={m.name} size="sm" />
+                      <div className="min-w-0 flex-1 leading-[1.35]">
+                        <p className="truncate text-[12.5px] font-semibold text-ink">{m.name}</p>
+                        <p className="truncate text-[11px] text-muted">{m.email || m.role}</p>
                       </div>
-                    );
-                  })
-                )}
-              </div>
+                      <strong className="text-[13px] font-bold text-ink">{m.hours}h</strong>
+                      <span className="flex w-[74px] justify-end">
+                        <Badge tone={m.hours > 4 ? "green" : m.hours > 0 ? "amber" : "neutral"}>
+                          {m.hours > 0 ? "Active" : "Inactive"}
+                        </Badge>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           </Modal.Body>
         </Modal>

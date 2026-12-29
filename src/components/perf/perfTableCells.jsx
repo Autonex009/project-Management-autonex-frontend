@@ -89,7 +89,7 @@ export const MonthStepper = ({ period, onChange, max }) => {
         type="button"
         onClick={() => onChange(shiftPeriod(period, -1))}
         aria-label="Previous month"
-        className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition-colors hover:bg-slate-50"
+        className="flex h-8 w-8 items-center justify-center rounded-control-sm border border-slate-200 text-slate-500 transition-colors hover:bg-slate-50"
       >
         <ChevronLeft className="h-4 w-4" />
       </button>
@@ -101,7 +101,7 @@ export const MonthStepper = ({ period, onChange, max }) => {
         onClick={() => onChange(shiftPeriod(period, 1))}
         disabled={disabledNext}
         aria-label="Next month"
-        className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+        className="flex h-8 w-8 items-center justify-center rounded-control-sm border border-slate-200 text-slate-500 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
       >
         <ChevronRight className="h-4 w-4" />
       </button>

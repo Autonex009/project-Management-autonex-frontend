@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
-import Button from "./Button";
+import IconButton from "./IconButton";
 
 const SIZES = {
   sm: "max-w-sm",
@@ -27,19 +27,11 @@ const FOOTER_ALIGN = {
 function ModalHeader({ children, onClose, className = "" }) {
   return (
     <div
-      className={`flex items-start justify-between px-6 py-5 border-b border-slate-100 flex-shrink-0 ${className}`}
+      className={`flex items-center justify-between gap-[9px] px-6 py-[14px] border-b border-line flex-shrink-0 [&_h2]:!text-[15px] [&_h2]:!font-bold [&_h2]:text-ink [&_h3]:!text-[15px] [&_h3]:!font-bold [&_h3]:text-ink ${className}`}
     >
       <div className="flex-1 min-w-0">{children}</div>
       {onClose && (
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          onClick={onClose}
-          className="ml-4 flex-shrink-0"
-        >
-          <X className="w-5 h-5" />
-        </Button>
+        <IconButton icon={X} label="Close" title="" onClick={onClose} className="!h-[35px] !w-[35px] !rounded-control" />
       )}
     </div>
   );
@@ -54,7 +46,7 @@ function ModalBody({ children, className = "" }) {
 function ModalFooter({ children, align = "end", className = "" }) {
   return (
     <div
-      className={`flex items-center gap-3 px-6 py-4 border-t border-slate-100 bg-white flex-shrink-0 ${FOOTER_ALIGN[align] || FOOTER_ALIGN.end} ${className}`}
+      className={`flex flex-wrap items-center gap-2 px-6 py-[11px] border-t border-line bg-surface flex-shrink-0 ${FOOTER_ALIGN[align] || FOOTER_ALIGN.end} ${className}`}
     >
       {children}
     </div>
@@ -66,19 +58,12 @@ function ModalFooter({ children, align = "end", className = "" }) {
 function CompactModalHeader({ children, onClose, className = "" }) {
   return (
     <div
-      className={`flex items-center justify-between px-5 py-3 border-b border-slate-200 bg-slate-50/70 flex-shrink-0 ${className}`}
+      className={`flex items-center justify-between gap-[9px] px-6 py-[11px] border-b border-line bg-white flex-shrink-0 ${className}`}
     >
       <div className="flex-1 min-w-0">{children}</div>
 
       {onClose && (
-        <button
-          type="button"
-          onClick={onClose}
-          className="ml-4 rounded-lg p-1.5 text-slate-400 hover:bg-slate-200 hover:text-slate-700 transition-colors"
-          aria-label="Close modal"
-        >
-          <X className="w-4 h-4" />
-        </button>
+        <IconButton icon={X} label="Close" title="" onClick={onClose} />
       )}
     </div>
   );
@@ -86,7 +71,7 @@ function CompactModalHeader({ children, onClose, className = "" }) {
 
 function CompactModalBody({ children, className = "" }) {
   return (
-    <div className={`flex-1 overflow-y-auto px-5 py-4 ${className}`}>
+    <div className={`flex-1 overflow-y-auto px-6 py-[14px] ${className}`}>
       {children}
     </div>
   );
@@ -96,10 +81,10 @@ function CompactModalFooter({ children, align = "end", className = "" }) {
   return (
     <div
       className={`
- flex items-center gap-2
- px-5 py-3
- border-t border-slate-200
- bg-slate-50/70
+ flex flex-wrap items-center gap-2
+ px-6 py-[11px]
+ border-t border-line
+ bg-surface
  flex-shrink-0
  ${FOOTER_ALIGN[align] || FOOTER_ALIGN.end}
  ${className}
@@ -119,6 +104,7 @@ export default function Modal({
   maxHeight = "90vh",
   disableBackdropClose = false,
   className = "",
+  align = "center", // "top" keeps the heading still while the content changes height
   children,
 }) {
   // Escape key — respects disableBackdropClose
@@ -144,11 +130,11 @@ export default function Modal({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm animate-fade-in"
+      className={`fixed inset-0 z-[9999] flex justify-center p-4 bg-[rgba(13,18,48,.55)] animate-fade-in ${align === "top" ? "items-start sm:pt-14" : "items-center"}`}
       onClick={disableBackdropClose ? undefined : onClose}
     >
       <div
-        className={`w-full ${SIZES[size] || SIZES.md} bg-white rounded-2xl shadow-2xl border border-slate-100 flex flex-col overflow-hidden animate-scale-in ${className}`}
+        className={`w-full ${SIZES[size] || SIZES.md} bg-white rounded-3xl shadow-dialog flex flex-col overflow-hidden animate-scale-in ${className}`}
         style={{ maxHeight }}
         onClick={(e) => e.stopPropagation()}
         role="dialog"
@@ -209,8 +195,7 @@ Modal.Compact = function CompactModal({
  fixed inset-0 z-[9999]
  flex items-center justify-center
  p-3 sm:p-4
- bg-slate-900/40
- backdrop-blur-sm
+ bg-[rgba(13,18,48,.55)]
  animate-fade-in
  "
       onClick={disableBackdropClose ? undefined : onClose}
@@ -220,9 +205,8 @@ Modal.Compact = function CompactModal({
  w-full
  ${SIZES[size] || SIZES["4xl"]}
  bg-white
- rounded-xl
- shadow-2xl
- border border-slate-200
+ rounded-3xl
+ shadow-dialog
  flex flex-col
  overflow-hidden
  animate-scale-in

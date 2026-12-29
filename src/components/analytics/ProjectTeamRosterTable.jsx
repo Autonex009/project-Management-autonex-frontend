@@ -75,7 +75,7 @@ const ProjectTeamRosterTable = ({ roster = [], isLoading = false }) => {
       render: (_, row) => (
         <div className="text-xs font-mono text-slate-700">
           <span className="font-bold text-indigo-600">{row.tasks_submitted ?? 0} tks</span>
-          <span className="text-slate-300 mx-1.5">•</span>
+          <span className="text-slate-400 mx-1.5">•</span>
           <span className="font-bold text-emerald-600">{row.labels_created ?? 0} lbls</span>
         </div>
       ),

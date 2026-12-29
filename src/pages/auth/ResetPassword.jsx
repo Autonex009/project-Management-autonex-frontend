@@ -22,7 +22,7 @@ const themeMap = {
       "bg-[radial-gradient(circle_at_top,_rgba(37,99,235,0.16),_transparent_30%),linear-gradient(180deg,#020617_0%,#0f172a_100%)]",
     card: "border-white/10 bg-slate-950/75 text-slate-100",
     input:
-      "border-slate-800 bg-slate-900/70 text-slate-100 placeholder:text-slate-600 focus:border-blue-500 focus:ring-blue-500/20",
+      "border-slate-800 bg-slate-900/70 text-slate-100 placeholder:text-slate-600 focus:border-brand focus:ring-brand/20",
     button:
       "bg-gradient-to-r from-[#103ea8] via-[#1c4fd1] to-[#2b67ff] shadow-[0_18px_40px_rgba(29,78,216,0.35)] hover:brightness-110",
     label: "text-slate-400",
@@ -41,7 +41,7 @@ const themeMap = {
       "bg-[radial-gradient(circle_at_top,_rgba(37,99,235,0.14),_transparent_32%),linear-gradient(180deg,#eff6ff_0%,#f8fafc_100%)]",
     card: "border-slate-200 bg-white/95 text-slate-900",
     input:
-      "border-slate-200 bg-white text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:ring-blue-100",
+      "border-slate-200 bg-white text-slate-900 placeholder:text-slate-400 focus:border-brand focus:ring-blue-100",
     button:
       "bg-[#123fa9] shadow-[0_16px_38px_rgba(18,63,169,0.26)] hover:bg-[#0f348a]",
     label: "text-slate-700",
@@ -229,19 +229,19 @@ const ResetPassword = () => {
                 {/* Password Criteria Checklist */}
                 <div className="bg-slate-50/50 rounded-xl p-3 text-xs text-slate-500 space-y-1">
                   <div className="flex items-center gap-1.5">
-                    <CheckCircle2 className={`w-3.5 h-3.5 ${password.length >= 8 ? "text-emerald-500" : "text-slate-300"}`} />
+                    <CheckCircle2 className={`w-3.5 h-3.5 ${password.length >= 8 ? "text-emerald-500" : "text-slate-400"}`} />
                     <span>Minimum 8 characters</span>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <CheckCircle2 className={`w-3.5 h-3.5 ${/\d/.test(password) ? "text-emerald-500" : "text-slate-300"}`} />
+                    <CheckCircle2 className={`w-3.5 h-3.5 ${/\d/.test(password) ? "text-emerald-500" : "text-slate-400"}`} />
                     <span>At least 1 number</span>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <CheckCircle2 className={`w-3.5 h-3.5 ${/[!@#$%^&*(),.?":{}|<>]/.test(password) ? "text-emerald-500" : "text-slate-300"}`} />
+                    <CheckCircle2 className={`w-3.5 h-3.5 ${/[!@#$%^&*(),.?":{}|<>]/.test(password) ? "text-emerald-500" : "text-slate-400"}`} />
                     <span>At least 1 special character</span>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <CheckCircle2 className={`w-3.5 h-3.5 ${password && password === confirmPassword ? "text-emerald-500" : "text-slate-300"}`} />
+                    <CheckCircle2 className={`w-3.5 h-3.5 ${password && password === confirmPassword ? "text-emerald-500" : "text-slate-400"}`} />
                     <span>Passwords match</span>
                   </div>
                 </div>

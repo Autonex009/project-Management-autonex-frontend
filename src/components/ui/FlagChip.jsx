@@ -1,28 +1,21 @@
-const FLAG_TONES = {
-  orange: "bg-orange-100 text-orange-600 border-orange-200",
-  red: "bg-red-100 text-red-600 border-red-200",
-};
+/* eslint-disable react/prop-types */
+import HoverCard from "./HoverCard";
+
+const FLAG_TONES = { orange: "text-[#B26A00]", red: "text-[#D12F49]" };
 
 /**
- * Round icon flag beside an employee's name, labelled on hover.
+ * Small icon flag beside an employee's name, labelled on hover or focus.
  *
  * The name cell has very little room, so anything worth flagging goes in as an
- * icon rather than a worded pill — the label lives in the tooltip.
- *
- * Shared by the admin Leaves page and the PM Team Leaves page, which show the
- * same rows to different roles and must flag them identically.
+ * icon rather than a worded pill. The label is drawn above the page, so the
+ * table's edge cannot cut it off.
  */
-const FlagChip = ({ icon: Icon, label, tone = "orange", pulse = false }) => (
-  <div className="relative group flex items-center">
-    <span
-      className={`inline-flex items-center justify-center h-5 w-5 shrink-0 rounded-full border cursor-help ${FLAG_TONES[tone]} ${pulse ? "animate-pulse" : ""}`}
-    >
-      <Icon className="w-3 h-3" />
+const FlagChip = ({ icon: Icon, label, tone = "orange" }) => (
+  <HoverCard content={<span className="font-semibold">{label}</span>} width={Math.min(240, label.length * 7 + 28)} className="flex shrink-0">
+    <span role="img" tabIndex={0} aria-label={label} className={`cursor-help rounded-full ${FLAG_TONES[tone] || FLAG_TONES.orange}`}>
+      <Icon className="h-[14px] w-[14px]" strokeWidth={2} aria-hidden="true" />
     </span>
-    <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 hidden group-hover:block px-2 py-1 bg-white text-slate-700 shadow border border-slate-100 text-xs rounded whitespace-nowrap z-50">
-      {label}
-    </div>
-  </div>
+  </HoverCard>
 );
 
 export default FlagChip;

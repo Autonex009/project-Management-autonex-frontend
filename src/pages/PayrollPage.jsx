@@ -4,32 +4,35 @@ import { payrollApi, weeklyCompensationApi } from "../services/api";
 import Button from "../components/ui/Button";
 import toast from "react-hot-toast";
 import {
-  Download,
   CheckCircle2,
   AlertTriangle,
+  AlertCircle,
   IndianRupee,
-  Users,
-  TrendingDown,
   Wallet,
   Lock,
   Unlock,
   Gift,
-  PlusCircle,
+  Plus,
   RotateCcw,
   Trash2,
-  Search,
-  Filter,
   Sparkles,
-  Minus,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Calendar,
   CalendarCheck2,
+  Building2,
+  Check,
+  FileText,
 } from "lucide-react";
 import { usePayrollStore } from "../store/usePayrollStore";
-import SearchBar from "../components/ui/SearchBar";
 import Table from "../components/ui/Table";
 import Modal from "../components/ui/Modal";
-import DatePicker from "../components/ui/DatePicker";
-import Dropdown from "../components/ui/Dropdown";
+import Toolbar from "../components/ui/Toolbar";
+import SearchBar from "../components/ui/SearchBar";
+import ExportButton from "../components/ui/ExportButton";
+import IconTile from "../components/ui/IconTile";
+import Badge from "../components/ui/Badge";
 import UserAvatar from "../components/ui/UserAvatar";
 import { formatDisplayName } from "../utils/displayName";
 import { useDynamicPopover } from "../hooks/useDynamicPopover";
@@ -40,14 +43,6 @@ const LEAVE_LABELS = {
   floater: "Floater",
 };
 
-const fmt = (n) =>
-  new Intl.NumberFormat("en-IN", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(n || 0);
-const fmtCurrency = (n) => `₹${fmt(n)}`;
-
-// Format an ISO date 'YYYY-MM-DD' as e.g. '23 Apr' without timezone shifts.
 const MONTHS_SHORT = [
   "Jan",
   "Feb",
@@ -62,6 +57,45 @@ const MONTHS_SHORT = [
   "Nov",
   "Dec",
 ];
+
+const MONTHS_FULL = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+const fmtCurrencySmart = (n) => {
+  const num = Number(n || 0);
+  const isWhole = Math.abs(num - Math.round(num)) < 0.005;
+  return `₹${new Intl.NumberFormat("en-IN", {
+    minimumFractionDigits: isWhole ? 0 : 2,
+    maximumFractionDigits: 2,
+  }).format(num)}`;
+};
+
+const fmtMonthLabel = (ym) => {
+  if (!ym || !ym.includes("-")) return ym || "";
+  const [y, m] = ym.split("-");
+  const idx = parseInt(m, 10) - 1;
+  return `${MONTHS_FULL[idx] || m} ${y}`;
+};
+
+const fmtMonthNameOnly = (ym) => {
+  if (!ym || !ym.includes("-")) return "";
+  const [, m] = ym.split("-");
+  const idx = parseInt(m, 10) - 1;
+  return MONTHS_FULL[idx] || m;
+};
+
 const fmtDay = (iso) => {
   const [, m, d] = (iso || "").split("-");
   return m && d
@@ -69,7 +103,6 @@ const fmtDay = (iso) => {
     : iso;
 };
 
-// Render a UTC audit timestamp (…Z from the API) in the viewer's local time.
 const fmtStamp = (iso) => {
   if (!iso) return "";
   const d = new Date(iso);
@@ -83,9 +116,6 @@ const currentMonthStr = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 };
 
-// Extracted column builder to top-level to avoid recreating on every render.
-// `locked` = the month's run is finalized. Editable cells become read-only text
-// so a finalized payroll can't be silently altered; Undo (reopen) unlocks it.
 const getColumns = ({
   bonuses,
   setBonuses,
@@ -98,23 +128,30 @@ const getColumns = ({
   {
     key: "employee",
     label: "Employee",
+    width: "w-[16%]",
     render: (_, row) => {
       const shortName = formatDisplayName(row.employee_name) || row.employee_name;
+      const role = row.employee_type || row.designation || "";
       return (
         <div className="flex items-center gap-3">
           <UserAvatar
             src={row.avatar_url}
             name={shortName}
             size="sm"
-            className="w-8 h-8"
+            className="w-[32px] h-[32px]"
           />
           <div className="group relative min-w-0">
-            <div className="font-semibold truncate text-slate-800">
+            <div className="font-semibold truncate text-[13px] text-ink">
               {shortName}
             </div>
+            {role && (
+              <div className="text-[11.5px] text-muted truncate leading-tight">
+                {role}
+              </div>
+            )}
             {row.employee_name !== shortName && (
               <div className="absolute left-0 bottom-full mb-1.5 hidden group-hover:block z-50 pointer-events-none">
-                <div className="px-2.5 py-1.5 bg-white text-slate-700 text-xs font-medium rounded-lg shadow-lg border border-slate-200 whitespace-nowrap">
+                <div className="px-2.5 py-1.5 bg-white text-ink text-xs font-medium rounded-lg shadow-lg border border-line whitespace-nowrap">
                   {row.employee_name}
                 </div>
               </div>
@@ -124,86 +161,82 @@ const getColumns = ({
       );
     },
   },
-
   {
     key: "salary",
-    label: "Base Salary / Per Day",
-    align: "right",
+    label: "Base pay",
+    width: "w-[11%]",
     render: (_, row) =>
       row.salary_missing ? (
-        <p className="text-xs text-amber-600 flex items-center justify-end gap-1">
-          <AlertTriangle className="w-3 h-3" />
-          Set in Pay tab
-        </p>
+        <Badge tone="amber" size="md">
+          Not set
+        </Badge>
       ) : (
-        <div className="text-right">
-          <p className="font-semibold">{fmtCurrency(row.base_salary)}</p>
-          <p className="text-xs text-slate-400">
-            {fmtCurrency(row.per_day_rate)}/day
+        <div>
+          <p className="font-semibold text-[13px] text-ink">
+            {fmtCurrencySmart(row.base_salary)}
+          </p>
+          <p className="text-[11.5px] text-muted leading-tight">
+            {fmtCurrencySmart(row.per_day_rate)} a day
           </p>
         </div>
       ),
   },
-
   {
     key: "leave",
-    label: "Leaves",
-    align: "right",
+    label: "Leave taken",
+    width: "w-[10%]",
     render: (_, row) =>
       row.total_leave_days > 0 ? (
-        <span className="inline-flex items-center justify-center h-6 min-w-[24px] px-2 rounded-full text-xs font-bold bg-amber-100 text-amber-700">
-          {row.total_leave_days}d
-        </span>
+        <Badge tone="amber" size="md">
+          {row.total_leave_days} {row.total_leave_days === 1 ? "day" : "days"}
+        </Badge>
       ) : (
-        <span className="text-slate-300 text-xs">—</span>
+        <span className="text-muted text-[13px]">None</span>
       ),
   },
-
   {
     key: "deduction",
     label: "Deducted",
-    align: "right",
+    width: "w-[10%]",
     render: (_, row) =>
       row.total_deduction > 0 ? (
-        <span className="text-red-600 font-medium">
-          −{fmtCurrency(row.total_deduction)}
+        <span className="text-[#B01732] font-semibold text-[13px]">
+          −{fmtCurrencySmart(row.total_deduction)}
         </span>
       ) : (
-        <span className="text-slate-300 text-xs">—</span>
+        <span className="text-muted text-[13px]">None</span>
       ),
   },
-
   {
     key: "bonus",
     label: "Bonus",
-    align: "right",
+    width: "w-[12%]",
     render: (_, row) => {
       if (row.salary_missing || row.bonus_limit <= 0)
-        return <span className="text-slate-300 text-xs">—</span>;
+        return <span className="text-muted text-[13px]">None</span>;
       if (row.bonus_eligible === false)
         return (
           <div
-            className="flex items-center justify-end"
             title={
               row.bonus_ineligible_reason ||
               "Ineligible: Self-evaluation not completed by end of month"
             }
           >
-            <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-600 border border-rose-200">
+            <Badge tone="red" size="md">
               Ineligible
-            </span>
+            </Badge>
           </div>
         );
       if (locked)
         return row.bonus > 0 ? (
-          <span className="font-medium text-amber-700">
-            {fmtCurrency(row.bonus)}
+          <span className="font-semibold text-amber-700 text-[13px]">
+            {fmtCurrencySmart(row.bonus)}
           </span>
         ) : (
-          <span className="text-slate-300 text-xs">—</span>
+          <span className="text-muted text-[13px]">None</span>
         );
       return (
-        <div className="flex items-center justify-end gap-2">
+        <div className="flex items-center gap-2">
           <input
             type="checkbox"
             checked={row.bonus > 0}
@@ -216,9 +249,9 @@ const getColumns = ({
             }
           />
           {row.bonus > 0 ? (
-            <div className="text-right">
-              <div className="flex items-center justify-end gap-1">
-                <span className="text-slate-400 text-xs">₹</span>
+            <div>
+              <div className="flex items-center gap-1">
+                <span className="text-muted text-xs">₹</span>
                 <input
                   type="number"
                   min={0}
@@ -232,44 +265,42 @@ const getColumns = ({
                     }))
                   }
                   onWheel={(e) => e.target.blur()}
-                  className="w-24 px-2 py-1 border border-indigo-300 rounded-lg text-sm text-right [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                  className="w-20 px-2 py-1 border border-brand rounded-lg text-[13px] text-right [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                 />
               </div>
-              <p className="text-[10px] text-slate-400">
-                max {fmtCurrency(row.bonus_limit)}
+              <p className="text-[10px] text-muted">
+                max {fmtCurrencySmart(row.bonus_limit)}
               </p>
             </div>
           ) : (
-            <span className="text-xs text-slate-400">
-              up to {fmtCurrency(row.bonus_limit)}
+            <span className="text-xs text-muted">
+              up to {fmtCurrencySmart(row.bonus_limit)}
             </span>
           )}
         </div>
       );
     },
   },
-
   {
     key: "additional",
-    label: "Additional Payments",
-    align: "right",
+    label: "Additional",
+    width: "w-[10%]",
     render: (_, row) =>
-      row.salary_missing ? (
-        <span className="text-slate-300 text-xs">—</span>
-      ) : locked ? (
+      locked ? (
         row.additional_payment > 0 ? (
-          <span className="font-medium text-sky-700">
-            {fmtCurrency(row.additional_payment)}
+          <span className="font-medium text-ink text-[13px]">
+            {fmtCurrencySmart(row.additional_payment)}
           </span>
         ) : (
-          <span className="text-slate-300 text-xs">—</span>
+          <span className="text-muted text-[13px]">None</span>
         )
       ) : (
-        <div className="flex items-center justify-end gap-1">
-          <span className="text-slate-400 text-xs">₹</span>
+        <div className="inline-flex items-center justify-between w-[92px] h-8 px-2.5 rounded-lg border border-line bg-white focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/20">
+          <span className="text-muted text-[12.5px]">₹</span>
           <input
             type="number"
             min={0}
+            disabled={row.salary_missing}
             value={
               additionalPayments[row.employee_id] ??
               (row.additional_payment || "")
@@ -283,19 +314,18 @@ const getColumns = ({
             }
             onWheel={(e) => e.target.blur()}
             placeholder="0"
-            className="w-24 px-2 py-1 border border-slate-300 rounded-lg text-sm text-right [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none focus:outline-none focus:ring-2 focus:ring-indigo-200"
+            className="w-14 text-right text-[13px] text-ink bg-transparent outline-none disabled:opacity-50 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
           />
         </div>
       ),
   },
-
   {
     key: "weekly_compensation",
-    label: "Weekly Comp",
-    align: "right",
+    label: "Weekly comp",
+    width: "w-[9%]",
     render: (_, row) => {
       const amount = Number(row.weekly_compensation || 0);
-      if (amount <= 0) return <span className="text-slate-300 text-xs">—</span>;
+      if (amount <= 0) return <span className="text-muted text-[13px]">None</span>;
       return (
         <button
           type="button"
@@ -307,47 +337,48 @@ const getColumns = ({
               amount,
             });
           }}
-          className="group inline-flex items-center gap-1 font-semibold text-indigo-600 hover:text-indigo-800 cursor-pointer transition-colors"
+          className="group inline-flex items-center gap-1 font-semibold text-[13px] text-brand hover:text-brand-dark cursor-pointer transition-colors"
           title="Click to view itemized weekend & holiday shifts"
         >
-          <span>+{fmtCurrency(amount)}</span>
-          <span className="text-[10px] font-medium bg-indigo-50 text-indigo-700 px-1 py-0.2 rounded border border-indigo-200 group-hover:bg-indigo-100">
-            Shifts
-          </span>
+          <span>+{fmtCurrencySmart(amount)}</span>
         </button>
       );
     },
   },
-
   {
     key: "final",
-    label: "Final Salary",
-    align: "right",
-    render: (_, row) => (
-      <span
-        className={`font-bold text-base ${row.salary_missing ? "text-slate-300" : "text-emerald-700"}`}
-      >
-        {row.salary_missing ? "—" : fmtCurrency(row.final_salary)}
-      </span>
-    ),
+    label: "Final pay",
+    width: "w-[8%]",
+    render: (_, row) => {
+      const val = row.salary_missing ? 0 : row.final_salary;
+      return (
+        <span
+          className={`font-bold text-[13px] ${
+            !row.salary_missing && val > 0 ? "text-emerald-700" : "text-ink"
+          }`}
+        >
+          {fmtCurrencySmart(val)}
+        </span>
+      );
+    },
   },
-
   {
     key: "actions",
     label: "Actions",
+    width: "w-[14%]",
     render: (_, row) =>
-      row.leaves.length > 0 && (
-        <Button
-          size="sm"
-          variant="secondary"
+      row.leaves.length > 0 ? (
+        <button
+          type="button"
           onClick={() => setReviewModal(row.employee_id)}
+          className="inline-flex h-[30px] items-center gap-1.5 rounded-control-sm border border-line bg-white px-2.5 text-[12.5px] font-semibold text-ink hover:bg-surface-head transition-colors whitespace-nowrap"
         >
-          {locked ? "View Leaves" : "Review Leaves"}
-          <span className="inline-flex items-center justify-center h-4 min-w-[16px] px-1 rounded-full bg-indigo-200 text-[10px] font-bold">
+          {locked ? "View leaves" : "Review leaves"}
+          <span className="inline-flex items-center justify-center h-[18px] min-w-[18px] px-1 rounded-md bg-brand-soft text-brand-dark text-[11px] font-bold">
             {row.leaves.length}
           </span>
-        </Button>
-      ),
+        </button>
+      ) : null,
   },
 ];
 
@@ -394,14 +425,14 @@ function WeeklyCompBreakdownModal({ employee, month, onClose }) {
     <Modal isOpen={Boolean(employee)} onClose={onClose} size="lg">
       <Modal.Header onClose={onClose}>
         <div className="flex items-center gap-2">
-          <CalendarCheck2 className="w-5 h-5 text-indigo-600" />
-          <h2 className="text-base font-semibold text-slate-900">
+          <CalendarCheck2 className="w-5 h-5 text-brand" />
+          <h2 className="text-base font-semibold text-ink">
             Weekly Compensation Shifts
           </h2>
         </div>
-        <p className="text-xs text-slate-500 mt-1">
+        <p className="text-xs text-muted mt-1">
           {employee?.employeeName} &bull; {month} &bull; Total:{" "}
-          <strong className="text-indigo-600">
+          <strong className="text-brand">
             ₹{employee?.amount?.toLocaleString("en-IN")}
           </strong>
         </p>
@@ -409,18 +440,18 @@ function WeeklyCompBreakdownModal({ employee, month, onClose }) {
 
       <Modal.Body className="!p-0">
         {isLoading ? (
-          <div className="p-8 text-center text-xs text-slate-500">
+          <div className="p-8 text-center text-xs text-muted">
             Loading shift breakdown...
           </div>
         ) : records.length === 0 ? (
-          <div className="p-8 text-center text-xs text-slate-500">
+          <div className="p-8 text-center text-xs text-muted">
             No approved weekend shifts found for this employee in {month}.
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="border-b border-slate-100 bg-slate-50 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                <tr className="border-b border-line-soft bg-surface-head text-[11px] font-semibold text-ink">
                   <th className="py-2.5 px-4">Shift Date</th>
                   <th className="py-2.5 px-4">Portal Time</th>
                   <th className="py-2.5 px-4">Encord Time</th>
@@ -430,45 +461,46 @@ function WeeklyCompBreakdownModal({ employee, month, onClose }) {
                   <th className="py-2.5 px-4 text-center">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-line-soft">
                 {records.map((r) => (
-                  <tr key={r.id} className="hover:bg-slate-50/60">
-                    <td className="py-2.5 px-4 font-medium text-slate-800 whitespace-nowrap">
+                  <tr key={r.id} className="hover:bg-page">
+                    <td className="py-2.5 px-4 font-medium text-ink whitespace-nowrap">
                       {formatDate(r.work_date)}
                     </td>
-                    <td className="py-2.5 px-4 text-slate-600 whitespace-nowrap">
+                    <td className="py-2.5 px-4 text-muted whitespace-nowrap">
                       {formatSeconds(r.portal_duration_seconds)}
                     </td>
-                    <td className="py-2.5 px-4 text-slate-600 whitespace-nowrap">
+                    <td className="py-2.5 px-4 text-muted whitespace-nowrap">
                       {r.encord_duration_seconds > 0
                         ? formatSeconds(r.encord_duration_seconds)
                         : "—"}
                     </td>
-                    <td className="py-2.5 px-4 font-semibold text-slate-800 whitespace-nowrap">
+                    <td className="py-2.5 px-4 font-semibold text-ink whitespace-nowrap">
                       {(r.final_duration_seconds / 3600).toFixed(1)}h
                     </td>
-                    <td className="py-2.5 px-4 text-slate-500 whitespace-nowrap">
+                    <td className="py-2.5 px-4 text-muted whitespace-nowrap">
                       ₹{parseFloat(r.hourly_rate).toFixed(0)}/hr
                     </td>
-                    <td className="py-2.5 px-4 font-bold text-slate-900 text-right whitespace-nowrap">
+                    <td className="py-2.5 px-4 font-bold text-ink text-right whitespace-nowrap">
                       ₹{parseFloat(r.effective_payout).toLocaleString("en-IN")}
                     </td>
                     <td className="py-2.5 px-4 text-center whitespace-nowrap">
-                      <span
-                        className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                      <Badge
+                        tone={
                           r.status === "payroll_locked"
-                            ? "bg-purple-50 text-purple-700 border border-purple-200"
+                            ? "violet"
                             : r.status === "approved"
-                            ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                            : "bg-amber-50 text-amber-700 border border-amber-200"
-                        }`}
+                              ? "green"
+                              : "amber"
+                        }
+                        size="sm"
                       >
                         {r.status === "payroll_locked"
                           ? "Locked"
                           : r.status === "approved"
-                          ? "Approved"
-                          : "Pending"}
-                      </span>
+                            ? "Approved"
+                            : "Pending"}
+                      </Badge>
                     </td>
                   </tr>
                 ))}
@@ -512,15 +544,30 @@ const PayrollPage = () => {
     setPayrollPage: setPage,
   } = usePayrollStore();
 
-  const filterRef = useRef(null);
-  const [filterOpen, setFilterOpen] = useState(false);
-  const filterAlignClass = useDynamicPopover(filterRef, filterOpen, 224);
+  const typeRef = useRef(null);
+  const monthRef = useRef(null);
+  const [typeOpen, setTypeOpen] = useState(false);
+  const [monthOpen, setMonthOpen] = useState(false);
+  const typeAlignClass = useDynamicPopover(typeRef, typeOpen, 192);
+  const monthAlignClass = useDynamicPopover(monthRef, monthOpen, 240);
 
-  // Close filter when clicking outside
+  const selectedYear = useMemo(() => {
+    const y = parseInt((month || currentMonthStr()).split("-")[0], 10);
+    return Number.isNaN(y) ? new Date().getFullYear() : y;
+  }, [month]);
+  const [pickerYear, setPickerYear] = useState(selectedYear);
+
+  useEffect(() => {
+    setPickerYear(selectedYear);
+  }, [selectedYear]);
+
   useEffect(() => {
     const handleClickOutside = (e) => {
-      if (filterRef.current && !filterRef.current.contains(e.target)) {
-        setFilterOpen(false);
+      if (typeRef.current && !typeRef.current.contains(e.target)) {
+        setTypeOpen(false);
+      }
+      if (monthRef.current && !monthRef.current.contains(e.target)) {
+        setMonthOpen(false);
       }
     };
     document.addEventListener("mousedown", handleClickOutside);
@@ -533,15 +580,12 @@ const PayrollPage = () => {
     }
   }, [month, setMonth]);
 
-  // Which employee's leave modal is open
-  const [reviewModal, setReviewModal] = useState(null); // employee row object
+  const [reviewModal, setReviewModal] = useState(null);
   const [weeklyCompModal, setWeeklyCompModal] = useState(null);
-
-  // Discarding a run deletes its adjustments, so it sits behind a typed confirm.
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [discardConfirmText, setDiscardConfirmText] = useState("");
 
-  // ── Payroll passcode gate ──────────────────────────────────────────
+  // Payroll passcode gate (fallback if rendered standalone)
   const [unlocked, setUnlocked] = useState(
     !!sessionStorage.getItem("payroll_passcode"),
   );
@@ -555,7 +599,6 @@ const PayrollPage = () => {
     setUnlockError("");
     sessionStorage.setItem("payroll_passcode", passcodeInput);
     try {
-      // Validate the passcode against the server (also no-op if the gate is disabled).
       await payrollApi.getPreview(currentMonthStr());
       setUnlocked(true);
       setPasscodeInput("");
@@ -564,7 +607,6 @@ const PayrollPage = () => {
         sessionStorage.removeItem("payroll_passcode");
         setUnlockError("Incorrect payroll passcode.");
       } else {
-        // Non-auth error (e.g. network) — passcode itself was accepted.
         setUnlocked(true);
         setPasscodeInput("");
       }
@@ -575,7 +617,6 @@ const PayrollPage = () => {
 
   const {
     data: preview,
-    isLoading,
     isFetching,
     refetch,
   } = useQuery({
@@ -592,16 +633,12 @@ const PayrollPage = () => {
         data.status === "finalized" ? "Payroll finalized!" : "Draft saved",
       );
       queryClient.invalidateQueries(["payroll-preview", month]);
-      // The query is manual (enabled: false), so invalidation alone won't refetch —
-      // pull the run's new status so the lock state on screen is correct.
       refetch();
     },
     onError: (err) =>
       toast.error(err.response?.data?.detail || "Failed to save payroll"),
   });
 
-  // Undo a finalize. Keeps every saved figure — only the lock is removed, so the
-  // same numbers come back for editing and re-finalizing.
   const reopenMutation = useMutation({
     mutationFn: () => payrollApi.reopen(month, user.id),
     onSuccess: () => {
@@ -613,8 +650,6 @@ const PayrollPage = () => {
       toast.error(err.response?.data?.detail || "Failed to unlock payroll"),
   });
 
-  // Discard the run outright. Destructive — clears local edits too so the screen
-  // reflects the freshly auto-computed month rather than stale overrides.
   const discardMutation = useMutation({
     mutationFn: () => payrollApi.discardRun(month),
     onSuccess: () => {
@@ -630,9 +665,7 @@ const PayrollPage = () => {
       toast.error(err.response?.data?.detail || "Failed to discard payroll run"),
   });
 
-  // A finalized run is locked: no edits, no re-finalize until it's reopened.
   const isFinalized = generated && preview?.run_status === "finalized";
-  // Draft but previously finalized → this month was finalized and then undone.
   const wasReopened =
     generated && !isFinalized && !!preview?.reopened_at && !!preview?.run_id;
 
@@ -640,9 +673,6 @@ const PayrollPage = () => {
     refetch().then(({ data }) => {
       if (!data) return;
       setGenerated(true);
-      // No seeding needed: the backend returns each leave's per-date paid/unpaid
-      // (auto classification, or a finalized run's snapshot). `adjustments` only
-      // holds the admin's overrides; absent = use the backend's per-date default.
       setAdjustments({});
     });
   };
@@ -654,14 +684,11 @@ const PayrollPage = () => {
     }
   }, [autoGenerate, month, setAutoGenerate]);
 
-  // Admin override: set the exact list of UNPAID dates (ISO strings) for a leave.
-  // No-op while the run is finalized — the month is locked until it's reopened.
   const setLeaveDates = (leaveId, unpaidDates) => {
     if (isFinalized) return;
     setAdjustments((prev) => ({ ...prev, [leaveId]: unpaidDates }));
   };
 
-  // Flip a single day of a leave between paid and unpaid; rest stay as-is.
   const toggleLeaveDay = (leaf, date) => {
     if (isFinalized) return;
     const current = leaf.dates.filter((d) => d.unpaid).map((d) => d.date);
@@ -671,7 +698,6 @@ const PayrollPage = () => {
     setLeaveDates(leaf.leave_id, Array.from(set));
   };
 
-  // Recompute rows with current adjustments applied
   const rows = useMemo(() => {
     if (!preview?.employees) return [];
     return preview.employees.map((emp) => {
@@ -684,7 +710,6 @@ const PayrollPage = () => {
       let totalPaidDays = 0;
       const leaves = emp.leaves.map((l) => {
         const backendDates = l.dates || [];
-        // Effective unpaid dates: admin override if any, else the backend's per-date default.
         const override = adjustments[l.leave_id];
         const unpaidSet = new Set(
           override ?? backendDates.filter((d) => d.unpaid).map((d) => d.date),
@@ -693,12 +718,12 @@ const PayrollPage = () => {
           ...d,
           unpaid: unpaidSet.has(d.date),
         }));
-        
+
         const weight = l.is_half_day ? 0.5 : 1.0;
         const unpaidDays = dates.filter((d) => d.unpaid).length * weight;
         const paidDays = Math.max(l.days_in_month - unpaidDays, 0);
         const deductionAmount = Math.round(unpaidDays * perDay * 100) / 100;
-        
+
         totalDeductedDays += unpaidDays;
         totalPaidDays += paidDays;
         const classification =
@@ -717,29 +742,33 @@ const PayrollPage = () => {
           deductionAmount,
         };
       });
-      
+
       const totalDeduction = Math.round(totalDeductedDays * perDay * 100) / 100;
-      
-      // Bonus: capped at the employee's limit; uses the in-progress edit if any,
-      // else the saved/default amount from the preview. Ineligible employees (e.g. missed self-eval) receive 0.
+
       const isBonusEligible = emp.bonus_eligible !== false;
-      const bonusLimit = isBonusEligible ? (emp.bonus_limit || 0) : 0;
-      const rawBonus = isBonusEligible ? (bonuses[emp.employee_id] ?? emp.bonus ?? 0) : 0;
-      const bonus = isBonusEligible
-        ? Math.round(Math.max(0, Math.min(Number(rawBonus) || 0, bonusLimit)) * 100) / 100
+      const bonusLimit = isBonusEligible ? emp.bonus_limit || 0 : 0;
+      const rawBonus = isBonusEligible
+        ? bonuses[emp.employee_id] ?? emp.bonus ?? 0
         : 0;
-      
-      // Additional payment: free-form, no cap (just non-negative).
+      const bonus = isBonusEligible
+        ? Math.round(
+            Math.max(0, Math.min(Number(rawBonus) || 0, bonusLimit)) * 100,
+          ) / 100
+        : 0;
+
       const rawAdditional =
         additionalPayments[emp.employee_id] ?? emp.additional_payment ?? 0;
-      const additional = Math.round(Math.max(0, Number(rawAdditional) || 0) * 100) / 100;
-      
-      const finalSalary = Math.round(
-        (Math.max((emp.base_salary || 0) - totalDeduction, 0) +
-        bonus +
-        additional) * 100
-      ) / 100;
-      
+      const additional =
+        Math.round(Math.max(0, Number(rawAdditional) || 0) * 100) / 100;
+
+      const finalSalary =
+        Math.round(
+          (Math.max((emp.base_salary || 0) - totalDeduction, 0) +
+            bonus +
+            additional) *
+            100,
+        ) / 100;
+
       return {
         ...emp,
         leaves,
@@ -757,10 +786,12 @@ const PayrollPage = () => {
     });
   }, [preview, adjustments, bonuses, additionalPayments]);
 
-  const totals = useMemo(
-    () => ({
+  const totals = useMemo(() => {
+    const deductedDays = rows.reduce((s, r) => s + (r.total_deducted_days || 0), 0);
+    return {
       baseSalary: rows.reduce((s, r) => s + (r.base_salary || 0), 0),
       totalDeduction: rows.reduce((s, r) => s + r.total_deduction, 0),
+      totalDeductedDays: deductedDays,
       totalBonus: rows.reduce((s, r) => s + (r.bonus || 0), 0),
       totalAdditional: rows.reduce(
         (s, r) => s + (r.additional_payment || 0),
@@ -768,24 +799,24 @@ const PayrollPage = () => {
       ),
       finalSalary: rows.reduce((s, r) => s + r.final_salary, 0),
       employeesWithSalary: rows.filter((r) => r.base_salary).length,
-    }),
-    [rows],
-  );
+      missingSalaryCount: rows.filter((r) => r.salary_missing || !r.base_salary)
+        .length,
+    };
+  }, [rows]);
 
   const PAGE_SIZE = 12;
 
   const typeOptions = useMemo(
-    () => Array.from(new Set(rows.map((r) => r.employee_type).filter(Boolean))),
-    [rows]
+    () =>
+      Array.from(new Set(rows.map((r) => r.employee_type).filter(Boolean))).sort(),
+    [rows],
   );
 
   const filtered = useMemo(() => {
     let result = rows;
-    
     if (typeFilter) {
-      result = result.filter(r => r.employee_type === typeFilter);
+      result = result.filter((r) => r.employee_type === typeFilter);
     }
-
     const q = search.trim().toLowerCase();
     if (q) {
       result = result.filter(
@@ -862,23 +893,22 @@ const PayrollPage = () => {
     ? rows.find((r) => r.employee_id === reviewModal)
     : null;
 
-  // ── Locked: require the payroll passcode before showing anything ──
   if (!unlocked) {
     return (
       <div className="flex items-center justify-center min-h-[60vh]">
         <form
           onSubmit={handleUnlock}
-          className="w-full max-w-sm bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-4"
+          className="w-full max-w-sm bg-white rounded-2xl border border-line p-6 space-y-4"
         >
           <div className="flex items-center gap-3">
-            <div className="p-2 rounded-lg bg-indigo-50">
-              <Lock className="w-5 h-5 text-indigo-600" />
+            <div className="p-2 rounded-lg bg-brand-soft">
+              <Lock className="w-5 h-5 text-brand" />
             </div>
             <div>
-              <h2 className="text-lg font-semibold text-slate-800">
+              <h2 className="text-lg font-semibold text-ink">
                 Payroll is protected
               </h2>
-              <p className="text-sm text-slate-500">
+              <p className="text-sm text-muted">
                 Enter the payroll passcode to continue.
               </p>
             </div>
@@ -889,7 +919,7 @@ const PayrollPage = () => {
             value={passcodeInput}
             onChange={(e) => setPasscodeInput(e.target.value)}
             placeholder="Payroll passcode"
-            className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="w-full px-3 py-2 border border-line rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand/20"
           />
           {unlockError && <p className="text-sm text-red-600">{unlockError}</p>}
           <Button
@@ -906,323 +936,450 @@ const PayrollPage = () => {
   }
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-end flex-wrap gap-4">
-        <div className="flex items-center gap-3">
-          {isFinalized && (
-            <div className="group relative">
-               <div className="flex items-center gap-1.5 px-3 h-9 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 text-[13px] font-medium cursor-help">
-                 <CheckCircle2 className="w-4 h-4" />
-                 Finalized
-                 <ChevronDown className="w-3.5 h-3.5 opacity-60 ml-0.5" />
-               </div>
-               <div className="absolute right-0 top-full pt-2 hidden group-hover:block z-50 w-72">
-                  <div className="p-3 bg-white rounded-xl shadow-xl border border-slate-200 text-sm">
-                    <p className="text-slate-800 font-medium mb-1">
-                      Payroll for {month} is finalized and locked.
-                      {preview?.finalized_at ? ` Finalized ${fmtStamp(preview.finalized_at)}.` : ""}
-                    </p>
-                    <p className="text-slate-500 text-xs mb-3">
-                      Undo to unlock it for editing — all deductions, bonuses and additional payments are kept exactly as they are.
-                    </p>
-                    <Button size="sm" variant="secondary" className="w-full" onClick={() => reopenMutation.mutate()} disabled={reopenMutation.isPending} isLoading={reopenMutation.isPending}>
-                      {!reopenMutation.isPending && (
-                        <><RotateCcw className="w-3.5 h-3.5 mr-1" /> Undo Finalize</>
-                      )}
-                    </Button>
-                  </div>
-               </div>
+    <div className="space-y-4">
+      {/* Top Formula Summary Bar */}
+      <div className="flex flex-col lg:flex-row items-stretch rounded-2xl border border-line bg-white overflow-hidden">
+        <div className="flex-1 flex flex-wrap items-center justify-between gap-4 px-5 py-3.5">
+          {/* Base pay */}
+          <div className="flex items-center gap-3">
+            <IconTile icon={Wallet} tone="brand" size="md" />
+            <div className="leading-tight">
+              <div className="text-[11.5px] font-medium text-muted">
+                Base pay
+              </div>
+              <div className="text-[20px] font-bold text-ink tracking-tight mt-0.5">
+                {fmtCurrencySmart(totals.baseSalary)}
+              </div>
+              <div className="text-[11px] text-muted mt-0.5">
+                {totals.employeesWithSalary} of {rows.length} people
+              </div>
             </div>
-          )}
+          </div>
 
-          {wasReopened && (
-            <div className="group relative">
-               <div className="flex items-center gap-1.5 px-3 h-9 rounded-lg border border-amber-200 bg-amber-50 text-amber-700 text-[13px] font-medium cursor-help">
-                 <Unlock className="w-4 h-4" />
-                 Reopened
-                 <ChevronDown className="w-3.5 h-3.5 opacity-60 ml-0.5" />
-               </div>
-               <div className="absolute right-0 top-full pt-2 hidden group-hover:block z-50 w-72">
-                  <div className="p-3 bg-white rounded-xl shadow-xl border border-slate-200 text-sm">
-                    <p className="text-slate-800 font-medium mb-1">
-                      Payroll for {month} was reopened
-                      {preview?.reopened_at ? ` ${fmtStamp(preview.reopened_at)}` : ""}.
-                    </p>
-                    <p className="text-slate-500 text-xs">
-                      Your previously finalized figures are loaded and editable — re-finalize when you're done.
-                    </p>
-                  </div>
-               </div>
+          <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-surface-head text-muted font-bold text-sm">
+            −
+          </span>
+
+          {/* Leave deducted */}
+          <div className="flex items-center gap-3">
+            <IconTile icon={Calendar} tone="red" size="md" />
+            <div className="leading-tight">
+              <div className="text-[11.5px] font-medium text-muted">
+                Leave deducted
+              </div>
+              <div className="text-[20px] font-bold text-[#B01732] tracking-tight mt-0.5">
+                {fmtCurrencySmart(totals.totalDeduction)}
+              </div>
+              <div className="text-[11px] text-muted mt-0.5">
+                {totals.totalDeductedDays}{" "}
+                {totals.totalDeductedDays === 1 ? "day" : "days"}
+              </div>
             </div>
-          )}
+          </div>
 
-          <DatePicker
-            type="month"
-            value={month || ""}
-            onChange={(e) => setMonth(e.target.value)}
-            className="w-40"
-          />
-          <Button
-            onClick={handleGenerate}
-            disabled={isFetching}
-            isLoading={isFetching}
-            className="h-9 px-4 font-semibold rounded-lg shadow-md shadow-indigo-500/20 hover:shadow-indigo-500/30 transition-all active:scale-95"
-          >
-            {!isFetching && (
-              <span className="flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-indigo-100" />
-                Generate Payroll
-              </span>
-            )}
-          </Button>
+          <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-surface-head text-muted font-bold text-sm">
+            +
+          </span>
 
+          {/* Bonus */}
+          <div className="flex items-center gap-3">
+            <IconTile icon={Gift} tone="amber" size="md" />
+            <div className="leading-tight">
+              <div className="text-[11.5px] font-medium text-muted">Bonus</div>
+              <div className="text-[20px] font-bold text-ink tracking-tight mt-0.5">
+                {fmtCurrencySmart(totals.totalBonus)}
+              </div>
+              <div className="text-[11px] text-muted mt-0.5">this month</div>
+            </div>
+          </div>
+
+          <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-surface-head text-muted font-bold text-sm">
+            +
+          </span>
+
+          {/* Additional */}
+          <div className="flex items-center gap-3">
+            <IconTile icon={Plus} tone="blue" size="md" />
+            <div className="leading-tight">
+              <div className="text-[11.5px] font-medium text-muted">
+                Additional
+              </div>
+              <div className="text-[20px] font-bold text-ink tracking-tight mt-0.5">
+                {fmtCurrencySmart(totals.totalAdditional)}
+              </div>
+              <div className="text-[11px] text-muted mt-0.5">added below</div>
+            </div>
+          </div>
+        </div>
+
+        {/* Final pay green block */}
+        <div className="bg-[#0B7D62] text-white px-6 py-3.5 flex items-center gap-3.5 shrink-0 min-w-[215px]">
+          <span className="text-white/80 text-xl font-bold">=</span>
+          <div className="leading-tight">
+            <div className="text-[12px] text-white/90 font-medium">
+              Final pay, {fmtMonthNameOnly(month)}
+            </div>
+            <div className="text-[24px] font-bold tracking-tight mt-0.5">
+              {fmtCurrencySmart(totals.finalSalary)}
+            </div>
+          </div>
         </div>
       </div>
 
       {/* Toolbar */}
-      {(generated || isFetching) && (
-        <div className="flex items-center justify-between w-full px-1">
-          {/* Left: Search */}
-          <div className="flex items-center gap-3">
-            {rows.length > 0 && (
-              <div className="relative w-64">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
-                <input
-                  type="text"
-                  value={search}
-                  onChange={(e) => onSearch(e.target.value)}
-                  placeholder="Search by name or type…"
-                  className="w-full h-9 pl-9 pr-3 rounded-lg border border-slate-200 bg-white text-[13px] text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 focus:border-indigo-300 transition-all"
-                />
-              </div>
-            )}
-          </div>
-
-          {/* Right: Filter + Stats Pill */}
-          <div className="flex items-center gap-3">
-            {/* Filter */}
-            {rows.length > 0 && (
-              <div ref={filterRef} className="relative">
-                <button
-                  type="button"
-                  onClick={() => setFilterOpen((o) => !o)}
-                  className="inline-flex items-center gap-2 h-9 px-3 rounded-lg border border-slate-200 bg-white text-[13px] font-medium text-slate-700 hover:bg-slate-50 transition-colors"
-                >
-                  <Filter className="w-4 h-4 text-slate-500" />
-                  Filters
-                  {typeFilter && (
-                    <span className="inline-flex items-center justify-center h-4 min-w-4 px-1 rounded-full bg-indigo-600 text-white text-[10px] font-semibold">
-                      1
-                    </span>
-                  )}
-                </button>
-    
-                {filterOpen && (
-                  <div className={`absolute ${filterAlignClass} mt-1.5 z-40 w-56 bg-white rounded-xl shadow-xl border border-slate-200 p-3`}>
-                    <div className="flex flex-col gap-2.5">
-                      <div className="space-y-1">
-                        <label className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-                          Employment Type
-                        </label>
-                        <Dropdown
-                          options={[
-                            { value: "", label: "All Types" },
-                            ...typeOptions.map((t) => ({ value: t, label: t })),
-                          ]}
-                          value={typeFilter}
-                          onChange={(val) => setTypeFilter(val)}
-                          placeholder="All Types"
-                          optionsClassName="w-full"
-                        />
-                      </div>
-                    </div>
-                    {typeFilter && (
-                      <button
-                        type="button"
-                        onClick={() => setTypeFilter("")}
-                        className="w-full text-center mt-2.5 pt-2.5 text-xs font-medium text-indigo-600 hover:text-indigo-700 border-t border-slate-100"
-                      >
-                        Clear filters
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
-            
-            {/* Stats Pill */}
-            {preview && (
-            <div className="inline-flex items-center h-9 rounded-lg border border-slate-200 bg-white text-[13px] whitespace-nowrap">
-              <div className="group relative flex items-center gap-1.5 px-3 border-r border-slate-200">
-                <Users className="w-3.5 h-3.5 text-slate-400" />
-                <span className="font-semibold text-slate-700">{totals.employeesWithSalary}/{rows.length}</span>
-                <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-1.5 hidden group-hover:block z-50 pointer-events-none">
-                  <div className="px-2.5 py-1.5 bg-white text-slate-700 text-xs font-medium rounded-lg shadow-lg border border-slate-200 whitespace-nowrap">
-                    Employees
-                  </div>
-                </div>
-              </div>
-              <div className="group relative flex items-center gap-1.5 px-3 border-r border-slate-200">
-                <Wallet className="w-3.5 h-3.5 text-indigo-500" />
-                <span className="font-semibold text-indigo-600">{fmtCurrency(totals.baseSalary)}</span>
-                <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-1.5 hidden group-hover:block z-50 pointer-events-none">
-                  <div className="px-2.5 py-1.5 bg-white text-slate-700 text-xs font-medium rounded-lg shadow-lg border border-slate-200 whitespace-nowrap">
-                    Total Base Salary
-                  </div>
-                </div>
-              </div>
-              <div className="group relative flex items-center gap-1.5 px-3 border-r border-slate-200">
-                <Gift className="w-3.5 h-3.5 text-amber-500" />
-                <span className="font-semibold text-amber-600">{fmtCurrency(totals.totalBonus)}</span>
-                <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-1.5 hidden group-hover:block z-50 pointer-events-none">
-                  <div className="px-2.5 py-1.5 bg-white text-slate-700 text-xs font-medium rounded-lg shadow-lg border border-slate-200 whitespace-nowrap">
-                    Total Bonus
-                  </div>
-                </div>
-              </div>
-              <div className="group relative flex items-center gap-1.5 px-3 border-r border-slate-200">
-                <Minus className="w-4 h-4 text-red-500" />
-                <span className="font-semibold text-red-600">{fmtCurrency(totals.totalDeduction)}</span>
-                <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-1.5 hidden group-hover:block z-50 pointer-events-none">
-                  <div className="px-2.5 py-1.5 bg-white text-slate-700 text-xs font-medium rounded-lg shadow-lg border border-slate-200 whitespace-nowrap">
-                    Total Deductions
-                  </div>
-                </div>
-              </div>
-              <div className="group relative flex items-center gap-1.5 px-3 border-r border-slate-200">
-                <PlusCircle className="w-3.5 h-3.5 text-sky-500" />
-                <span className="font-semibold text-sky-600">{fmtCurrency(totals.totalAdditional)}</span>
-                <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-1.5 hidden group-hover:block z-50 pointer-events-none">
-                  <div className="px-2.5 py-1.5 bg-white text-slate-700 text-xs font-medium rounded-lg shadow-lg border border-slate-200 whitespace-nowrap">
-                    Total Additional
-                  </div>
-                </div>
-              </div>
-              <div className="group relative flex items-center gap-1.5 px-3">
-                <IndianRupee className="w-3.5 h-3.5 text-emerald-500" />
-                <span className="font-semibold text-emerald-600">{fmtCurrency(totals.finalSalary)}</span>
-                <div className="absolute right-0 bottom-full mb-1.5 hidden group-hover:block z-50 pointer-events-none">
-                  <div className="px-2.5 py-1.5 bg-white text-slate-700 text-xs font-medium rounded-lg shadow-lg border border-slate-200 whitespace-nowrap">
-                    Total Payable
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-          </div>
-        </div>
-      )}
-
-      {/* Main table */}
-      {generated && (
-        <div className="bg-white rounded-2xl border border-slate-200/60 shadow-sm">
-          {rows.length === 0 ? (
-            <div className="flex items-center justify-center py-16 text-slate-400 text-sm">
-              No active employees found.
-            </div>
-          ) : filtered.length === 0 ? (
-            <div className="flex items-center justify-center py-16 text-slate-400 text-sm">
-              No people match “{search}”.
-            </div>
-          ) : (
-            <Table
-              columns={columns}
-              data={filtered}
-              loading={isFetching}
-              currentPage={page}
-              pageSize={PAGE_SIZE}
-              onPageChange={setPage}
-              variant="untitled"
-              tableLayout="auto"
-              emptyState={{
-                title: "No employees found",
-                description: "Try adjusting your search.",
-              }}
+      <Toolbar
+        right={
+          <>
+            <ExportButton
+              variant="icon"
+              size="md"
+              title="Export CSV"
+              onClick={handleExportCSV}
+              disabled={!generated}
             />
-          )}
 
-          {/* Footer actions */}
-          <div className="px-5 py-4 border-t border-slate-100 bg-slate-50/50 flex items-center justify-end flex-wrap gap-3 rounded-b-2xl">
+            {/* Employment Type Dropdown */}
+            <div ref={typeRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setTypeOpen((o) => !o)}
+                className="inline-flex h-[37px] items-center gap-2 rounded-control border border-line bg-white px-3 text-[13px] font-medium text-ink hover:bg-surface-head transition-colors"
+              >
+                <Building2 className="w-4 h-4 text-muted" strokeWidth={2} />
+                <span>{typeFilter || "All types"}</span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 text-muted transition-transform ${
+                    typeOpen ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+
+              {typeOpen && (
+                <div
+                  className={`absolute ${typeAlignClass} mt-1.5 z-40 w-48 bg-white rounded-xl shadow-lg border border-line py-1`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTypeFilter("");
+                      setTypeOpen(false);
+                    }}
+                    className="w-full flex items-center justify-between gap-2 px-3 py-2 text-[13px] text-ink hover:bg-surface-head transition-colors"
+                  >
+                    All types
+                    {!typeFilter && <Check className="w-4 h-4 text-brand" />}
+                  </button>
+                  {typeOptions.map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => {
+                        setTypeFilter(t);
+                        setTypeOpen(false);
+                      }}
+                      className="w-full flex items-center justify-between gap-2 px-3 py-2 text-[13px] text-ink hover:bg-surface-head transition-colors"
+                    >
+                      {t}
+                      {typeFilter === t && (
+                        <Check className="w-4 h-4 text-brand" />
+                      )}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Month Picker Dropdown */}
+            <div ref={monthRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setMonthOpen((o) => !o)}
+                className="inline-flex h-[37px] items-center gap-2 rounded-control border border-line bg-white px-3 text-[13px] font-medium text-ink hover:bg-surface-head transition-colors"
+              >
+                <Calendar className="w-4 h-4 text-muted" strokeWidth={2} />
+                <span>{fmtMonthLabel(month)}</span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 text-muted transition-transform ${
+                    monthOpen ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+
+              {monthOpen && (
+                <div
+                  className={`absolute ${monthAlignClass} mt-1.5 z-40 w-60 bg-white rounded-xl shadow-lg border border-line p-3`}
+                >
+                  <div className="flex items-center justify-between mb-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setPickerYear((y) => y - 1)}
+                      className="p-1 rounded-lg hover:bg-surface-head text-muted hover:text-ink"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                    </button>
+                    <span className="text-[13px] font-bold text-ink">
+                      {pickerYear}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setPickerYear((y) => y + 1)}
+                      className="p-1 rounded-lg hover:bg-surface-head text-muted hover:text-ink"
+                    >
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {MONTHS_SHORT.map((mName, idx) => {
+                      const val = `${pickerYear}-${String(idx + 1).padStart(2, "0")}`;
+                      const isSelected = month === val;
+                      return (
+                        <button
+                          key={mName}
+                          type="button"
+                          onClick={() => {
+                            setMonth(val);
+                            setMonthOpen(false);
+                          }}
+                          className={`py-1.5 rounded-lg text-[12px] font-semibold transition-colors ${
+                            isSelected
+                              ? "bg-brand text-white"
+                              : "text-ink hover:bg-surface-head"
+                          }`}
+                        >
+                          {mName}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          </>
+        }
+      >
+        <SearchBar
+          value={search}
+          onChange={onSearch}
+          placeholder="Search by name or type..."
+          width="w-64"
+          size="md"
+        />
+
+        <button
+          type="button"
+          onClick={handleGenerate}
+          disabled={isFetching}
+          className="inline-flex h-[37px] items-center gap-2 rounded-control bg-brand px-4 text-[13px] font-semibold text-white hover:bg-brand-dark transition-colors disabled:opacity-60"
+        >
+          <Sparkles className="w-4 h-4" strokeWidth={2} />
+          {isFetching ? "Generating..." : "Generate payroll"}
+        </button>
+
+        {isFinalized && (
+          <div className="group relative">
+            <Badge tone="green" icon={CheckCircle2} size="lg" className="cursor-help">
+              Finalized
+            </Badge>
+            <div className="absolute left-0 top-full pt-2 hidden group-hover:block z-50 w-72">
+              <div className="p-3 bg-white rounded-xl shadow-lg border border-line text-sm">
+                <p className="text-ink font-medium mb-1">
+                  Payroll for {month} is finalized and locked.
+                  {preview?.finalized_at
+                    ? ` Finalized ${fmtStamp(preview.finalized_at)}.`
+                    : ""}
+                </p>
+                <p className="text-muted text-xs mb-3">
+                  Undo to unlock it for editing — all deductions, bonuses and
+                  additional payments are kept exactly as they are.
+                </p>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  className="w-full"
+                  onClick={() => reopenMutation.mutate()}
+                  disabled={reopenMutation.isPending}
+                  isLoading={reopenMutation.isPending}
+                >
+                  {!reopenMutation.isPending && (
+                    <>
+                      <RotateCcw className="w-3.5 h-3.5 mr-1" /> Undo Finalize
+                    </>
+                  )}
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {wasReopened && (
+          <div className="group relative">
+            <Badge tone="amber" icon={Unlock} size="lg" className="cursor-help">
+              Reopened
+            </Badge>
+            <div className="absolute left-0 top-full pt-2 hidden group-hover:block z-50 w-72">
+              <div className="p-3 bg-white rounded-xl shadow-lg border border-line text-sm">
+                <p className="text-ink font-medium mb-1">
+                  Payroll for {month} was reopened
+                  {preview?.reopened_at
+                    ? ` ${fmtStamp(preview.reopened_at)}`
+                    : ""}
+                  .
+                </p>
+                <p className="text-muted text-xs">
+                  Your previously finalized figures are loaded and editable —
+                  re-finalize when you're done.
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+      </Toolbar>
+
+      {/* Main Table */}
+      {generated ? (
+        <>
+          <Table
+            columns={columns}
+            minWidth={1180}
+            data={filtered}
+            loading={isFetching}
+            currentPage={page}
+            pageSize={PAGE_SIZE}
+            onPageChange={setPage}
+            emptyState={{
+              title: "No employees found",
+              description: search
+                ? `No people match “${search}”.`
+                : "No active employees found.",
+            }}
+          />
+
+          {/* Bottom Warning & Action Bar */}
+          <div
+            className={`rounded-2xl border px-5 py-3.5 flex flex-wrap items-center justify-between gap-4 ${
+              isFinalized
+                ? "border-emerald-200 bg-emerald-50/70"
+                : totals.missingSalaryCount > 0
+                  ? "border-amber-200 bg-amber-50/60"
+                  : "border-line bg-white"
+            }`}
+          >
             <div className="flex items-center gap-3">
-              <Button variant="secondary" onClick={handleExportCSV}>
-                <Download className="w-4 h-4" />
-                Export CSV
-              </Button>
               {isFinalized ? (
                 <>
-                  {/* Locked: the only ways forward are unlock (safe) or start over
-                      (destructive). Saving is disabled until one is chosen. */}
-                  <Button
-                    variant="secondary"
+                  <CheckCircle2 className="w-5 h-5 text-emerald-700 shrink-0" />
+                  <div>
+                    <p className="text-[13.5px] font-semibold text-ink">
+                      Payroll for {fmtMonthLabel(month)} is finalized and locked
+                    </p>
+                    <p className="text-[12px] text-muted">
+                      Undo Finalize to make changes or Discard Run to recompute
+                      from scratch.
+                    </p>
+                  </div>
+                </>
+              ) : totals.missingSalaryCount > 0 ? (
+                <>
+                  <AlertCircle className="w-5 h-5 text-amber-600 shrink-0" />
+                  <div>
+                    <p className="text-[13.5px] font-semibold text-ink">
+                      {totals.missingSalaryCount} active{" "}
+                      {totals.missingSalaryCount === 1 ? "person has" : "people have"}{" "}
+                      no base pay
+                    </p>
+                    <p className="text-[12px] text-muted">
+                      They will be left at ₹0 if you finalize now
+                    </p>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 className="w-5 h-5 text-emerald-700 shrink-0" />
+                  <div>
+                    <p className="text-[13.5px] font-semibold text-ink">
+                      All active people have base pay configured
+                    </p>
+                    <p className="text-[12px] text-muted">
+                      Review any leave deductions and finalize when ready.
+                    </p>
+                  </div>
+                </>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2.5">
+              {isFinalized ? (
+                <>
+                  <button
+                    type="button"
                     onClick={() => reopenMutation.mutate()}
                     disabled={reopenMutation.isPending}
-                    isLoading={reopenMutation.isPending}
+                    className="inline-flex h-[37px] items-center gap-2 rounded-control border border-line bg-white px-4 text-[13px] font-semibold text-ink hover:bg-surface-head transition-colors disabled:opacity-50"
                   >
-                    {!reopenMutation.isPending && (
-                      <>
-                        <RotateCcw className="w-4 h-4" />
-                        Undo Finalize
-                      </>
-                    )}
-                  </Button>
-                  <Button
-                    variant="danger"
+                    <RotateCcw className="w-4 h-4 text-muted" />
+                    Undo Finalize
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => {
                       setDiscardConfirmText("");
                       setConfirmDiscard(true);
                     }}
+                    className="inline-flex h-[37px] items-center gap-2 rounded-control bg-[#B01732] px-4 text-[13px] font-semibold text-white hover:bg-[#8F1228] transition-colors"
                   >
                     <Trash2 className="w-4 h-4" />
                     Discard Run
-                  </Button>
+                  </button>
                 </>
               ) : (
                 <>
-                  {/* An existing draft run can also be thrown away to get back to
-                      the auto-computed figures. */}
                   {preview?.run_id ? (
-                    <Button
-                      variant="secondary"
+                    <button
+                      type="button"
                       onClick={() => {
                         setDiscardConfirmText("");
                         setConfirmDiscard(true);
                       }}
+                      className="inline-flex h-[37px] items-center gap-2 rounded-control border border-line bg-white px-4 text-[13px] font-semibold text-ink hover:bg-surface-head transition-colors"
                     >
-                      <Trash2 className="w-4 h-4" />
+                      <Trash2 className="w-4 h-4 text-muted" />
                       Discard Run
-                    </Button>
+                    </button>
                   ) : null}
-                  <Button
-                    variant="secondary"
+                  <button
+                    type="button"
                     onClick={() => handleSave("draft")}
                     disabled={saveMutation.isPending}
+                    className="inline-flex h-[37px] items-center gap-2 rounded-control border border-line bg-white px-4 text-[13px] font-semibold text-ink hover:bg-surface-head transition-colors disabled:opacity-50"
                   >
-                    Save Draft
-                  </Button>
-                  <Button
-                    variant="success"
+                    <FileText className="w-4 h-4 text-muted" />
+                    Save draft
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => handleSave("finalized")}
                     disabled={saveMutation.isPending}
-                    isLoading={saveMutation.isPending}
+                    className="inline-flex h-[37px] items-center gap-2 rounded-control bg-[#0B7D62] px-4 text-[13px] font-semibold text-white hover:bg-[#08664F] transition-colors disabled:opacity-50"
                   >
-                    {!saveMutation.isPending && "Finalize Payroll"}
-                  </Button>
+                    <Check className="w-4 h-4" />
+                    {saveMutation.isPending
+                      ? "Finalizing..."
+                      : "Finalize payroll"}
+                  </button>
                 </>
               )}
             </div>
           </div>
-        </div>
-      )}
-
-      {/* Empty state before generate */}
-      {!generated && !isFetching && (
-        <div className="bg-white rounded-2xl border border-slate-200/60 shadow-sm flex flex-col items-center justify-center py-20 text-slate-400">
-          <IndianRupee className="w-12 h-12 mb-4 text-slate-200" />
-          <p className="font-medium text-slate-500">
-            Select a month and click Generate
+        </>
+      ) : (
+        <div className="bg-white rounded-2xl border border-line flex flex-col items-center justify-center py-20 text-muted">
+          <IndianRupee className="w-12 h-12 mb-4 text-slate-300" />
+          <p className="font-semibold text-ink">
+            Select a month and click Generate payroll
           </p>
-          <p className="text-sm mt-1">Salary calculations will appear here</p>
+          <p className="text-sm mt-1 text-muted">
+            Salary calculations for {fmtMonthLabel(month)} will appear here
+          </p>
         </div>
       )}
 
@@ -1230,23 +1387,22 @@ const PayrollPage = () => {
       {reviewModal && modalRow && (
         <Modal isOpen onClose={() => setReviewModal(null)} size="lg">
           <Modal.Header onClose={() => setReviewModal(null)}>
-            <h3 className="font-bold text-lg text-slate-800">
+            <h3 className="font-bold text-lg text-ink">
               {isFinalized ? "Leave Adjustments (locked)" : "Leave Adjustments"}
             </h3>
-            <p className="text-sm text-slate-500 mt-0.5">
+            <p className="text-sm text-muted mt-0.5">
               {modalRow.employee_name} · {month}
               {isFinalized && " · finalized — undo to edit"}
             </p>
           </Modal.Header>
 
           <Modal.Body className="!p-0">
-            {/* Annual paid-leave balances (computed locally; Razorpay has no balance API) */}
             {modalRow.leave_balances && (
-              <div className="px-6 py-3 bg-slate-50/70 border-b border-slate-100 flex flex-wrap gap-2">
+              <div className="px-6 py-3 bg-surface border-b border-line-soft flex flex-wrap gap-2">
                 {Object.entries(modalRow.leave_balances).map(([type, b]) => (
                   <span
                     key={type}
-                    className="text-xs px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-600"
+                    className="text-xs px-2.5 py-1 rounded-lg bg-white border border-line text-muted"
                   >
                     {LEAVE_LABELS[type] || type}:{" "}
                     <span
@@ -1254,7 +1410,7 @@ const PayrollPage = () => {
                     >
                       {b.remaining}
                     </span>
-                    <span className="text-slate-400">
+                    <span className="text-muted">
                       {" "}
                       left of {b.quota} ({b.period === "month" ? "mo" : "yr"})
                     </span>
@@ -1263,18 +1419,14 @@ const PayrollPage = () => {
               </div>
             )}
 
-            {/* Leave list */}
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-line-soft">
               {modalRow.leaves.map((l) => {
                 const badge =
                   l.classification === "paid"
-                    ? { txt: "Paid", cls: "bg-emerald-100 text-emerald-700" }
+                    ? { txt: "Paid", tone: "green" }
                     : l.classification === "unpaid"
-                      ? { txt: "Unpaid", cls: "bg-red-100 text-red-700" }
-                      : {
-                          txt: "Partly unpaid",
-                          cls: "bg-amber-100 text-amber-700",
-                        };
+                      ? { txt: "Unpaid", tone: "red" }
+                      : { txt: "Partly unpaid", tone: "amber" };
                 const dateList = l.dates || [];
                 const allDates = dateList.map((d) => d.date);
                 const autoUnpaid = dateList
@@ -1291,25 +1443,23 @@ const PayrollPage = () => {
                     <div className="flex items-start justify-between gap-4">
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                          <span className="text-sm font-medium text-slate-800">
+                          <span className="text-sm font-medium text-ink">
                             {LEAVE_LABELS[l.leave_type] || l.leave_type}
                           </span>
-                          <span className="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full">
+                          <span className="text-xs bg-surface-head text-muted px-2 py-0.5 rounded-full">
                             {l.days_in_month}d
                           </span>
-                          <span
-                            className={`text-xs px-2 py-0.5 rounded-full font-semibold ${badge.cls}`}
-                          >
+                          <Badge tone={badge.tone} size="sm">
                             {badge.txt}
-                          </span>
+                          </Badge>
                         </div>
-                        <p className="text-xs text-slate-400 mt-0.5">
+                        <p className="text-xs text-muted mt-0.5">
                           {l.start_date} → {l.end_date}
                           {l.reason && ` · ${l.reason}`}
                         </p>
-                        <p className="text-xs font-medium mt-0.5 text-slate-600">
+                        <p className="text-xs font-medium mt-0.5 text-ink-soft">
                           {l.paidDays > 0 && (
-                            <span className="text-emerald-600">
+                            <span className="text-emerald-700">
                               {l.paidDays}d paid
                             </span>
                           )}
@@ -1317,49 +1467,50 @@ const PayrollPage = () => {
                           {l.unpaidDays > 0 && (
                             <span className="text-red-600">
                               {l.unpaidDays}d unpaid −
-                              {fmtCurrency(l.deductionAmount)}
+                              {fmtCurrencySmart(l.deductionAmount)}
                             </span>
                           )}
                           {l.unpaidDays <= 0 &&
                             l.paidDays === l.days_in_month && (
-                              <span className="text-emerald-600">
+                              <span className="text-emerald-700">
                                 {" "}
                                 — no deduction
                               </span>
                             )}
                         </p>
                       </div>
-                      {/* Quick set: Auto / All unpaid / All paid. Hidden while the
-                          run is finalized — the modal is read-only until undo. */}
                       {!isFinalized && (
                         <div className="flex gap-1.5 shrink-0">
                           <button
+                            type="button"
                             onClick={() => setLeaveDates(l.leave_id, autoUnpaid)}
                             title={`Auto (balance-based): ${autoUnpaid.length}d unpaid`}
                             className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg transition-colors ${
                               isAuto
-                                ? "bg-indigo-100 text-indigo-700"
-                                : "bg-slate-100 text-slate-400 hover:bg-indigo-50 hover:text-indigo-600"
+                                ? "bg-brand-soft text-brand-dark"
+                                : "bg-surface-head text-muted hover:bg-brand-soft hover:text-brand-dark"
                             }`}
                           >
                             Auto
                           </button>
                           <button
+                            type="button"
                             onClick={() => setLeaveDates(l.leave_id, allDates)}
                             className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg transition-colors ${
                               !isAuto && l.unpaidDays >= l.days_in_month
                                 ? "bg-red-100 text-red-700"
-                                : "bg-slate-100 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                                : "bg-surface-head text-muted hover:bg-red-50 hover:text-red-600"
                             }`}
                           >
                             All unpaid
                           </button>
                           <button
+                            type="button"
                             onClick={() => setLeaveDates(l.leave_id, [])}
                             className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg transition-colors ${
                               !isAuto && l.unpaidDays <= 0
                                 ? "bg-emerald-100 text-emerald-700"
-                                : "bg-slate-100 text-slate-400 hover:bg-emerald-50 hover:text-emerald-600"
+                                : "bg-surface-head text-muted hover:bg-emerald-50 hover:text-emerald-700"
                             }`}
                           >
                             All paid
@@ -1367,12 +1518,12 @@ const PayrollPage = () => {
                         </div>
                       )}
                     </div>
-                    {/* Per-day toggles — click a day to flip paid/unpaid; the rest stay as-is */}
                     {dateList.length > 0 && (
                       <div className="flex flex-wrap gap-1.5">
                         {dateList.map((d) => (
                           <button
                             key={d.date}
+                            type="button"
                             onClick={() => toggleLeaveDay(l, d.date)}
                             disabled={isFinalized}
                             title={
@@ -1388,7 +1539,13 @@ const PayrollPage = () => {
                               d.unpaid
                                 ? "bg-red-50 border-red-200 text-red-700"
                                 : "bg-emerald-50 border-emerald-200 text-emerald-700"
-                            } ${isFinalized ? "cursor-default opacity-80" : d.unpaid ? "hover:bg-red-100" : "hover:bg-emerald-100"} ${d.unpaid !== d.auto_unpaid ? "ring-1 ring-indigo-300" : ""}`}
+                            } ${
+                              isFinalized
+                                ? "cursor-default opacity-80"
+                                : d.unpaid
+                                  ? "hover:bg-red-100"
+                                  : "hover:bg-emerald-100"
+                            } ${d.unpaid !== d.auto_unpaid ? "ring-1 ring-brand" : ""}`}
                           >
                             {fmtDay(d.date)} · {d.unpaid ? "Unpaid" : "Paid"}
                           </button>
@@ -1401,19 +1558,18 @@ const PayrollPage = () => {
             </div>
           </Modal.Body>
 
-          {/* Modal summary */}
           <Modal.Footer align="between">
             <div className="space-y-0.5 text-sm">
-              <p className="text-slate-500">
+              <p className="text-muted">
                 Deducted:{" "}
                 <span className="font-semibold text-red-600">
-                  −{fmtCurrency(modalRow.total_deduction)}
+                  −{fmtCurrencySmart(modalRow.total_deduction)}
                 </span>
               </p>
-              <p className="text-slate-500">
+              <p className="text-muted">
                 Final salary:{" "}
                 <span className="font-bold text-emerald-700">
-                  {fmtCurrency(modalRow.final_salary)}
+                  {fmtCurrencySmart(modalRow.final_salary)}
                 </span>
               </p>
             </div>
@@ -1422,15 +1578,14 @@ const PayrollPage = () => {
         </Modal>
       )}
 
-      {/* Discard confirmation — destructive, so it needs the month typed out.
-          This is NOT the undo: it deletes the saved run and its adjustments. */}
+      {/* Discard confirmation */}
       {confirmDiscard && (
         <Modal isOpen onClose={() => setConfirmDiscard(false)} size="md">
           <Modal.Header onClose={() => setConfirmDiscard(false)}>
-            <h3 className="font-bold text-lg text-slate-800">
+            <h3 className="font-bold text-lg text-ink">
               Discard payroll run?
             </h3>
-            <p className="text-sm text-slate-500 mt-0.5">{month}</p>
+            <p className="text-sm text-muted mt-0.5">{month}</p>
           </Modal.Header>
 
           <Modal.Body className="space-y-3">
@@ -1442,15 +1597,15 @@ const PayrollPage = () => {
                 the automatic leave classification. This can't be undone.
               </p>
             </div>
-            <p className="text-sm text-slate-500">
+            <p className="text-sm text-muted">
               Want to keep the figures and just unlock the month?{" "}
-              <span className="font-medium text-slate-700">
+              <span className="font-medium text-ink">
                 Use Undo Finalize instead.
               </span>
             </p>
             <div>
-              <label className="text-xs font-medium text-slate-500">
-                Type <span className="font-mono text-slate-700">{month}</span> to
+              <label className="text-xs font-medium text-muted">
+                Type <span className="font-mono text-ink">{month}</span> to
                 confirm
               </label>
               <input
@@ -1458,7 +1613,7 @@ const PayrollPage = () => {
                 value={discardConfirmText}
                 onChange={(e) => setDiscardConfirmText(e.target.value)}
                 placeholder={month}
-                className="mt-1 w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-red-200"
+                className="mt-1 w-full px-3 py-2 border border-line rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-red-200"
               />
             </div>
           </Modal.Body>

@@ -16,7 +16,6 @@ const ADMIN_ROUTE_LABELS = {
   "/admin/assessments": "Training and Development",
   "/admin/training-reports": "Overall Reports",
   "/admin/onboarding-reports": "Progress Reports",
-  "/admin/newly-onboarded": "Newly Onboarded",
   "/admin/change-log": "Audit Log",
   "/admin/company-settings": "Company Settings",
   "/admin/profile": "Profile",
@@ -122,8 +121,6 @@ const AdminLayout = () => {
       filterDashboardCrumb
       normalizeLightMode
       chatRole="admin"
-      outerBgClass="bg-gray-200/50"
-      contentWrapperClass="max-w-[1600px] mx-auto space-y-4"
     />
   );
 };

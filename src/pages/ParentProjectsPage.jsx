@@ -303,7 +303,7 @@ const ParentProjectsPage = () => {
       {/* Programs Grid */}
       {visibleParentProjects.length === 0 ? (
         <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center">
-          <Layers className="w-12 h-12 mx-auto text-slate-300 mb-4" />
+          <Layers className="w-12 h-12 mx-auto text-slate-400 mb-4" />
           <h3 className="text-lg font-semibold text-slate-700 mb-2">
             {searchQuery
               ? "No organizations match your search"

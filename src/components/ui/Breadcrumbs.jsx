@@ -39,15 +39,15 @@ const Breadcrumbs = ({
           type="button"
           onClick={handleBack}
           title={`Back to ${parentCrumb?.name || "previous page"}`}
-          className="flex items-center justify-center p-1 -ml-1 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-md transition-colors cursor-pointer mr-0.5"
+          className="grid h-[29px] w-[29px] place-items-center text-muted hover:text-ink hover:bg-surface-head rounded-control-sm transition-colors cursor-pointer"
         >
-          <ArrowLeft className="w-4 h-4" />
+          <ArrowLeft className="w-[14px] h-[14px]" />
         </button>
       )}
 
       <Link
         to={homeHref}
-        className="flex items-center gap-1.5 shrink-0 text-slate-500 hover:text-slate-700 transition-colors"
+        className="flex items-center gap-[9px] shrink-0 font-medium text-ink-soft hover:text-ink transition-colors"
       >
         {homeIcon}
         <span className="hidden sm:inline">{homeLabel}</span>
@@ -60,15 +60,15 @@ const Breadcrumbs = ({
             key={`${item.path}-${i}`}
             className="flex items-center gap-1.5 min-w-0"
           >
-            <ChevronRight className="w-3.5 h-3.5 shrink-0 text-slate-300" />
+            <ChevronRight className="w-4 h-4 shrink-0 text-muted" />
             {isLast ? (
-              <span className="font-medium text-slate-900 truncate">
+              <span className="font-medium text-ink truncate">
                 {item.name}
               </span>
             ) : (
               <Link
                 to={item.path}
-                className="text-slate-500 hover:text-slate-700 truncate transition-colors"
+                className="font-medium text-ink-soft hover:text-ink truncate transition-colors"
               >
                 {item.name}
               </Link>

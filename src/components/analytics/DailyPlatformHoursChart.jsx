@@ -1,88 +1,84 @@
-import React, { useState } from "react";
-import {
-  ResponsiveContainer,
-  AreaChart,
-  Area,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ReferenceLine,
-  ReferenceArea,
-} from "recharts";
+/* eslint-disable react/prop-types */
+import { useState } from "react";
 import { format, parseISO } from "date-fns";
-import { Zap, Award, FolderKanban } from "lucide-react";
+import { FolderKanban } from "lucide-react";
 import Modal from "../ui/Modal";
 import Button from "../ui/Button";
-import { ChartWrapper, ChartTooltip, ChartDefs } from "./ChartWrapper";
+import ChartCard, { ChartEmpty, ChartFrame } from "./ChartCard";
+import { dayLabel, hoursOf, niceAxis, oneDecimal, smoothLine } from "../../utils/chartMath";
 
-const shortDate = (s) => {
-  try {
-    return format(parseISO(s), "MMM d");
-  } catch {
-    return s;
-  }
-};
+const HEIGHT = 192;
 
 const formattedModalDate = (s) => {
   try {
-    return format(parseISO(s), "EEEE, MMMM d, yyyy");
+    return format(parseISO(s), "EEEE, d MMMM yyyy");
   } catch {
     return s;
   }
 };
 
+const Stat = ({ value, label, accent = false }) => (
+  <span className="flex flex-col leading-[1.3]">
+    <strong className={`text-[15px] font-bold ${accent ? "text-brand-dark" : ""}`}>{value}</strong>
+    <span className="text-muted">{label}</span>
+  </span>
+);
+
+/**
+ * Hours per day with the average as a dashed line. The peak is marked until the
+ * pointer picks another day; across all projects, a click opens that day's split.
+ */
 const DailyPlatformHoursChart = ({
+  title = "Daily execution trend",
+  subtitle = "Logged platform hours per day",
   data = [],
-  height = 240,
   projects = [],
   selectedProject = null,
   isGlobal = true,
 }) => {
   const [selectedDayData, setSelectedDayData] = useState(null);
+  const [hovered, setHovered] = useState(null);
 
   const isClickable = isGlobal && !selectedProject;
 
-  if (!data || data.length === 0) {
+  if (!data?.length) {
     return (
-      <ChartWrapper data={data} height={height} emptyMessage="No execution trend data logged yet" />
+      <ChartCard title={title} subtitle={subtitle}>
+        <ChartEmpty>No hours logged in this period</ChartEmpty>
+      </ChartCard>
     );
   }
 
-  const hoursValues = data.map((d) => d.hours ?? d.platform_hours ?? 0);
-  const totalHours = hoursValues.reduce((a, b) => a + b, 0);
-  const avgHours = hoursValues.length > 0 ? totalHours / hoursValues.length : 0;
-  const roundedAvg = Math.round(avgHours * 10) / 10;
+  const hours = data.map(hoursOf);
+  const average = hours.reduce((a, b) => a + b, 0) / hours.length;
+  const peak = Math.max(...hours);
+  const peakIndex = hours.indexOf(peak);
+  const axis = niceAxis(peak, 3);
+  const last = data.length - 1;
 
-  // Find peak execution day
-  const peakItem = data.reduce(
-    (max, d) =>
-      (d.hours ?? d.platform_hours ?? 0) > (max.hours ?? max.platform_hours ?? 0)
-        ? d
-        : max,
-    data[0] || {}
-  );
-  const peakVal = Math.round((peakItem.hours ?? peakItem.platform_hours ?? 0) * 10) / 10;
+  const x = (i) => (last === 0 ? 50 : (i / last) * 100);
+  const y = (value) => HEIGHT - (value / axis.top) * HEIGHT;
+  const line = smoothLine(hours.map((h, i) => [x(i) * 10, y(h)]));
 
-  const handleChartClick = (arg1, arg2) => {
-    if (!isClickable) return;
+  const active = Math.min(hovered ?? peakIndex, last);
+  // Near the top of the plot the label sits beside the dot instead of over it.
+  const beside = y(hours[active]) < 44;
+  const shift = beside
+    ? x(active) > 50
+      ? "calc(-100% - 12px)"
+      : "12px"
+    : x(active) < 8
+      ? "0%"
+      : x(active) > 92
+        ? "-100%"
+        : "-50%";
 
-    let raw = null;
-
-    if (arg1 && arg1.activePayload && arg1.activePayload.length > 0) {
-      raw = arg1.activePayload[0].payload || arg1.activePayload[0];
-    } else if (arg1 && arg1.payload) {
-      raw = arg1.payload;
-    } else if (arg2 && arg2.payload) {
-      raw = arg2.payload;
-    } else if (arg1 && typeof arg1 === "object" && (arg1.date || arg1.hours !== undefined || arg1.platform_hours !== undefined)) {
-      raw = arg1;
-    }
-
-    if (raw) {
-      setSelectedDayData(raw);
-    }
+  const pickDay = (e) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    setHovered(Math.max(0, Math.min(last, Math.round(((e.clientX - box.left) / box.width) * last))));
   };
+
+  const openDay = (i) => isClickable && setSelectedDayData(data[i]);
 
   const getProjectBreakdownForDay = (dayItem) => {
     if (!dayItem) return [];
@@ -155,136 +151,87 @@ const DailyPlatformHoursChart = ({
   const currentBreakdown = selectedDayData ? getProjectBreakdownForDay(selectedDayData) : [];
 
   return (
-    <div className="w-full flex-1 flex flex-col justify-between min-h-[220px]">
-      {/* Quick Stats Strip: Avg Baseline + Peak Execution Day */}
-      <div className="flex items-center justify-between text-xs pb-1 mb-2 border-b border-slate-100/80">
-        <div className="flex items-center gap-1.5 font-semibold text-slate-600">
-          <Zap className="w-3.5 h-3.5 text-indigo-600" />
-          <span>Avg Baseline:</span>
-          <span className="font-mono text-slate-900 font-bold">{roundedAvg}h / day</span>
+    <ChartCard
+      title={title}
+      subtitle={subtitle}
+      aside={
+        <div className="flex gap-[18px]">
+          <Stat value={`${oneDecimal(average)}h`} label="daily average" />
+          {peak > 0 && <Stat accent value={`${oneDecimal(peak)}h`} label={`peak, ${dayLabel(data[peakIndex].date)}`} />}
         </div>
-
-        {peakVal > 0 && (
-          <div className="flex items-center gap-1.5 font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2.5 py-0.5 rounded-full text-[11px] shadow-2xs">
-            <Award className="w-3.5 h-3.5 text-emerald-600" />
-            <span>Peak: {shortDate(peakItem.date)} ({peakVal}h)</span>
-          </div>
-        )}
-      </div>
-
-      <div className="w-full flex-1 min-h-[190px]">
-        <ResponsiveContainer width="100%" height="100%">
-          <AreaChart
-            data={data}
-            margin={{ top: 10, right: 12, bottom: 4, left: -4 }}
-            onClick={(state, event) => handleChartClick(state, event)}
+      }
+    >
+      <ChartFrame axis={axis} labels={data.map((d) => dayLabel(d.date))} height={HEIGHT}>
+        <div
+          role={isClickable ? "button" : "img"}
+          tabIndex={isClickable ? 0 : undefined}
+          aria-label={`Hours per day, highest ${oneDecimal(peak)} on ${dayLabel(data[peakIndex].date)}${
+            isClickable ? ". Use the arrow keys to pick a day and Enter to see its projects" : ""
+          }`}
+          title={isClickable ? "Click a day to see its projects" : undefined}
+          className={`relative ${isClickable ? "cursor-pointer" : ""}`}
+          style={{ height: HEIGHT }}
+          onPointerMove={pickDay}
+          onPointerLeave={() => setHovered(null)}
+          onClick={() => openDay(active)}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowLeft") setHovered(Math.max(0, active - 1));
+            else if (e.key === "ArrowRight") setHovered(Math.min(last, active + 1));
+            else if (e.key === "Enter") openDay(active);
+          }}
+        >
+          <svg
+            aria-hidden="true"
+            viewBox={`0 0 1000 ${HEIGHT}`}
+            preserveAspectRatio="none"
+            className="absolute inset-0 h-full w-full overflow-visible"
+            fill="none"
           >
-            <ChartDefs />
-
-            <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
-
-            <XAxis
-              dataKey="date"
-              tickFormatter={shortDate}
-              tick={{ fill: "#64748b", fontSize: 11, fontWeight: 500 }}
-              axisLine={{ stroke: "#e2e8f0" }}
-              tickLine={false}
-              minTickGap={20}
-            />
-
-            <YAxis
-              tick={{ fill: "#64748b", fontSize: 11, fontWeight: 500 }}
-              axisLine={false}
-              tickLine={false}
-              width={44}
-              tickFormatter={(v) => `${v}h`}
-            />
-
-            {/* Target Optimal Execution Band */}
-            {avgHours > 0 && (
-              <ReferenceArea
-                y1={avgHours * 0.8}
-                y2={avgHours * 1.2}
-                fill="#818cf8"
-                fillOpacity={0.06}
+            {last > 0 && <path d={`${line}V${HEIGHT}H0Z`} fill="#E9ECFD" />}
+            {Array.from({ length: axis.count + 1 }, (_, i) => (
+              <path
+                key={i}
+                d={`M0 ${(i / axis.count) * HEIGHT}H1000`}
+                stroke="#D5DAE7"
+                vectorEffect="non-scaling-stroke"
               />
-            )}
-
-            {/* Average Reference Line */}
-            {avgHours > 0 && (
-              <ReferenceLine
-                y={avgHours}
-                stroke="#6366f1"
-                strokeDasharray="4 4"
-                strokeWidth={1.5}
-              />
-            )}
-
-            <ChartTooltip
-              labelFormatter={shortDate}
-              formatter={(v) => [`${v}h`, "Logged Execution"]}
+            ))}
+            <path
+              d={`M0 ${y(average)}H1000`}
+              stroke="#5D6583"
+              strokeWidth="1.2"
+              strokeDasharray="5 4"
+              vectorEffect="non-scaling-stroke"
             />
-
-            {/* Single Smooth Volume Area with Line Stroke */}
-            <Area
-              type="monotone"
-              dataKey={(d) => d.hours ?? d.platform_hours ?? 0}
-              name="Logged Execution"
-              fill="url(#executionGradient)"
-              stroke="#4f46e5"
-              strokeWidth={3}
-              dot={
-                isClickable
-                  ? {
-                      r: 4,
-                      fill: "#4f46e5",
-                      stroke: "#ffffff",
-                      strokeWidth: 1.5,
-                      className: "cursor-pointer",
-                      onClick: (e, payload) => handleChartClick(e, payload),
-                    }
-                  : {
-                      r: 3.5,
-                      fill: "#4f46e5",
-                      stroke: "#ffffff",
-                      strokeWidth: 1.5,
-                    }
-              }
-              activeDot={
-                isClickable
-                  ? {
-                      r: 7,
-                      fill: "#4f46e5",
-                      stroke: "#ffffff",
-                      strokeWidth: 2,
-                      className: "cursor-pointer",
-                      onClick: (e, payload) => handleChartClick(e, payload),
-                    }
-                  : {
-                      r: 6,
-                      fill: "#4f46e5",
-                      stroke: "#ffffff",
-                      strokeWidth: 2,
-                    }
-              }
-              onClick={isClickable ? (entry, idx, e) => handleChartClick(entry, e) : undefined}
-            />
-          </AreaChart>
-        </ResponsiveContainer>
-      </div>
+            <path d={line} stroke="#3442D9" strokeWidth="2.4" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+          </svg>
+          <i className="absolute inset-y-0 border-l border-[#7C84A3]" style={{ left: `${x(active)}%` }} />
+          <i
+            className="absolute h-[11px] w-[11px] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-brand ring-1 ring-brand"
+            style={{ left: `${x(active)}%`, top: y(hours[active]) }}
+          />
+          <div
+            className="pointer-events-none absolute top-[3px] flex gap-2 whitespace-nowrap rounded-[7px] bg-ink px-2.5 py-[5px] text-white"
+            style={{ left: `${x(active)}%`, transform: `translateX(${shift})` }}
+          >
+            <span>{dayLabel(data[active].date)}</span>
+            <strong className="font-bold">{oneDecimal(hours[active])}h</strong>
+          </div>
+        </div>
+      </ChartFrame>
 
       {/* Project-wise Daily Breakdown Modal */}
       <Modal isOpen={!!selectedDayData} onClose={() => setSelectedDayData(null)} size="md">
         <Modal.Header onClose={() => setSelectedDayData(null)}>
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-indigo-50 border border-indigo-100 text-indigo-600">
-              <FolderKanban className="w-5 h-5" />
+            <div className="grid h-[35px] w-[35px] shrink-0 place-items-center rounded-lg bg-brand text-white">
+              <FolderKanban className="h-4 w-4" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-stone-900 leading-snug">
-                Project-Wise Execution Breakdown
+              <h3 className="text-[14.5px] font-semibold text-ink leading-snug">
+                Hours by project
               </h3>
-              <p className="text-xs font-semibold text-stone-500 font-mono">
+              <p className="text-[12px] text-muted">
                 {selectedDayData ? formattedModalDate(selectedDayData.date) : ""}
               </p>
             </div>
@@ -293,9 +240,9 @@ const DailyPlatformHoursChart = ({
 
         <Modal.Body className="space-y-2.5">
           {/* Summary Metric Header */}
-          <div className="flex items-center justify-between p-2.5 rounded-xl bg-stone-50 border border-stone-200 font-mono text-xs">
-            <span className="text-stone-500 font-medium">Total Logged Execution:</span>
-            <span className="font-black text-indigo-600 text-sm">
+          <div className="flex items-center justify-between px-3 py-2 rounded-[8px] bg-surface border border-line text-[12px]">
+            <span className="text-muted">Total logged</span>
+            <span className="font-bold text-brand-dark text-[13.5px]">
               {selectedDayData ? (selectedDayData.hours ?? selectedDayData.platform_hours ?? 0) : 0}h
             </span>
           </div>
@@ -305,33 +252,33 @@ const DailyPlatformHoursChart = ({
             {currentBreakdown.map((item, idx) => (
               <div
                 key={item.name + idx}
-                className="p-2.5 rounded-xl border border-stone-200 bg-white shadow-xs hover:bg-stone-50/60 transition-colors space-y-1.5"
+                className="px-[11px] py-2 rounded-[9px] border border-line bg-white space-y-1.5"
               >
-                <div className="flex items-center justify-between gap-2 text-xs">
+                <div className="flex items-center justify-between gap-2 text-[12px]">
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="w-5 h-5 rounded-md bg-indigo-50 text-indigo-700 font-mono font-bold text-[10px] flex items-center justify-center shrink-0">
-                      #{idx + 1}
+                    <span className="w-5 h-5 rounded-md bg-brand-soft text-brand-dark font-bold text-[10.5px] flex items-center justify-center shrink-0">
+                      {idx + 1}
                     </span>
-                    <span className="font-bold text-stone-800 truncate" title={item.name}>
+                    <span className="font-semibold text-ink truncate" title={item.name}>
                       {item.name}
                     </span>
                     {item.client && (
-                      <span className="text-[9px] font-mono px-1.5 py-0.2 rounded-md bg-stone-100 text-stone-500 shrink-0">
+                      <span className="text-[11px] text-muted shrink-0">
                         {item.client}
                       </span>
                     )}
                   </div>
                   <div className="text-right shrink-0">
-                    <span className="font-mono font-black text-indigo-600 text-xs">
+                    <span className="font-bold text-ink">
                       {item.hours}h
                     </span>
                   </div>
                 </div>
 
                 {/* Progress Bar */}
-                <div className="w-full bg-stone-100 rounded-full h-1.5 overflow-hidden flex items-center">
+                <div className="h-[5px] w-full overflow-hidden rounded-full bg-[#E0E4EF]">
                   <div
-                    className="h-full bg-gradient-to-r from-indigo-500 to-purple-500 rounded-full transition-all duration-500"
+                    className="h-full rounded-full bg-brand"
                     style={{ width: `${item.pct}%` }}
                   />
                 </div>
@@ -346,7 +293,7 @@ const DailyPlatformHoursChart = ({
           </Button>
         </Modal.Footer>
       </Modal>
-    </div>
+    </ChartCard>
   );
 };
 

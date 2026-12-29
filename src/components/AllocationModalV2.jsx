@@ -464,7 +464,7 @@ const AllocationModalV2 = ({
                     active_start_date: e.target.value,
                   }))
                 }
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-brand"
                 required
               />
             </div>
@@ -482,7 +482,7 @@ const AllocationModalV2 = ({
                     active_end_date: e.target.value,
                   }))
                 }
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-brand"
               />
             </div>
           </div>
@@ -505,7 +505,7 @@ const AllocationModalV2 = ({
                     e.key === "Enter" && (e.preventDefault(), handleAddRole())
                   }
                   placeholder="Enter role (e.g., Annotation)"
-                  className="flex-1 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
+                  className="flex-1 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-brand text-sm"
                 />
                 <Button
                   type="button"
@@ -617,7 +617,7 @@ const AllocationModalV2 = ({
                       override_flag: e.target.checked,
                     }))
                   }
-                  className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                  className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-brand"
                 />
                 <span className="text-sm font-medium text-gray-700">
                   Force Override (ignore warnings)
@@ -639,7 +639,7 @@ const AllocationModalV2 = ({
                     }
                     placeholder="Explain why this override is necessary..."
                     rows="3"
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-brand text-sm"
                     required={formData.override_flag}
                   />
                 </div>

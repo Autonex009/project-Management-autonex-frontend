@@ -54,27 +54,30 @@ export default function OverviewTab({ data, loading }) {
   const pendingCount = attendance.yet_to_check_in ?? 34;
   const checkedInCount = attendance.checked_in ?? 329;
   const totalExpected = attendance.expected || attendance.active || 375;
-  const totalEmployees = totalExpected || 375;
 
+  // Everyone expected today: where they checked in from, then who is still pending.
   const rawSegments = [
-    { key: "f7", label: "Floor 7", shortLabel: "F7", count: floor.floor_7 ?? 49, color: "#2563eb" },     // Blue
-    { key: "f9", label: "Floor 9", shortLabel: "F9", count: floor.floor_9 ?? 0, color: "#06b6d4" },     // Cyan
-    { key: "f15", label: "Floor 15", shortLabel: "F15", count: floor.floor_15 ?? 132, color: "#10b981" }, // Emerald
-    { key: "f17", label: "Floor 17", shortLabel: "F17", count: floor.floor_17 ?? 0, color: "#ec4899" }, // Pink
-    { key: "wfh", label: "WFH", shortLabel: "WFH", count: floor.wfh ?? 148, color: "#f59e0b" },         // Amber
-    { key: "leave", label: "On Leave", shortLabel: "Leave", count: onLeaveCount, color: "#8b5cf6" },
-    { key: "pending", label: "Pending", shortLabel: "Pending", count: pendingCount, color: "#e2e8f0" },
+    { key: "f15", label: "Floor 15", shortLabel: "F15", count: floor.floor_15 ?? 132, color: "#6370F0" },
+    { key: "f17", label: "Floor 17", shortLabel: "F17", count: floor.floor_17 ?? 0, color: "#9FAAF8" },
+    { key: "wfh", label: "WFH", shortLabel: "WFH", count: floor.wfh ?? 148, color: "#2733C2" },
+    { key: "f7", label: "Floor 7", shortLabel: "F7", count: floor.floor_7 ?? 49, color: "#C6CDFB" },
+    { key: "f9", label: "Floor 9", shortLabel: "F9", count: floor.floor_9 ?? 0, color: "#C9CDDB" },
+    { key: "pending", label: "Pending", shortLabel: "Pending", count: pendingCount, color: "#F2A51F" },
   ].filter((s) => s.count > 0);
+  const segmentTotal = rawSegments.reduce((sum, seg) => sum + seg.count, 0) || 1;
 
-  const activeHoveredSeg = rawSegments.find((s) => s.key === hoveredKey);
+  // People on leave are not expected today, so they show in the middle but not on the ring.
+  const activeHoveredSeg = [...rawSegments, { key: "leave", shortLabel: "On leave", count: onLeaveCount }].find(
+    (s) => s.key === hoveredKey,
+  );
 
   const radius = 34;
   const circumference = 2 * Math.PI * radius; // ~213.63
 
   let accumulatedOffset = 0;
   const renderedSegments = rawSegments.map((seg) => {
-    const rawLen = (seg.count / totalEmployees) * circumference;
-    const gap = rawSegments.length > 1 ? Math.min(2.5, rawLen * 0.25) : 0;
+    const rawLen = (seg.count / segmentTotal) * circumference;
+    const gap = rawSegments.length > 1 ? Math.min(1.8, rawLen * 0.25) : 0;
     const strokeLen = Math.max(1.0, rawLen - gap);
     const strokeOffset = -accumulatedOffset;
     accumulatedOffset += rawLen;
@@ -86,31 +89,31 @@ export default function OverviewTab({ data, loading }) {
   });
 
   const moodTotal = mood.total || (mood.great + mood.okay + mood.low + mood.stressed) || 329;
-  const pGreat = (mood.great / moodTotal) * 100;
-  const pOkay = (mood.okay / moodTotal) * 100;
-  const pLow = (mood.low / moodTotal) * 100;
-  const pStressed = (mood.stressed / moodTotal) * 100;
+  const moods = [
+    { label: "Great", count: mood.great, icon: Zap, color: "#2733C2", bar: "#2733C2" },
+    { label: "Okay", count: mood.okay, icon: Smile, color: "#4C5AE0", bar: "#9FAAF8" },
+    { label: "Low", count: mood.low, icon: Meh, color: "#9A5B00", bar: "#F2A51F" },
+    { label: "Stressed", count: mood.stressed, icon: Frown, color: "#B4293F", bar: "#D12F49" },
+  ];
 
   return (
-    <div className="flex-1 flex flex-col justify-between gap-2.5 text-slate-800">
-      {/* Inset Hero Block: strictly sized, perfectly proportioned like image.png */}
-      <div className="rounded-2xl border border-stone-200/80 bg-white p-3 shadow-2xs">
-        <div className="flex items-center justify-between gap-3">
+    <div className="flex flex-1 flex-col justify-between gap-2.5 text-ink">
+      <div className="rounded-[13px] border border-line bg-surface px-4 py-[14px]">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           {/* Left Donut + Middle Attendance */}
-          <div className="flex items-center gap-3.5 min-w-0">
-            {/* Prominent 94px Donut ring matching image.png */}
+          <div className="flex min-w-0 flex-wrap items-center gap-x-[21px] gap-y-3">
             <div
               className="relative shrink-0 flex items-center justify-center cursor-pointer select-none"
-              style={{ width: "94px", height: "94px", minWidth: "94px", maxWidth: "94px" }}
+              style={{ width: 90, height: 90 }}
               onMouseLeave={() => setHoveredKey(null)}
             >
-              <svg className="w-full h-full -rotate-90 transform" viewBox="0 0 88 88">
+              <svg className="w-full h-full -rotate-90 transform" viewBox="0 0 88 88" role="img" aria-label="Check-ins by location">
                 <circle
                   cx="44"
                   cy="44"
                   r={radius}
-                  className="text-slate-100"
-                  strokeWidth="8.5"
+                  className="text-[#E0E4EF]"
+                  strokeWidth="11"
                   stroke="currentColor"
                   fill="transparent"
                 />
@@ -123,7 +126,7 @@ export default function OverviewTab({ data, loading }) {
                       cy="44"
                       r={radius}
                       stroke={seg.color}
-                      strokeWidth={isHovered ? "10.5" : "8.5"}
+                      strokeWidth={isHovered ? "13" : "11"}
                       strokeDasharray={`${seg.strokeLen} ${circumference - seg.strokeLen}`}
                       strokeDashoffset={seg.strokeOffset}
                       strokeLinecap="butt"
@@ -134,7 +137,7 @@ export default function OverviewTab({ data, loading }) {
                         opacity: hoveredKey && !isHovered ? 0.6 : 1,
                       }}
                     >
-                      <title>{`${seg.label}: ${seg.count} (${Math.round((seg.count / totalEmployees) * 100)}%)`}</title>
+                      <title>{`${seg.label}: ${seg.count} (${Math.round((seg.count / segmentTotal) * 100)}%)`}</title>
                     </circle>
                   );
                 })}
@@ -144,20 +147,20 @@ export default function OverviewTab({ data, loading }) {
               <div className="absolute inset-0 flex items-center justify-center flex-col pointer-events-none">
                 {activeHoveredSeg ? (
                   <>
-                    <span className="font-extrabold text-[13px] text-slate-900 leading-tight">
+                    <span className="font-mono font-bold text-[13.5px] text-ink leading-tight">
                       {activeHoveredSeg.count}
                     </span>
-                    <span className="font-bold text-[7.5px] uppercase tracking-wider text-slate-500 leading-tight mt-0.5">
+                    <span className="font-semibold text-[9px] text-muted leading-tight">
                       {activeHoveredSeg.shortLabel}
                     </span>
                   </>
                 ) : (
                   <>
-                    <span className="font-bold text-[14px] font-mono text-slate-900 leading-tight">
+                    <span className="font-bold text-[13.5px] font-mono text-ink leading-tight">
                       {pct}%
                     </span>
-                    <span className="font-bold text-[7px] uppercase tracking-widest text-slate-400 leading-tight mt-0.5">
-                      CHECKED IN
+                    <span className="font-semibold text-[9px] text-muted leading-tight">
+                      checked in
                     </span>
                   </>
                 )}
@@ -168,19 +171,19 @@ export default function OverviewTab({ data, loading }) {
             <div className="min-w-0">
               <div className="relative group/checkin inline-block cursor-pointer">
                 <div className="flex items-baseline gap-1.5 flex-wrap">
-                  <span className="text-2xl sm:text-[26px] font-bold font-mono tracking-tight text-slate-900 leading-none">
+                  <span className="text-[25px] font-bold font-mono text-ink leading-[1.1]">
                     {checkedInCount}
                   </span>
-                  <span className="text-xs sm:text-[13px] font-semibold font-mono text-slate-400">
+                  <span className="text-[11.5px] font-mono text-muted">
                     / {totalExpected}
                   </span>
-                  <span className="text-[11.5px] text-slate-500 font-medium">
+                  <span className="text-[12px] text-muted">
                     checked in
                   </span>
                 </div>
 
                 {/* Checked In Breakdown Popover */}
-                <div className="absolute left-0 top-full mt-1.5 z-50 hidden group-hover/checkin:flex flex-col gap-1.5 w-60 rounded-xl border border-stone-200 bg-white p-2.5 shadow-xl pointer-events-none transition-all text-left">
+                <div className="absolute left-0 top-full mt-1.5 z-50 hidden group-hover/checkin:flex flex-col gap-1.5 w-60 rounded-xl border border-line bg-white p-2.5 shadow-pop pointer-events-none transition-all text-left">
                   <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400 border-b border-stone-100 pb-1 flex justify-between items-center font-bold">
                     <span>Attendance Details</span>
                     <span className="text-blue-600 font-mono">{pct}% Rate</span>
@@ -213,22 +216,22 @@ export default function OverviewTab({ data, loading }) {
               </div>
 
               {/* 3 Status Badges: on leave, pending, late */}
-              <div className="flex items-center gap-1.5 pt-2 flex-wrap">
+              <div className="flex items-center gap-1.5 pt-[9px] flex-wrap">
                 {/* On Leave badge with rich hover breakdown popover */}
                 <div className="relative group/leave inline-block">
                   <span
                     onMouseEnter={() => setHoveredKey("leave")}
                     onMouseLeave={() => setHoveredKey(null)}
-                    className={`inline-flex items-center gap-1.5 rounded-lg border border-amber-200/90 bg-amber-50/80 px-2 py-0.5 text-[10.5px] font-semibold text-amber-800 transition-all cursor-pointer ${
-                      hoveredKey === "leave" ? "ring-1 ring-amber-400 bg-amber-100" : ""
+                    className={`inline-flex items-center gap-[5px] whitespace-nowrap rounded-full border px-[9px] py-[2px] text-[11.5px] font-semibold border-[#2733C2]/30 bg-brand-soft text-brand-dark transition-all cursor-pointer ${
+                      hoveredKey === "leave" ? "ring-1 ring-brand" : ""
                     }`}
                   >
-                    <Briefcase className="h-3 w-3 text-amber-600" />
+                    <Briefcase className="h-3 w-3" />
                     <span>{onLeaveCount} on leave</span>
                   </span>
 
                   {/* Rich hover breakdown popover matching image copy 7.png */}
-                  <div className="absolute left-0 top-full mt-1.5 z-50 hidden group-hover/leave:flex flex-col gap-1.5 w-64 rounded-xl border border-stone-200 bg-white p-2.5 shadow-xl pointer-events-none transition-all text-left">
+                  <div className="absolute left-0 top-full mt-1.5 z-50 hidden group-hover/leave:flex flex-col gap-1.5 w-64 rounded-xl border border-line bg-white p-2.5 shadow-pop pointer-events-none transition-all text-left">
                     <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400 border-b border-stone-100 pb-1 flex justify-between items-center">
                       <span>Leave Details</span>
                       <span className="font-bold text-amber-700">{attendance.leave_breakdown?.total ?? onLeaveCount} Total</span>
@@ -297,16 +300,16 @@ export default function OverviewTab({ data, loading }) {
                   <span
                     onMouseEnter={() => setHoveredKey("pending")}
                     onMouseLeave={() => setHoveredKey(null)}
-                    className={`inline-flex items-center gap-1.5 rounded-lg border border-rose-200/90 bg-rose-50/80 px-2 py-0.5 text-[10.5px] font-semibold text-rose-800 transition-all cursor-pointer ${
-                      hoveredKey === "pending" ? "ring-1 ring-rose-400 bg-rose-100" : ""
+                    className={`inline-flex items-center gap-[5px] whitespace-nowrap rounded-full border px-[9px] py-[2px] text-[11.5px] font-semibold border-[#6B4100]/30 bg-amber-100 text-[#6B4100] transition-all cursor-pointer ${
+                      hoveredKey === "pending" ? "ring-1 ring-[#F2A51F]" : ""
                     }`}
                   >
-                    <Clock className="h-3 w-3 text-rose-600" />
+                    <Clock className="h-3 w-3" />
                     <span>{pendingCount} pending</span>
                   </span>
 
                   {/* Pending Check-in Detail Popover */}
-                  <div className="absolute left-0 top-full mt-1.5 z-50 hidden group-hover/pending:flex flex-col gap-1.5 w-60 rounded-xl border border-stone-200 bg-white p-2.5 shadow-xl pointer-events-none transition-all text-left">
+                  <div className="absolute left-0 top-full mt-1.5 z-50 hidden group-hover/pending:flex flex-col gap-1.5 w-60 rounded-xl border border-line bg-white p-2.5 shadow-pop pointer-events-none transition-all text-left">
                     <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400 border-b border-stone-100 pb-1 flex justify-between items-center font-bold">
                       <span>Pending Check-ins</span>
                       <span className="text-rose-600 font-mono">{pendingCount} Unaccounted</span>
@@ -337,8 +340,8 @@ export default function OverviewTab({ data, loading }) {
                   </div>
                 </div>
 
-                <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200/90 bg-slate-100 px-2 py-0.5 text-[10.5px] font-semibold text-slate-700 transition-all">
-                  <Clock className="h-3 w-3 text-slate-500" />
+                <span className="inline-flex items-center gap-[5px] whitespace-nowrap rounded-full border px-[9px] py-[2px] text-[11.5px] font-semibold border-[#A3142D]/30 bg-rose-50 text-[#A3142D]">
+                  <Clock className="h-3 w-3" />
                   <span>{lateCount} late</span>
                 </span>
               </div>
@@ -347,20 +350,20 @@ export default function OverviewTab({ data, loading }) {
 
           {/* Avg Check-in Box on right (with hover popover details) */}
           <div className="relative group shrink-0">
-            <div className="rounded-xl border border-stone-200/90 bg-white hover:bg-stone-50/80 px-3.5 py-2 transition-all cursor-pointer shadow-2xs text-left">
-              <div className="text-[8.5px] font-mono uppercase tracking-wider text-slate-400 font-bold leading-tight">
+            <div className="flex cursor-pointer flex-col rounded-[11px] border border-line bg-white px-[14px] py-[9px] text-left leading-[1.45]">
+              <div className="text-[10px] font-mono font-semibold text-muted">
                 AVG CHECK-IN
               </div>
-              <div className="text-[10px] text-slate-500 font-medium leading-tight mt-0.5">
+              <div className="text-[11.5px] text-muted">
                 Overall
               </div>
-              <div className="text-lg sm:text-xl font-bold font-mono text-slate-900 tracking-tight leading-tight mt-0.5">
+              <div className="text-[17.5px] font-bold font-mono text-brand-dark leading-[1.3]">
                 {averages.overall?.time || "09:22"}
               </div>
             </div>
 
             {/* Hover details popover matching user screenshot */}
-            <div className="absolute right-0 top-full mt-1.5 z-50 hidden group-hover:flex flex-col gap-2 rounded-xl border border-stone-200 bg-white p-3 shadow-xl pointer-events-none transition-all min-w-[285px]">
+            <div className="absolute right-0 top-full mt-1.5 z-50 hidden group-hover:flex flex-col gap-2 rounded-xl border border-line bg-white p-3 shadow-pop pointer-events-none transition-all min-w-[285px]">
               <div className="text-[9.5px] font-mono uppercase tracking-wider text-slate-400 font-bold">
                 AVG CHECK-IN
               </div>
@@ -393,74 +396,44 @@ export default function OverviewTab({ data, loading }) {
         </div>
       </div>
 
-      {/* Floor breakdown dots matching image.png */}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-0.5 text-[11px] font-mono font-medium text-slate-600 py-0.5">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-blue-600" />
-          F7 <strong className="font-bold text-slate-900">{floor.floor_7}</strong>
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-cyan-500" />
-          F9 <strong className="font-bold text-slate-900">{floor.floor_9}</strong>
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-emerald-500" />
-          F15 <strong className="font-bold text-slate-900">{floor.floor_15}</strong>
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-pink-500" />
-          F17 <strong className="font-bold text-slate-900">{floor.floor_17}</strong>
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-amber-500" />
-          WFH <strong className="font-bold text-slate-900">{floor.wfh}</strong>
-        </span>
+      <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-[10.5px] text-muted">
+        {[
+          ["F7", floor.floor_7, "#C6CDFB"],
+          ["F9", floor.floor_9, "#C9CDDB"],
+          ["F15", floor.floor_15, "#6370F0"],
+          ["F17", floor.floor_17, "#9FAAF8"],
+          ["WFH", floor.wfh, "#2733C2"],
+        ].map(([label, count, color]) => (
+          <span key={label} className="flex items-center gap-[5px]">
+            <i className="h-2 w-2 rounded-full" style={{ background: color }} />
+            {label} <strong className="font-bold text-ink">{count}</strong>
+          </span>
+        ))}
       </div>
 
-      {/* Mood Pulse section matching image.png */}
-      <div className="space-y-1.5 px-0.5 pt-0.5">
-        <div className="flex items-center justify-between text-[9.5px] font-mono uppercase tracking-wider text-slate-400 font-bold">
+      <div className="flex flex-col gap-2">
+        <div className="flex justify-between font-mono text-[10px] font-semibold text-muted">
           <span>MOOD PULSE</span>
           <span>{moodTotal} RESPONSES</span>
         </div>
 
-        {/* Multi-segmented Progress Bar */}
-        <div className="w-full h-2 rounded-full overflow-hidden flex bg-slate-100">
-          <div style={{ width: `${pGreat}%` }} className="bg-emerald-500 h-full" />
-          <div style={{ width: `${pOkay}%` }} className="bg-blue-600 h-full" />
-          <div style={{ width: `${pLow}%` }} className="bg-amber-500 h-full" />
-          <div style={{ width: `${pStressed}%` }} className="bg-rose-500 h-full" />
+        <div aria-hidden="true" className="flex h-[9px] gap-[2px] overflow-hidden rounded-[5px]">
+          {moods.map((m) => m.count > 0 && <div key={m.label} style={{ flex: `${m.count} 1 0`, background: m.bar }} />)}
         </div>
 
-        {/* Sub-row with Mood stats & Lunch on right */}
-        <div className="flex items-center justify-between text-[11px] font-medium pt-0.5 text-slate-600 flex-wrap gap-2">
-          <div className="flex items-center gap-3">
-            <span className="inline-flex items-center gap-1 text-slate-700 font-medium">
-              <Zap className="h-3 w-3 text-emerald-600" />
-              <span>Great</span>
-              <strong className="font-bold text-slate-900 font-mono">{mood.great}</strong>
-            </span>
-            <span className="inline-flex items-center gap-1 text-slate-700 font-medium">
-              <Smile className="h-3 w-3 text-blue-600" />
-              <span>Okay</span>
-              <strong className="font-bold text-slate-900 font-mono">{mood.okay}</strong>
-            </span>
-            <span className="inline-flex items-center gap-1 text-slate-700 font-medium">
-              <Meh className="h-3 w-3 text-amber-500" />
-              <span>Low</span>
-              <strong className="font-bold text-slate-900 font-mono">{mood.low}</strong>
-            </span>
-            <span className="inline-flex items-center gap-1 text-slate-700 font-medium">
-              <Frown className="h-3 w-3 text-rose-500" />
-              <span>Stressed</span>
-              <strong className="font-bold text-slate-900 font-mono">{mood.stressed}</strong>
-            </span>
+        <div className="flex flex-wrap justify-between gap-x-[11px] gap-y-[5px]">
+          <div className="flex flex-wrap gap-x-3 gap-y-[5px]">
+            {moods.map(({ label, count, icon: Icon, color }) => (
+              <span key={label} className="flex items-center gap-[5px] text-[11.5px] text-ink-soft">
+                <Icon className="h-3 w-3" style={{ color }} strokeWidth={2} aria-hidden="true" />
+                {label} <strong className="font-mono text-[10.5px] font-bold text-ink">{count}</strong>
+              </span>
+            ))}
           </div>
-
-          <div className="inline-flex items-center gap-1.5 font-mono text-[11px] text-slate-700 font-semibold">
-            <Utensils className="h-3.5 w-3.5 text-slate-400" />
-            <span>{mood.canteen ?? 181} office & lunch</span>
-          </div>
+          <span className="flex items-center gap-[5px] font-mono text-[10.5px] font-semibold text-ink">
+            <Utensils className="h-[13px] w-[13px] text-muted" strokeWidth={2} aria-hidden="true" />
+            {mood.canteen ?? 181} office & lunch
+          </span>
         </div>
       </div>
     </div>

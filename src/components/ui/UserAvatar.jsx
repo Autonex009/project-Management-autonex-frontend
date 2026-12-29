@@ -49,6 +49,8 @@ export default function UserAvatar({
   className = "",
   imgClassName = "",
   fallbackClassName = "",
+  // White edge with a thin outer line: overlapping stacks and people lists.
+  ring = false,
 }) {
   const [hasError, setHasError] = useState(false);
   const resolvedUrl = getAvatarUrl(src);
@@ -66,14 +68,16 @@ export default function UserAvatar({
     .toUpperCase();
 
   const sizeClasses = {
-    xs: "w-6 h-6 text-[10px]",
-    sm: "w-7 h-7 text-xs",
-    md: "w-9 h-9 text-[13px]",
-    lg: "w-10 h-10 text-sm",
+    xs: "w-6 h-6 text-[8px]",
+    sm: "w-[26px] h-[26px] text-[10px]",
+    md: "w-[34px] h-[34px] text-[11.5px]",
+    lg: "w-[35px] h-[35px] text-[12.5px]",
     xl: "w-20 h-20 text-2xl font-bold",
   };
 
-  const currentSizeClass = sizeClasses[size] || size || "w-9 h-9 text-[13px]";
+  const edge = (line) => (ring ? "border-2 border-white shadow-[0_0_0_1px_#C6CCDD]" : `border ${line}`);
+
+  const currentSizeClass = sizeClasses[size] || size || sizeClasses.md;
 
   if (resolvedUrl && !hasError) {
     return (
@@ -84,14 +88,14 @@ export default function UserAvatar({
         loading="lazy"
         decoding="async"
         onError={() => setHasError(true)}
-        className={`${currentSizeClass} ${rounded} object-cover flex-shrink-0 ring-1 ring-slate-200 ${imgClassName} ${className}`}
+        className={`${currentSizeClass} ${rounded} object-cover flex-shrink-0 ${edge("border-line")} ${imgClassName} ${className}`}
       />
     );
   }
 
   return (
     <div
-      className={`${currentSizeClass} ${rounded} flex items-center justify-center flex-shrink-0 bg-indigo-50 text-indigo-600 font-semibold ring-1 ring-slate-200 select-none ${fallbackClassName} ${className}`}
+      className={`${currentSizeClass} ${rounded} flex items-center justify-center flex-shrink-0 bg-brand-soft text-brand-dark font-bold ${edge("border-brand-line")} select-none ${fallbackClassName} ${className}`}
     >
       {initials}
     </div>

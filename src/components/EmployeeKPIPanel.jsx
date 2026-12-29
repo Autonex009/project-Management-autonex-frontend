@@ -1,52 +1,94 @@
-import { useState, useMemo, useEffect } from "react";
+/* eslint-disable react/prop-types */
+import { useEffect, useMemo, useState } from "react";
 import { format, parseISO } from "date-fns";
 import {
-  Search,
-  ArrowUpDown,
-  Calendar,
-  Home,
+  AlertCircle,
+  ArrowDown,
+  ArrowUp,
   Award,
-  AlertTriangle,
-  ShieldAlert,
-  FileText,
-  CheckCircle,
-  Clock,
-  X,
+  BarChart3,
+  Calendar,
   ChevronRight,
-  BarChart2,
-  ChevronDown,
-  ChevronUp,
+  Home,
   Users,
 } from "lucide-react";
+import toast from "react-hot-toast";
 import { formatDisplayName } from "../utils/displayName";
+import { downloadExcel } from "../utils/downloadExcel";
+import { getLeaveTypeLabel, getWorkingDayCount, isIntern, normalizeLeaveType } from "../utils/leaveTypes";
+import { LeaveTypeTag, dateSpan, longDate } from "./leaves/leaveFormat";
+import Badge from "./ui/Badge";
+import ChoiceMenu from "./ui/ChoiceMenu";
+import Drawer from "./ui/Drawer";
+import ExportButton from "./ui/ExportButton";
+import IconButton from "./ui/IconButton";
+import KpiCard, { KpiDots, KpiGrid, KpiPeople, KpiTiles } from "./ui/KpiCard";
+import { LEAVE_STATUS_TEXT } from "./ui/LeaveStatusText";
+import SearchBar from "./ui/SearchBar";
+import Table from "./ui/Table";
 import UserAvatar from "./ui/UserAvatar";
-import {
-  getWorkingDayCount,
-  getLeaveTypeLabel,
-  isIntern,
-} from "../utils/leaveTypes";
 
-const MONTH_OPTIONS = [
-  { value: "all", label: "All Time" },
-  { value: "2026-01", label: "January 2026" },
-  { value: "2026-02", label: "February 2026" },
-  { value: "2026-03", label: "March 2026" },
-  { value: "2026-04", label: "April 2026" },
-  { value: "2026-05", label: "May 2026" },
-  { value: "2026-06", label: "June 2026" },
-  { value: "2026-07", label: "July 2026" },
-  { value: "2026-08", label: "August 2026" },
-  { value: "2026-09", label: "September 2026" },
-  { value: "2026-10", label: "October 2026" },
-  { value: "2026-11", label: "November 2026" },
-  { value: "2026-12", label: "December 2026" },
+const PAGE_SIZE = 10;
+
+// Newest first, back to January 2026, when the records start.
+const monthOptions = () => {
+  const now = new Date();
+  const count = Math.max(1, (now.getFullYear() - 2026) * 12 + now.getMonth() + 1);
+  const months = Array.from({ length: count }, (_, i) => {
+    const date = new Date(2026, count - 1 - i, 1);
+    return { value: format(date, "yyyy-MM"), label: format(date, "MMMM yyyy") };
+  });
+  return [{ value: "all", label: "All time" }, ...months];
+};
+
+const ROLE_OPTIONS = [
+  { value: "all", label: "All roles" },
+  { value: "full-time", label: "Full-time" },
+  { value: "intern", label: "Interns and contractors" },
 ];
+
+const scoreTone = (score) =>
+  score >= 90
+    ? { tone: "green", text: "text-[#08664F]", bar: "#0B7D62" }
+    : score >= 75
+      ? { tone: "brand", text: "text-brand-dark", bar: "#3442D9" }
+      : score >= 50
+        ? { tone: "amber", text: "text-[#8A5300]", bar: "#C98300" }
+        : { tone: "red", text: "text-[#B01732]", bar: "#D12F49" };
+
+const plain = (n) => String(Math.round(n * 10) / 10);
+const days = (n) => `${plain(n)} ${n === 1 ? "day" : "days"}`;
+const percent = (part, whole) => (whole > 0 ? Math.round((part / whole) * 100) : 0);
+const roleLine = (e) =>
+  [e.designation?.replace(/\s*\/\s*/g, " / ") || "No title", (e.employee_type || "Full-time").toLowerCase()].join(", ");
+
+const Strong = ({ className = "text-ink", children }) => <strong className={`font-bold ${className}`}>{children}</strong>;
+
+const Breakdown = ({ types }) => (
+  <div className="flex gap-1.5">
+    <Badge tone="brand" shape="tag" size="sm">Paid {plain(types.paid || 0)}</Badge>
+    <Badge tone="green" shape="tag" size="sm">Sick {plain(types.casual_sick || 0)}</Badge>
+    <Badge tone="violet" shape="tag" size="sm">Floater {plain(types.floater || 0)}</Badge>
+  </div>
+);
+
+const Panel = ({ title, count, children }) => (
+  <section className="overflow-hidden rounded-[13px] border border-line bg-white">
+    <h3 className="flex items-center gap-2 border-b border-line-faint px-4 py-[10px] text-[13px] font-semibold text-ink">
+      {title}
+      {count != null && <span className="font-normal text-muted">{count}</span>}
+    </h3>
+    {children}
+  </section>
+);
 
 const EmployeeKPIPanel = ({
   employees = [],
   leaves = [],
   wfhRequests = [],
+  loading = false,
 }) => {
+  const months = useMemo(monthOptions, []);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedEmployeeId, setSelectedEmployeeId] = useState(null);
   const [sortBy, setSortBy] = useState("reliability"); // 'name', 'leaves', 'wfh', 'reliability'
@@ -55,7 +97,7 @@ const EmployeeKPIPanel = ({
   const [selectedType, setSelectedType] = useState("all"); // 'all', 'full-time', 'intern'
 
   const [currentPage, setCurrentPage] = useState(1);
-  const PAGE_SIZE = 10;
+  const [isExporting, setIsExporting] = useState(false);
 
   // Calculate month boundary dates
   const monthBoundary = useMemo(() => {
@@ -109,7 +151,8 @@ const EmployeeKPIPanel = ({
 
         if (days > 0) {
           approvedLeaveDays += days;
-          const type = l.leave_type || "other";
+          // Half days and older leave names count under the type they are taken from.
+          const type = normalizeLeaveType(l.leave_type) || "other";
           typeBreakdown[type] = (typeBreakdown[type] || 0) + days;
           if (l.flagged) {
             approvedFlaggedCount++;
@@ -174,27 +217,19 @@ const EmployeeKPIPanel = ({
 
       // Categorize rating and insights
       let rating = "Excellent";
-      let ratingColor = "text-emerald-700 bg-emerald-50 border-emerald-200";
-      let ratingDot = "bg-emerald-500";
       let performanceAdvice =
         "Outstanding attendance. Perfect availability for critical deliverable paths.";
 
       if (reliabilityScore < 50) {
         rating = "Review Recommended";
-        ratingColor = "text-red-700 bg-red-50 border-red-200";
-        ratingDot = "bg-red-500";
         performanceAdvice =
           "High absenteeism has significantly impacted attendance. Review schedule alignment and check for policy compliance.";
       } else if (reliabilityScore < 75) {
         rating = "Moderate Presence";
-        ratingColor = "text-amber-700 bg-amber-50 border-amber-200";
-        ratingDot = "bg-amber-500";
         performanceAdvice =
           "Moderate leave count. Ensure project milestones have clear handovers and backups assigned.";
       } else if (reliabilityScore < 90) {
         rating = "Good Presence";
-        ratingColor = "text-blue-700 bg-blue-50 border-blue-200";
-        ratingDot = "bg-blue-500";
         performanceAdvice =
           "Healthy work attendance. Leave utilization is within expected parameters.";
       } else if (approvedLeaveDays > 0) {
@@ -216,8 +251,6 @@ const EmployeeKPIPanel = ({
         approvedFlaggedCount,
         reliabilityScore,
         rating,
-        ratingColor,
-        ratingDot,
         performanceAdvice,
         typeBreakdown,
         allEmpLeaves: empLeaves,
@@ -309,15 +342,6 @@ const EmployeeKPIPanel = ({
     setCurrentPage(1);
   }, [searchQuery, sortBy, sortOrder, selectedType, selectedMonth]);
 
-  const paginatedStats = useMemo(() => {
-    return sortedAndFilteredStats.slice(
-      (currentPage - 1) * PAGE_SIZE,
-      currentPage * PAGE_SIZE,
-    );
-  }, [sortedAndFilteredStats, currentPage]);
-
-  const totalPages = Math.ceil(sortedAndFilteredStats.length / PAGE_SIZE);
-
   const handleSort = (field) => {
     if (sortBy === field) {
       setSortOrder((prev) => (prev === "asc" ? "desc" : "asc"));
@@ -332,779 +356,452 @@ const EmployeeKPIPanel = ({
     return employeeStats.find((s) => s.employee.id === selectedEmployeeId);
   }, [employeeStats, selectedEmployeeId]);
 
-  // Sort order visualizer indicator
-  const renderSortIcon = (field) => {
-    if (sortBy !== field)
-      return <ArrowUpDown className="w-3.5 h-3.5 ml-1 opacity-45 shrink-0" />;
-    return sortOrder === "asc" ? (
-      <ChevronUp className="w-3.5 h-3.5 ml-1 text-indigo-600 shrink-0" />
-    ) : (
-      <ChevronDown className="w-3.5 h-3.5 ml-1 text-indigo-600 shrink-0" />
+  const showMost = (field) => {
+    setSortBy(field);
+    setSortOrder(field === "reliability" ? "asc" : "desc");
+  };
+
+  const sortable = (field, label) => {
+    const on = sortBy === field;
+    // The list opens sorted by reliability, so that arrow only shows once it is turned around.
+    const isDefault = field === "reliability" && sortOrder === "desc";
+    const Arrow = on && sortOrder === "asc" ? ArrowUp : ArrowDown;
+    return (
+      <button
+        type="button"
+        onClick={() => handleSort(field)}
+        title={`Sort by ${label.toLowerCase()}`}
+        className="group/sort inline-flex cursor-pointer items-center gap-1 font-semibold"
+      >
+        {label}
+        <Arrow
+          className={`h-[11px] w-[11px] text-brand ${on && !isDefault ? "" : "opacity-0 group-hover/sort:opacity-60 group-focus-visible/sort:opacity-60"}`}
+          strokeWidth={2.5}
+          aria-hidden="true"
+        />
+      </button>
     );
   };
 
+  const periodLabel = months.find((m) => m.value === selectedMonth)?.label;
+  const inPeriod = selectedMonth === "all" ? "in all" : `in ${format(parseISO(`${selectedMonth}-01`), "MMMM")}`;
+  const totalLeaves = Number(overallStats.totalLeaves);
+  const { totalWfh, highAbsenteeism } = overallStats;
+  const away = totalLeaves + totalWfh;
+  const highShare = (highAbsenteeism / Math.max(1, employeeStats.length)) * 100;
+
+  const handleExport = async () => {
+    setIsExporting(true);
+    try {
+      await downloadExcel({
+        rows: sortedAndFilteredStats.map((s) => ({
+          Employee: formatDisplayName(s.employee.name),
+          Designation: s.employee.designation || "",
+          Type: s.employee.employee_type || "",
+          "Leave days": s.approvedLeaveDays,
+          "Leave days pending": s.pendingLeaveDays,
+          "WFH days": s.approvedWfhCount,
+          "WFH pending": s.pendingWfhCount,
+          Status: s.rating,
+          "Reliability %": s.reliabilityScore,
+          Paid: s.typeBreakdown.paid || 0,
+          Sick: s.typeBreakdown.casual_sick || 0,
+          Floater: s.typeBreakdown.floater || 0,
+          "Over limit": s.flaggedCount,
+        })),
+        widths: [26, 24, 14, 11, 18, 10, 12, 20, 13, 8, 8, 8, 11],
+        sheetName: periodLabel,
+        fileName: `employee_kpi_${selectedMonth}.xlsx`,
+      });
+      toast.success(`Downloaded ${sortedAndFilteredStats.length} employees`);
+    } catch {
+      toast.error("Could not download the list");
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
   return (
-    <div className="space-y-6">
-      {/* Top Overview Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white rounded-2xl border border-slate-200/60 p-5 shadow-sm hover:shadow-md transition-shadow">
-          <div className="inline-flex p-2 rounded-xl bg-indigo-50 text-indigo-600 mb-3">
-            <Award className="w-5 h-5" />
-          </div>
-          <p className="text-2xl font-bold text-slate-800">
-            {overallStats.avgLeaves} Days
-          </p>
-          <p className="text-xs text-slate-400 mt-1">
-            Average Leaves / Employee
-          </p>
-        </div>
-
-        <div className="bg-white rounded-2xl border border-slate-200/60 p-5 shadow-sm hover:shadow-md transition-shadow">
-          <div className="inline-flex p-2 rounded-xl bg-emerald-50 text-emerald-600 mb-3">
-            <BarChart2 className="w-5 h-5" />
-          </div>
-          <p className="text-2xl font-bold text-slate-800">
-            {overallStats.totalLeaves} Days
-          </p>
-          <p className="text-xs text-slate-400 mt-1">Total Team Leave Days</p>
-        </div>
-
-        <div className="bg-white rounded-2xl border border-slate-200/60 p-5 shadow-sm hover:shadow-md transition-shadow">
-          <div className="inline-flex p-2 rounded-xl bg-orange-50 text-orange-600 mb-3">
-            <ShieldAlert className="w-5 h-5" />
-          </div>
-          <p className="text-2xl font-bold text-slate-800">
-            {overallStats.highAbsenteeism} Members
-          </p>
-          <p className="text-xs text-slate-400 mt-1">
-            High Leave Utilization (&lt;75% presence)
-          </p>
-        </div>
-
-        <div className="bg-white rounded-2xl border border-slate-200/60 p-5 shadow-sm hover:shadow-md transition-shadow">
-          <div className="inline-flex p-2 rounded-xl bg-blue-50 text-blue-600 mb-3">
-            <Home className="w-5 h-5" />
-          </div>
-          <p className="text-2xl font-bold text-slate-800">
-            {overallStats.totalWfh} Days
-          </p>
-          <p className="text-xs text-slate-400 mt-1">
-            Total Work From Home Days
-          </p>
-        </div>
-      </div>
-
-      {/* List Header, Search and Filter Controls */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <h2 className="text-lg font-bold text-slate-800">
-          Employee Presence & Reliability Scorecard
-        </h2>
-        <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
-          {/* Employee Type filter dropdown */}
-          <div className="relative w-full sm:w-48">
-            <Users className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-            <select
-              value={selectedType}
-              onChange={(e) => setSelectedType(e.target.value)}
-              className="w-full pl-10 pr-8 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-white appearance-none cursor-pointer text-slate-700 font-medium"
-            >
-              <option value="all">All Roles / Types</option>
-              <option value="full-time">Full-time</option>
-              <option value="intern">Interns / Contractors</option>
-            </select>
-            <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-              <ChevronDown className="w-4 h-4" />
-            </div>
-          </div>
-
-          {/* Month selector dropdown */}
-          <div className="relative w-full sm:w-48">
-            <Calendar className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-            <select
-              value={selectedMonth}
-              onChange={(e) => setSelectedMonth(e.target.value)}
-              className="w-full pl-10 pr-8 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-white appearance-none cursor-pointer text-slate-700 font-medium"
-            >
-              {MONTH_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-            <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-              <ChevronDown className="w-4 h-4" />
-            </div>
-          </div>
-
-          {/* Search query */}
-          <div className="relative w-full sm:w-72">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-            <input
-              type="text"
-              placeholder="Search employees or roles..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-white"
+    <div className="space-y-4">
+      <KpiGrid>
+        <KpiCard
+          icon={Award}
+          title="Average leave"
+          value={overallStats.avgLeaves}
+          unit="days"
+          sub="per employee"
+          loading={loading}
+          onClick={() => showMost("leaves")}
+          titleHint="Show who took the most leave"
+          visual={
+            <KpiTiles
+              minWidth={78}
+              tiles={[
+                { label: "Leave days", value: overallStats.totalLeaves, icon: Calendar, tone: "brand" },
+                { label: "People", value: employeeStats.length, icon: Users, tone: "blue" },
+              ]}
             />
-          </div>
+          }
+          footer={
+            <span>
+              <Strong>{overallStats.totalLeaves}</Strong> days shared across <Strong>{employeeStats.length}</Strong> people
+            </span>
+          }
+        />
+        <KpiCard
+          icon={BarChart3}
+          tone="green"
+          title="Total team leave"
+          value={overallStats.totalLeaves}
+          unit="days"
+          sub={selectedMonth === "all" ? "taken in all" : `taken ${inPeriod}`}
+          loading={loading}
+          onClick={() => showMost("leaves")}
+          titleHint="Show who took the most leave"
+          visual={
+            <KpiDots
+              value={Math.round(totalLeaves)}
+              total={Math.round(away)}
+              tone="green"
+              columns={15}
+              max={90}
+              label={`${plain(totalLeaves)} of ${plain(away)} days were leave`}
+            />
+          }
+          footer={
+            <span>
+              <Strong className="text-[#08664F]">{percent(totalLeaves, away)}%</Strong> of leave and home days
+            </span>
+          }
+        />
+        <KpiCard
+          icon={AlertCircle}
+          tone="red"
+          title="High leave use"
+          value={highAbsenteeism}
+          unit={highAbsenteeism === 1 ? "person" : "people"}
+          sub="below 75% presence"
+          danger={highAbsenteeism > 0}
+          loading={loading}
+          onClick={() => showMost("reliability")}
+          titleHint="Show the lowest reliability first"
+          visual={<KpiPeople groups={[{ count: highAbsenteeism, tone: "red" }]} max={5} />}
+          footer={
+            <span>
+              <Strong className={highAbsenteeism > 0 ? "text-[#B01732]" : undefined}>
+                {highShare > 0 && highShare < 1 ? "Under 1%" : `About ${Math.round(highShare)}%`}
+              </Strong>{" "}
+              of the team
+            </span>
+          }
+        />
+        <KpiCard
+          icon={Home}
+          tone="violet"
+          title="Total work from home"
+          value={totalWfh}
+          unit={totalWfh === 1 ? "day" : "days"}
+          sub={inPeriod}
+          loading={loading}
+          onClick={() => showMost("wfh")}
+          titleHint="Show who worked from home the most"
+          visual={
+            <KpiDots
+              value={totalWfh}
+              total={Math.round(away)}
+              tone="violet"
+              columns={15}
+              max={90}
+              fromEnd
+              label={`${totalWfh} of ${plain(away)} days were work from home`}
+            />
+          }
+          footer={
+            <span>
+              <Strong>{away > 0 ? 100 - percent(totalLeaves, away) : 0}%</Strong> of leave and home days
+            </span>
+          }
+        />
+      </KpiGrid>
+
+      <div className="flex flex-wrap items-center gap-[9px]">
+        <SearchBar
+          size="lg"
+          width="w-64 max-w-full"
+          clearable
+          value={searchQuery}
+          onChange={setSearchQuery}
+          placeholder="Search employees..."
+        />
+        <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+          <ExportButton
+            variant="icon"
+            onClick={handleExport}
+            isExporting={isExporting}
+            disabled={loading || sortedAndFilteredStats.length === 0}
+            title="Download this list as Excel (.xlsx)"
+          />
+          <ChoiceMenu
+            icon={Users}
+            name="Roles"
+            options={ROLE_OPTIONS}
+            value={selectedType}
+            active={selectedType !== "all"}
+            onChange={setSelectedType}
+          />
+          <ChoiceMenu icon={Calendar} name="Month" options={months} value={selectedMonth} onChange={setSelectedMonth} width={176} />
         </div>
       </div>
 
-      {/* Scorecard Table */}
-      <div className="bg-white rounded-2xl border border-slate-200/60 shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
-          {/* <table className="w-full border-collapse"> */}
-          <table className="w-full border-collapse table-fixed">
-            <colgroup>
-              {/* Employee */}
-              <col className="w-[300px]" />
-
-              {/* Leaves */}
-              <col className="w-[90px]" />
-
-              {/* WFH */}
-              <col className="w-[80px]" />
-
-              {/* Status */}
-              <col className="w-[130px]" />
-
-              {/* Reliability */}
-              <col className="w-[120px]" />
-
-              {/* Breakdown */}
-              <col className="w-[210px]" />
-
-              {/* Action */}
-              <col className="w-[40px]" />
-            </colgroup>
-            <thead>
-              <tr className="border-b border-slate-100 bg-slate-50/50">
-                {/* Employee */}
-                <th
-                  onClick={() => handleSort("name")}
-                  className="cursor-pointer hover:bg-slate-100/50 px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider select-none"
-                >
-                  <span className="flex items-center">
-                    Employee
-                    {renderSortIcon("name")}
-                  </span>
-                </th>
-
-                {/* Approved Leaves */}
-                <th
-                  onClick={() => handleSort("leaves")}
-                  className="cursor-pointer hover:bg-slate-100/50 px-2 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider select-none"
-                >
-                  <span className="flex items-center justify-center gap-1">
-                    Leaves
-                    {renderSortIcon("leaves")}
-                  </span>
-                </th>
-
-                {/* Approved WFH */}
-                <th
-                  onClick={() => handleSort("wfh")}
-                  className="cursor-pointer hover:bg-slate-100/50 px-2 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider select-none"
-                >
-                  <span className="flex items-center justify-center gap-1">
-                    WFH
-                    {renderSortIcon("wfh")}
-                  </span>
-                </th>
-
-                {/* Status */}
-                <th className="px-2 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider select-none">
-                  Status
-                </th>
-
-                {/* Reliability */}
-                <th
-                  onClick={() => handleSort("reliability")}
-                  className="cursor-pointer hover:bg-slate-100/50 px-2 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider select-none"
-                >
-                  <span className="flex items-center justify-center gap-1">
-                    Reliability
-                    {renderSortIcon("reliability")}
-                  </span>
-                </th>
-
-                {/* Breakdown */}
-                <th className="px-3 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider select-none">
-                  Breakdown
-                </th>
-
-                {/* Action */}
-                <th className="w-[40px]"></th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {sortedAndFilteredStats.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan="6"
-                    className="px-6 py-16 text-center text-slate-400"
-                  >
-                    No employee records match the filter query.
-                  </td>
-                </tr>
-              ) : (
-                paginatedStats.map((stat) => (
-                  <tr
-                    key={stat.employee.id}
-                    onClick={() => setSelectedEmployeeId(stat.employee.id)}
-                    className="hover:bg-indigo-50/10 cursor-pointer transition-colors group"
-                  >
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <UserAvatar
-                          src={stat.employee.avatar_url}
-                          name={formatDisplayName(stat.employee.name)}
-                          size="md"
-                          className="flex-shrink-0"
-                        />
-
-                        <div className="min-w-0">
-                          <p className="font-semibold text-slate-800 text-sm truncate">
-                            {formatDisplayName(stat.employee.name)}
-                          </p>
-
-                          <div className="flex items-center gap-1.5 mt-0.5 min-w-0">
-                            <span className="text-xs text-slate-400 truncate">
-                              {stat.employee.designation || "No title"}
-                            </span>
-
-                            <span className="w-1 h-1 rounded-full bg-slate-300 shrink-0"></span>
-
-                            <span className="text-[10px] font-medium bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded whitespace-nowrap">
-                              {stat.employee.employee_type || "Full-time"}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-2 py-3 text-center font-mono text-sm font-semibold text-slate-700">
-                      {stat.approvedLeaveDays}d
-                      {stat.pendingLeaveDays > 0 && (
-                        <span
-                          className="ml-1 text-[10px] font-normal text-amber-500"
-                          title="Pending approval"
-                        >
-                          (+{stat.pendingLeaveDays}d)
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-2 py-3 text-center font-mono text-sm text-slate-600">
-                      {stat.approvedWfhCount}d
-                      {stat.pendingWfhCount > 0 && (
-                        <span
-                          className="ml-1 text-[10px] text-amber-500"
-                          title="Pending approval"
-                        >
-                          (+{stat.pendingWfhCount}d)
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-2 py-3 text-center">
-                      <span
-                        className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium border ${stat.ratingColor}`}
-                      >
-                        <span
-                          className={`w-1.5 h-1.5 rounded-full ${stat.ratingDot}`}
-                        ></span>
-
-                        {stat.rating}
-                      </span>
-                    </td>
-                    <td className="px-2 py-3 text-center">
-                      <div className="flex flex-col items-center gap-1">
-                        <span
-                          className={`text-base font-extrabold ${stat.reliabilityScore >= 90
-                            ? "text-emerald-600"
-                            : stat.reliabilityScore >= 75
-                              ? "text-indigo-600"
-                              : stat.reliabilityScore >= 50
-                                ? "text-amber-500"
-                                : "text-red-500"
-                            }`}
-                        >
-                          {stat.reliabilityScore}%
-                        </span>
-
-                        {stat.flaggedCount > 0 && (
-                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[9px] font-bold bg-orange-100 text-orange-700 border border-orange-200">
-                            <AlertTriangle className="w-2 h-2 shrink-0" />
-                            {stat.flaggedCount}
-                          </span>
-                        )}
-                      </div>
-                    </td>
-                    <td className="px-2 py-3 text-center">
-                      <div className="flex items-center justify-center gap-1">
-                        <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-semibold font-mono bg-blue-50 text-blue-700 border border-blue-200">
-                          PL {stat.typeBreakdown.paid || 0}d
-                        </span>
-
-                        <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-semibold font-mono bg-emerald-50 text-emerald-700 border border-emerald-200">
-                          SL {stat.typeBreakdown.casual_sick || 0}d
-                        </span>
-
-                        <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-semibold font-mono bg-amber-50 text-amber-700 border border-amber-200">
-                          FL {stat.typeBreakdown.floater || 0}d
-                        </span>
-                      </div>
-                    </td>
-                    <td className="px-2 py-3 text-center">
-                      <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-indigo-600 group-hover:translate-x-0.5 transition-all" />
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        {totalPages > 1 && (
-          <div className="flex items-center justify-between px-4 py-3 border-t border-slate-100 bg-slate-50/50">
-            <p className="text-[13px] text-slate-500">
-              Showing {paginatedStats.length === 0 ? 0 : (currentPage - 1) * PAGE_SIZE + 1}–
-              {Math.min(currentPage * PAGE_SIZE, sortedAndFilteredStats.length)} of {sortedAndFilteredStats.length} items
-            </p>
-            <div className="flex items-center gap-1">
-              <button
-                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                disabled={currentPage === 1}
-                className="h-8 px-2.5 text-[13px] rounded-md border border-slate-200 text-slate-600 hover:bg-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-              >
-                Previous
-              </button>
-              {Array.from({ length: totalPages }, (_, i) => i + 1)
-                .filter(
-                  (p) =>
-                    p === 1 || p === totalPages || Math.abs(p - currentPage) <= 1,
-                )
-                .reduce((acc, p, idx, arr) => {
-                  if (idx > 0 && p - arr[idx - 1] > 1) acc.push("...");
-                  acc.push(p);
-                  return acc;
-                }, [])
-                .map((p, idx) =>
-                  p === "..." ? (
-                    <span
-                      key={`ellipsis-${idx}`}
-                      className="px-1.5 text-slate-400 text-[13px]"
-                    >
-                      ...
-                    </span>
-                  ) : (
-                    <button
-                      key={`page-${p}`}
-                      onClick={() => setCurrentPage(p)}
-                      className={`h-8 min-w-[32px] px-1 text-[13px] rounded-md transition-colors ${currentPage === p
-                        ? "bg-indigo-600 text-white font-medium shadow-sm border border-transparent"
-                        : "text-slate-600 border border-transparent hover:bg-slate-100"
-                        }`}
-                    >
-                      {p}
-                    </button>
-                  ),
-                )}
-              <button
-                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                disabled={currentPage === totalPages}
-                className="h-8 px-2.5 text-[13px] rounded-md border border-slate-200 text-slate-600 hover:bg-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-              >
-                Next
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Selected Employee Detailed Drawer */}
-      {selectedEmployeeStats &&
-        (() => {
-          const {
-            employee,
-            approvedLeaveDays,
-            approvedWfhCount,
-            reliabilityScore,
-            rating,
-            ratingColor,
-            ratingDot,
-            typeBreakdown,
-            allEmpLeaves,
-            allEmpWfh,
-            performanceAdvice,
-          } = selectedEmployeeStats;
-
-          // Group leaves/wfh logs to match the selected month if not 'all'
-          const leaveList = allEmpLeaves
-            .filter((l) => {
-              if (!l.start_date || !l.end_date) return false;
-              if (selectedMonth === "all") return true;
-              if (!monthBoundary) return true;
-              const { startDate: mStart, endDate: mEnd } = monthBoundary;
-              return l.start_date <= mEnd && l.end_date >= mStart;
-            })
-            .sort((a, b) => b.start_date.localeCompare(a.start_date));
-
-          const wfhList = allEmpWfh
-            .filter((w) => {
-              if (selectedMonth === "all") return true;
-              if (!monthBoundary) return true;
-              const { startDate: mStart, endDate: mEnd } = monthBoundary;
-              return w.wfh_date >= mStart && w.wfh_date <= mEnd;
-            })
-            .sort((a, b) => b.wfh_date.localeCompare(a.wfh_date));
-
-          return (
-            <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex justify-end">
-              {/* Drawer Backdrop Overlay Click Handler */}
-              <div
-                className="absolute inset-0"
-                onClick={() => setSelectedEmployeeId(null)}
-              ></div>
-
-              {/* Drawer Content */}
-              <div className="relative w-full max-w-2xl bg-white h-full shadow-2xl flex flex-col z-10 animate-in slide-in-from-right duration-250">
-                {/* Drawer Header */}
-                <div className="px-6 py-5 border-b border-slate-100 flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <UserAvatar
-                      src={employee.avatar_url}
-                      name={formatDisplayName(employee.name)}
-                      className="w-12 h-12 text-[16px] flex-shrink-0"
-                    />
-                    <div>
-                      <h3 className="font-bold text-slate-800 text-lg leading-snug">
-                        {formatDisplayName(employee.name)}
-                      </h3>
-                      <p className="text-xs text-slate-400">
-                        {employee.designation || "No title"} &bull;{" "}
-                        {employee.employee_type || "Full-time"}
-                      </p>
-                    </div>
-                  </div>
-                  <button
-                    onClick={() => setSelectedEmployeeId(null)}
-                    className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-50 rounded-xl transition-all"
-                  >
-                    <X className="w-5 h-5" />
-                  </button>
-                </div>
-
-                {/* Drawer Body Scrollable */}
-                <div className="flex-1 overflow-y-auto p-6 space-y-6">
-                  {/* Reliability Score Banner */}
-                  <div className="bg-gradient-to-r from-indigo-50 to-slate-50 border border-indigo-100/60 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div className="space-y-1 bg-transparent">
-                      <p className="text-xs font-semibold text-indigo-500 uppercase tracking-wider">
-                        Attendance Profile & Performance Impact
-                      </p>
-                      <p className="text-sm font-semibold text-slate-800 leading-snug">
-                        {rating} Reliability (
-                        {selectedMonth === "all"
-                          ? "All Time"
-                          : format(
-                            parseISO(`${selectedMonth}-01`),
-                            "MMMM yyyy",
-                          )}
-                        )
-                      </p>
-                      <p className="text-xs text-slate-500 mt-1">
-                        {performanceAdvice}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-3 bg-white border border-slate-100 shadow-sm rounded-xl px-4 py-2 self-start sm:self-auto shrink-0">
-                      <span
-                        className={`text-2xl font-black ${reliabilityScore >= 90
-                          ? "text-emerald-500"
-                          : reliabilityScore >= 75
-                            ? "text-indigo-500"
-                            : reliabilityScore >= 50
-                              ? "text-amber-500"
-                              : "text-red-500"
-                          }`}
-                      >
-                        {reliabilityScore}%
-                      </span>
-                      <div className="text-left leading-none bg-transparent">
-                        <span className="text-[10px] text-slate-400 font-bold uppercase block">
-                          Presence
-                        </span>
-                        <span className="text-[10px] text-slate-400 font-bold uppercase block">
-                          Score
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* General Performance Insights Grid */}
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="border border-slate-100 rounded-xl p-4 bg-white shadow-sm">
-                      <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">
-                        Leave Days Taken
-                      </p>
-                      <p className="text-3xl font-extrabold text-slate-800 mt-2 font-mono">
-                        {approvedLeaveDays} Days
-                      </p>
-                      <div className="mt-3 flex items-center justify-between text-xs text-slate-500 border-t border-slate-50 pt-2.5">
-                        <span>Paid: {typeBreakdown.paid || 0}d</span>
-                        <span>Casual: {typeBreakdown.casual_sick || 0}d</span>
-                        <span>Float: {typeBreakdown.floater || 0}d</span>
-                      </div>
-                    </div>
-                    <div className="border border-slate-100 rounded-xl p-4 bg-white shadow-sm">
-                      <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">
-                        Work From Home (WFH)
-                      </p>
-                      <p className="text-3xl font-extrabold text-slate-800 mt-2 font-mono">
-                        {approvedWfhCount} Days
-                      </p>
-                      <p className="text-xs text-slate-400 mt-3 border-t border-slate-50 pt-2.5">
-                        Approved requests: {wfhList.length}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Leave Category Distribution Bar Chart */}
-                  <div className="space-y-3 bg-transparent">
-                    <h4 className="font-bold text-slate-800 text-sm">
-                      Leave Category Distribution (
-                      {selectedMonth === "all" ? "All Time" : "This Month"})
-                    </h4>
-                    <div className="border border-slate-100 rounded-xl p-4 space-y-4 bg-white">
-                      {["paid", "casual_sick", "floater"].map((type) => {
-                        const count = typeBreakdown[type] || 0;
-                        const isEmpIntern =
-                          employee.employee_type &&
-                          isIntern(employee.employee_type);
-                        const maxDays =
-                          selectedMonth === "all"
-                            ? type === "paid"
-                              ? 12
-                              : type === "casual_sick"
-                                ? isEmpIntern
-                                  ? 0
-                                  : 6
-                                : type === "floater"
-                                  ? isEmpIntern
-                                    ? 0
-                                    : 2
-                                  : 0
-                            : type === "paid"
-                              ? isEmpIntern
-                                ? 1
-                                : 2
-                              : type === "casual_sick"
-                                ? isEmpIntern
-                                  ? 0
-                                  : 6
-                                : type === "floater"
-                                  ? isEmpIntern
-                                    ? 0
-                                    : 2
-                                  : 0;
-
-                        const percentage =
-                          maxDays > 0
-                            ? Math.min(100, (count / maxDays) * 100)
-                            : 0;
-                        return (
-                          <div key={type} className="space-y-1.5">
-                            <div className="flex items-center justify-between text-xs font-medium text-slate-600">
-                              <span>{getLeaveTypeLabel(type)}</span>
-                              <span className="font-mono">
-                                {count} / {maxDays} Days{" "}
-                                {maxDays === 0 &&
-                                  count > 0 &&
-                                  "(Exceeded / Unpaid)"}
-                              </span>
-                            </div>
-                            <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
-                              <div
-                                style={{ width: `${percentage}%` }}
-                                className={`h-full rounded-full transition-all duration-550 ${type === "paid"
-                                  ? "bg-indigo-600"
-                                  : type === "casual_sick"
-                                    ? "bg-emerald-600"
-                                    : "bg-amber-500"
-                                  }`}
-                              />
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* Leave Log History */}
-                  <div className="space-y-3 bg-transparent">
-                    <h4 className="font-bold text-slate-800 text-sm flex items-center gap-1.5">
-                      <FileText className="w-4 h-4 text-slate-400 font-bold" />
-                      Approved/Pending Leaves (
-                      {selectedMonth === "all" ? "All Time" : "This Month"})
-                    </h4>
-                    <div className="border border-slate-100 rounded-xl overflow-hidden shadow-sm bg-white">
-                      {leaveList.length === 0 ? (
-                        <p className="p-8 text-center text-sm text-slate-400">
-                          No leaves logged in this period.
-                        </p>
-                      ) : (
-                        <div className="divide-y divide-slate-100">
-                          {leaveList.map((leave) => {
-                            // calculate overlap working days for displaying in log row
-                            let days = 0;
-                            if (selectedMonth === "all") {
-                              days = getWorkingDayCount(
-                                leave.start_date,
-                                leave.end_date,
-                                leave.is_half_day,
-                              );
-                            } else if (monthBoundary) {
-                              const { startDate: mStart, endDate: mEnd } =
-                                monthBoundary;
-                              const overlapStart =
-                                leave.start_date < mStart
-                                  ? mStart
-                                  : leave.start_date;
-                              const overlapEnd =
-                                leave.end_date > mEnd ? mEnd : leave.end_date;
-                              days = getWorkingDayCount(
-                                overlapStart,
-                                overlapEnd,
-                                leave.is_half_day,
-                              );
-                            }
-
-                            return (
-                              <div
-                                key={leave.leave_id}
-                                className="p-4 hover:bg-slate-50/50 transition-colors flex items-center justify-between gap-4"
-                              >
-                                <div>
-                                  <div className="flex items-center gap-2">
-                                    <span className="font-semibold text-slate-800 text-sm">
-                                      {leave.is_half_day ? (
-                                        <span>
-                                          {format(
-                                            parseISO(leave.start_date),
-                                            "MMM dd, yyyy",
-                                          )}{" "}
-                                          (
-                                          {leave.half_day_slot === "first_half"
-                                            ? "First Half"
-                                            : "Second Half"}
-                                          )
-                                        </span>
-                                      ) : (
-                                        <span>
-                                          {format(
-                                            parseISO(leave.start_date),
-                                            "MMM dd",
-                                          )}{" "}
-                                          &mdash;{" "}
-                                          {format(
-                                            parseISO(leave.end_date),
-                                            "MMM dd, yyyy",
-                                          )}
-                                        </span>
-                                      )}
-                                    </span>
-                                    <span className="text-slate-300 font-normal text-xs">
-                                      &bull;
-                                    </span>
-                                    <span className="text-xs text-indigo-600 font-medium">
-                                      {getLeaveTypeLabel(leave.leave_type)}
-                                    </span>
-                                  </div>
-                                  {leave.reason && (
-                                    <p className="text-xs text-slate-500 mt-1 italic">
-                                      &ldquo;{leave.reason}&rdquo;
-                                    </p>
-                                  )}
-                                </div>
-                                <div className="flex items-center gap-3 shrink-0">
-                                  <span className="font-mono font-semibold text-sm text-slate-700 bg-slate-100 rounded px-2 py-0.5">
-                                    {days}d{" "}
-                                    {selectedMonth !== "all" &&
-                                      `(of ${getWorkingDayCount(leave.start_date, leave.end_date, leave.is_half_day)}d)`}
-                                  </span>
-                                  {leave.status === "approved" ? (
-                                    <CheckCircle className="w-4 h-4 text-emerald-500" />
-                                  ) : leave.status === "pending" ? (
-                                    <Clock className="w-4 h-4 text-amber-500" />
-                                  ) : (
-                                    <X className="w-4 h-4 text-red-400" />
-                                  )}
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* WFH Log History */}
-                  <div className="space-y-3 bg-transparent">
-                    <h4 className="font-bold text-slate-800 text-sm flex items-center gap-1.5">
-                      <Home className="w-4 h-4 text-slate-400" />
-                      WFH Request Log (
-                      {selectedMonth === "all" ? "All Time" : "This Month"})
-                    </h4>
-                    <div className="border border-slate-100 rounded-xl overflow-hidden shadow-sm bg-white">
-                      {wfhList.length === 0 ? (
-                        <p className="p-8 text-center text-sm text-slate-400">
-                          No WFH requests logged in this period.
-                        </p>
-                      ) : (
-                        <div className="divide-y divide-slate-100">
-                          {wfhList.map((wfh) => (
-                            <div
-                              key={wfh.id}
-                              className="p-4 hover:bg-slate-50/50 transition-colors flex items-center justify-between gap-4"
-                            >
-                              <div>
-                                <p className="font-semibold text-slate-800 text-sm">
-                                  {format(
-                                    new Date(wfh.wfh_date + "T00:00:00"),
-                                    "MMM d, yyyy",
-                                  )}
-                                </p>
-                                {wfh.reason && (
-                                  <p className="text-xs text-slate-500 mt-1 italic">
-                                    &ldquo;{wfh.reason}&rdquo;
-                                  </p>
-                                )}
-                              </div>
-                              <div className="shrink-0">
-                                {wfh.status === "approved" ? (
-                                  <span className="text-xs font-semibold text-emerald-600 bg-emerald-50 border border-emerald-100 rounded px-2 py-0.5">
-                                    Approved
-                                  </span>
-                                ) : wfh.status === "pending" ? (
-                                  <span className="text-xs font-semibold text-amber-600 bg-amber-50 border border-amber-100 rounded px-2 py-0.5">
-                                    Pending
-                                  </span>
-                                ) : (
-                                  <span className="text-xs font-semibold text-red-600 bg-red-50 border border-red-100 rounded px-2 py-0.5">
-                                    Rejected
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  </div>
+      <Table
+        variant="dashboard"
+        title="Employee presence and reliability"
+        rowHeight="h-[50px]"
+        minWidth={992}
+        className="overflow-hidden"
+        loading={loading}
+        skeletonRows={PAGE_SIZE}
+        data={sortedAndFilteredStats}
+        getRowId={(s) => s.employee.id}
+        currentPage={currentPage}
+        pageSize={PAGE_SIZE}
+        onPageChange={setCurrentPage}
+        onRowClick={(s) => setSelectedEmployeeId(s.employee.id)}
+        emptyState={{ title: "No employees found", description: "Try a different search or choose All roles." }}
+        columns={[
+          {
+            key: "employee",
+            label: sortable("name", "Employee"),
+            width: "w-[26%]",
+            render: (e) => (
+              <div className="flex min-w-0 items-center gap-2.5">
+                <UserAvatar src={e.avatar_url} name={formatDisplayName(e.name)} size="lg" />
+                <div className="min-w-0 leading-[1.4]">
+                  <p className="truncate text-[13px] font-semibold">{formatDisplayName(e.name)}</p>
+                  <p className="truncate text-[11.5px] text-muted">{roleLine(e)}</p>
                 </div>
               </div>
-            </div>
-          );
-        })()}
+            ),
+          },
+          ...[
+            ["leaves", "Leaves", "approvedLeaveDays", "pendingLeaveDays"],
+            ["wfh", "WFH", "approvedWfhCount", "pendingWfhCount"],
+          ].map(([field, label, taken, waiting]) => ({
+            key: taken,
+            label: sortable(field, label),
+            width: "w-[9%]",
+            render: (value, s) => (
+              <div className="leading-[1.35]">
+                {days(value)}
+                {s[waiting] > 0 && <p className="text-[11px] text-[#8A5300]">{plain(s[waiting])} pending</p>}
+              </div>
+            ),
+          })),
+          {
+            key: "rating",
+            label: "Status",
+            width: "w-[13%]",
+            render: (value, s) => (
+              <Badge tone={scoreTone(s.reliabilityScore).tone} className="!px-[11px] !text-[12px]">
+                {value}
+              </Badge>
+            ),
+          },
+          {
+            key: "reliabilityScore",
+            label: sortable("reliability", "Reliability"),
+            width: "w-[16%]",
+            render: (score, s) => {
+              const look = scoreTone(score);
+              return (
+                <div className="flex items-center gap-[9px]">
+                  <strong className={`w-[38px] text-[13px] font-bold ${look.text}`}>{score}%</strong>
+                  <div aria-hidden="true" className="h-1.5 w-[88px] rounded-full bg-surface-track">
+                    <div className="h-full rounded-full" style={{ width: `${score}%`, background: look.bar }} />
+                  </div>
+                  {s.flaggedCount > 0 && (
+                    <span
+                      title={`${s.flaggedCount} over the limit`}
+                      className="flex items-center gap-[3px] text-[11.5px] font-semibold text-[#B26A00]"
+                    >
+                      <AlertCircle className="h-[13px] w-[13px]" strokeWidth={2} aria-label="Over the limit:" />
+                      {s.flaggedCount}
+                    </span>
+                  )}
+                </div>
+              );
+            },
+          },
+          { key: "typeBreakdown", label: "Breakdown in days", width: "w-[21%]", render: (types) => <Breakdown types={types} /> },
+          {
+            key: "actions",
+            label: "Actions",
+            width: "w-[78px]",
+            render: (_, s) => (
+              <IconButton
+                icon={ChevronRight}
+                variant="brand"
+                label={`Open ${formatDisplayName(s.employee.name)}`}
+                title="Open details"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSelectedEmployeeId(s.employee.id);
+                }}
+              />
+            ),
+          },
+        ]}
+      />
+
+      {selectedEmployeeStats && (
+        <EmployeeDetails
+          stats={selectedEmployeeStats}
+          month={selectedMonth}
+          boundary={monthBoundary}
+          periodLabel={periodLabel}
+          onClose={() => setSelectedEmployeeId(null)}
+        />
+      )}
     </div>
+  );
+};
+
+/** Days allowed per leave type, for the bars in the details drawer. */
+const allowance = (type, isAllTime, intern) => {
+  if (type === "paid") return isAllTime ? 12 : intern ? 1 : 2;
+  if (intern) return 0;
+  return type === "casual_sick" ? 6 : 2;
+};
+
+const EmployeeDetails = ({ stats, month, boundary, periodLabel, onClose }) => {
+  const { employee, reliabilityScore: score, rating, typeBreakdown, performanceAdvice } = stats;
+  const look = scoreTone(score);
+  const isAllTime = month === "all";
+  const intern = isIntern(employee.employee_type);
+
+  const leaveList = stats.allEmpLeaves
+    .filter((l) => l.start_date && l.end_date)
+    .filter((l) => isAllTime || !boundary || (l.start_date <= boundary.endDate && l.end_date >= boundary.startDate))
+    .sort((a, b) => b.start_date.localeCompare(a.start_date));
+  const wfhList = stats.allEmpWfh
+    .filter((w) => isAllTime || !boundary || (w.wfh_date >= boundary.startDate && w.wfh_date <= boundary.endDate))
+    .sort((a, b) => b.wfh_date.localeCompare(a.wfh_date));
+
+  // Working days that fall inside the chosen month, and in the whole leave.
+  const leaveDays = (l) => {
+    const whole = getWorkingDayCount(l.start_date, l.end_date, l.is_half_day);
+    if (isAllTime || !boundary) return days(whole);
+    const start = l.start_date < boundary.startDate ? boundary.startDate : l.start_date;
+    const end = l.end_date > boundary.endDate ? boundary.endDate : l.end_date;
+    const inside = getWorkingDayCount(start, end, l.is_half_day);
+    return inside === whole ? days(whole) : `${plain(inside)} of ${days(whole)}`;
+  };
+
+  return (
+    <Drawer
+      isOpen
+      onClose={onClose}
+      width={640}
+      title={
+        <span className="flex items-center gap-2.5">
+          <UserAvatar src={employee.avatar_url} name={formatDisplayName(employee.name)} size="lg" />
+          <span className="leading-[1.35]">
+            <span className="block text-[15px] font-bold">{formatDisplayName(employee.name)}</span>
+            <span className="block text-[12px] font-normal text-muted">
+              {roleLine(employee)}, {periodLabel}
+            </span>
+          </span>
+        </span>
+      }
+    >
+      <div className="space-y-3.5">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[13px] border border-line bg-white p-4">
+          <strong className={`text-[30px] font-bold leading-none tracking-[-0.02em] ${look.text}`}>{score}%</strong>
+          <div className="min-w-[200px] flex-1">
+            <Badge tone={look.tone}>{rating}</Badge>
+            <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted">{performanceAdvice}</p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+          <div className="rounded-[13px] border border-line bg-white p-4">
+            <p className="text-[12.5px] text-muted">Leave taken</p>
+            <p className="mb-2.5 mt-0.5 text-[20px] font-bold text-ink">{days(stats.approvedLeaveDays)}</p>
+            <Breakdown types={typeBreakdown} />
+          </div>
+          <div className="rounded-[13px] border border-line bg-white p-4">
+            <p className="text-[12.5px] text-muted">Work from home</p>
+            <p className="mb-2.5 mt-0.5 text-[20px] font-bold text-ink">{days(stats.approvedWfhCount)}</p>
+            <p className="text-[12px] text-muted">
+              {stats.pendingWfhCount > 0 ? `${stats.pendingWfhCount} waiting for approval` : "Nothing waiting for approval"}
+            </p>
+          </div>
+        </div>
+
+        <Panel title="Leave used against the limit">
+          <div className="space-y-3 p-4">
+            {["paid", "casual_sick", "floater"].map((type) => {
+              const used = typeBreakdown[type] || 0;
+              const limit = allowance(type, isAllTime, intern);
+              const over = used > limit;
+              return (
+                <div key={type}>
+                  <div className="mb-1 flex justify-between text-[12px]">
+                    <span className="font-semibold text-ink">{getLeaveTypeLabel(type)}</span>
+                    <span className={over ? "font-semibold text-[#A3142D]" : "text-muted"}>
+                      {plain(used)} of {days(limit)}
+                      {over ? ", over the limit" : ""}
+                    </span>
+                  </div>
+                  <div className="h-1.5 rounded-full bg-surface-track">
+                    <div
+                      className="h-full rounded-full"
+                      style={{
+                        width: `${limit > 0 ? Math.min(100, (used / limit) * 100) : used > 0 ? 100 : 0}%`,
+                        background: over ? "#D12F49" : { paid: "#3442D9", casual_sick: "#0B7D62", floater: "#6D45DB" }[type],
+                      }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </Panel>
+
+        <Panel title="Leave requests" count={leaveList.length}>
+          {leaveList.length === 0 && <p className="p-5 text-center text-[12.5px] text-muted">No leave in this period</p>}
+          {leaveList.map((l) => (
+            <div key={l.leave_id} className="flex items-center gap-3 border-b border-line-faint px-4 py-[10px] last:border-b-0">
+              <div className="min-w-0 flex-1">
+                <p className="flex flex-wrap items-center gap-2 text-[12.5px] font-semibold text-ink">
+                  {l.start_date === l.end_date ? longDate(l.start_date) : dateSpan(l.start_date, l.end_date)}
+                  <LeaveTypeTag type={l.leave_type} />
+                  <span className="font-normal text-muted">
+                    {leaveDays(l)}
+                    {l.is_half_day ? `, ${l.half_day_slot === "first_half" ? "1st" : "2nd"} half` : ""}
+                  </span>
+                </p>
+                {l.reason && <p className="mt-0.5 break-words text-[12px] text-muted">{l.reason}</p>}
+              </div>
+              {LEAVE_STATUS_TEXT[l.status] || LEAVE_STATUS_TEXT.pending}
+            </div>
+          ))}
+        </Panel>
+
+        <Panel title="Work from home requests" count={wfhList.length}>
+          {wfhList.length === 0 && <p className="p-5 text-center text-[12.5px] text-muted">No work from home in this period</p>}
+          {wfhList.map((w) => (
+            <div key={w.id} className="flex items-center gap-3 border-b border-line-faint px-4 py-[10px] last:border-b-0">
+              <div className="min-w-0 flex-1">
+                <p className="text-[12.5px] font-semibold text-ink">{longDate(w.wfh_date)}</p>
+                {w.reason && <p className="mt-0.5 break-words text-[12px] text-muted">{w.reason}</p>}
+              </div>
+              {LEAVE_STATUS_TEXT[w.status] || LEAVE_STATUS_TEXT.pending}
+            </div>
+          ))}
+        </Panel>
+      </div>
+    </Drawer>
   );
 };
 

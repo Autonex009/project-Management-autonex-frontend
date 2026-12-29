@@ -4,9 +4,10 @@ import { useState, useEffect, useRef } from "react";
 import NotificationBell from "../components/NotificationBell";
 import PortalSwitcher from "../components/PortalSwitcher";
 import Breadcrumbs from "../components/ui/Breadcrumbs";
+import Logo from "../components/ui/Logo";
 import ChatWidget from "../components/chat/ChatWidget";
-import { useQuery } from "@tanstack/react-query";
 import { checkinApi } from "../services/api";
+import { todayCheckinKey, useTodayCheckin } from "../hooks/useTodayCheckin";
 import useCheckinStore from "../store/useCheckinStore";
 import { CalendarCheck, LogOut, CheckCircle2 } from "lucide-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -14,9 +15,7 @@ import toast from "react-hot-toast";
 import Button from "../components/ui/Button";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
 
-const MIN_WIDTH = 200;
 const MAX_WIDTH = 400;
-const DEFAULT_WIDTH = MIN_WIDTH;
 
 /**
  * Shared admin / employee shell.
@@ -32,22 +31,21 @@ export default function AppShellLayout({
   filterDashboardCrumb = false, // Admin filters /admin/dashboard out of items
   normalizeLightMode = false,   // Admin only today
   chatRole,                     // "admin" | undefined (Employee has no role prop today)
-  outerBgClass = "bg-gray-200/50", // Admin: bg-gray-200/50, Employee: bg-[#f4f5f7]
-  contentWrapperClass = "max-w-[1600px] mx-auto space-y-5", // Admin vs Employee differ
+  outerBgClass = "bg-canvas",
+  contentWrapperClass = "w-full space-y-5",
+  sidebarWidth = 212,           // starting width, and the narrowest it can be dragged
 }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [peek, setPeek] = useState(false);
-  const [width, setWidth] = useState(DEFAULT_WIDTH);
-  const widthRef = useRef(DEFAULT_WIDTH);
+  const [width, setWidth] = useState(sidebarWidth);
+  const widthRef = useRef(sidebarWidth);
 
   const openCheckin = useCheckinStore(state => state.open);
 
-  const { data: checkinStatus } = useQuery({
-    queryKey: ["checkin-today"],
-    queryFn: () => checkinApi.getToday(),
+  const { data: checkinStatus } = useTodayCheckin(
     // only check if user is an employee
-    enabled: (() => {
+    (() => {
       try {
         const u = JSON.parse(localStorage.getItem("user") || "{}");
         return Boolean(u?.employee_id) && !u?.must_change_password;
@@ -55,8 +53,7 @@ export default function AppShellLayout({
         return false;
       }
     })(),
-    staleTime: 60000, // 1 minute
-  });
+  );
 
   const queryClient = useQueryClient();
   const [showCheckoutConfirm, setShowCheckoutConfirm] = useState(false);
@@ -70,7 +67,7 @@ export default function AppShellLayout({
       });
       setShowCheckoutConfirm(false);
       // Zero-Network Cache Surgery: patch client RAM cache immediately
-      queryClient.setQueryData(["checkin-today"], (old) => {
+      queryClient.setQueryData(todayCheckinKey(), (old) => {
         if (!old) return old;
         return {
           ...old,
@@ -112,14 +109,14 @@ export default function AppShellLayout({
       10,
     );
     if (!Number.isNaN(savedWidth) && savedWidth !== 256) {
-      const clamped = Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, savedWidth));
+      const clamped = Math.min(MAX_WIDTH, Math.max(sidebarWidth, savedWidth));
       widthRef.current = clamped;
       setWidth(clamped);
     } else {
-      widthRef.current = DEFAULT_WIDTH;
-      setWidth(DEFAULT_WIDTH);
+      widthRef.current = sidebarWidth;
+      setWidth(sidebarWidth);
     }
-  }, [storageKeyPrefix]);
+  }, [storageKeyPrefix, sidebarWidth]);
 
   useEffect(() => {
     if (normalizeLightMode) {
@@ -145,7 +142,7 @@ export default function AppShellLayout({
     const onMove = (ev) => {
       const dx = ev.clientX - startX;
       if (Math.abs(dx) > 3) moved = true;
-      const w = Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, startW + dx));
+      const w = Math.min(MAX_WIDTH, Math.max(sidebarWidth, startW + dx));
       widthRef.current = w;
       setWidth(w);
     };
@@ -188,7 +185,7 @@ export default function AppShellLayout({
     : breadcrumbTrail;
 
   return (
-    <div className={`h-screen flex font-sans overflow-hidden ${outerBgClass} text-slate-900 `}>
+    <div className={`h-screen flex font-sans overflow-hidden ${outerBgClass} text-ink`}>
       {!collapsed && (
         <div className="hidden lg:block shrink-0" style={{ width }}>
           <SidebarComponent {...mergedSidebarProps} />
@@ -203,7 +200,7 @@ export default function AppShellLayout({
       )}
       {collapsed && peek && (
         <div
-          className="hidden lg:block fixed left-2 top-2 bottom-2 z-50 rounded-xl overflow-hidden border border-slate-200 shadow-2xl bg-[#f4f5f7] "
+          className="hidden lg:block fixed left-2 top-2 bottom-2 z-50 rounded-[14px] overflow-hidden border border-line shadow-dialog bg-canvas animate-fade-in"
           style={{ width }}
           onMouseLeave={() => setPeek(false)}
         >
@@ -212,7 +209,7 @@ export default function AppShellLayout({
       )}
 
       <div
-        className={`lg:hidden fixed inset-y-0 left-0 z-50 w-64 bg-[#f4f5f7] transition-transform duration-300 ease-in-out ${
+        className={`lg:hidden fixed inset-y-0 left-0 z-50 w-[218px] bg-canvas transition-transform duration-300 ease-in-out ${
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
@@ -220,57 +217,53 @@ export default function AppShellLayout({
       </div>
       {sidebarOpen && (
         <div
-          className="lg:hidden fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-sm"
+          className="lg:hidden fixed inset-0 z-40 bg-[rgba(13,18,48,.55)]"
           onClick={() => setSidebarOpen(false)}
         />
       )}
 
-      <div className="relative flex-1 flex flex-col min-w-0 overflow-hidden m-2 rounded-xl border border-slate-200 bg-[#f8fafc] ">
+      <div className="relative flex-1 flex flex-col min-w-0 overflow-hidden m-2 lg:my-2.5 lg:mr-1.5 lg:ml-2.5 rounded-[14px] border border-line bg-page">
         {!collapsed && (
           <div
             onMouseDown={startResize}
             title="Drag to resize · Click to collapse"
-            className="hidden lg:block absolute left-0 inset-y-0 w-2 cursor-col-resize z-30 border-l-2 border-transparent hover:border-blue-500/70 transition-colors duration-150"
+            className="hidden lg:block absolute left-0 inset-y-0 w-2 cursor-col-resize z-30 border-l-2 border-transparent hover:border-brand/70 transition-colors duration-150"
           />
         )}
 
-        <header className="h-12 shrink-0 flex items-center justify-between px-4 sm:px-5 border-b border-slate-200/70 ">
-          <div className="flex items-center gap-2 min-w-0">
+        <header className="shrink-0 flex items-center justify-between gap-2.5 px-4 py-1.5 sm:px-[18px] border-b border-line">
+          <div className="flex items-center gap-2 sm:gap-[9px] min-w-0">
             <button
               onClick={() => setSidebarOpen(!sidebarOpen)}
-              className="p-1.5 -ml-1 text-slate-500 hover:bg-slate-100 rounded-md lg:hidden "
+              aria-label="Open menu"
+              className="grid h-[29px] w-[29px] shrink-0 place-items-center rounded-control-sm text-muted hover:bg-surface-head hover:text-ink lg:hidden"
             >
               <Menu className="w-5 h-5" />
             </button>
             <button
               onClick={toggleCollapsed}
               title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-              className="hidden lg:flex p-1.5 -ml-1 text-slate-500 hover:bg-slate-100 rounded-md transition-colors"
+              aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              className="hidden h-[29px] w-[29px] shrink-0 place-items-center rounded-control-sm text-muted transition-colors hover:bg-surface-head hover:text-ink lg:grid"
             >
-              <PanelLeft className="w-4 h-4" />
+              <PanelLeft className="w-5 h-5" />
             </button>
             <Breadcrumbs
               items={breadcrumbItems}
               homeHref={homeHref}
               homeLabel={homeLabel}
-              homeIcon={
-                <img
-                  src="/favicon.png"
-                  alt=""
-                  className="h-[18px] w-[18px] rounded-[5px] border border-slate-200 bg-white p-0.5"
-                />
-              }
+              homeIcon={<Logo size={16} />}
             />
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
             {checkinStatus && !checkinStatus.already_checked_in && (
               <button
                 onClick={openCheckin}
-                className="flex items-center gap-1.5 text-xs font-medium text-amber-700 bg-amber-50 px-2.5 py-1.5 rounded-lg border border-amber-200 hover:bg-amber-100 transition-colors shadow-sm animate-pulse"
+                className="flex h-8 items-center gap-2 whitespace-nowrap rounded-control-sm border border-amber-200 bg-amber-50 px-[11px] text-[12.5px] font-semibold text-[#6B4100] transition-colors hover:bg-amber-100"
                 title="You haven't checked in for today yet"
               >
-                <CalendarCheck className="w-3.5 h-3.5" />
+                <CalendarCheck className="w-[14px] h-[14px]" />
                 <span className="hidden sm:inline">Pending Check-in</span>
               </button>
             )}
@@ -282,18 +275,18 @@ export default function AppShellLayout({
                     size="sm"
                     variant="warning"
                     onClick={() => setShowCheckoutConfirm(true)}
-                    className="!py-1.5 !px-2.5 text-xs font-semibold flex items-center gap-1.5 shadow-sm"
+                    className="!h-8 !rounded-control-sm !px-[11px] !text-[12.5px]"
                     title="Check out from today's weekend/holiday shift"
                   >
-                    <LogOut className="w-3.5 h-3.5" />
+                    <LogOut className="w-[14px] h-[14px]" />
                     <span>Check Out</span>
                   </Button>
                 ) : (
                   <div
-                    className="flex items-center gap-1.5 text-xs font-medium text-emerald-700 bg-emerald-50 px-2.5 py-1.5 rounded-lg border border-emerald-200 shadow-sm"
+                    className="flex h-8 items-center gap-2 whitespace-nowrap rounded-[10px] border border-emerald-200 bg-emerald-100 px-[11px] text-[12.5px] font-semibold text-emerald-800"
                     title={`Checked out at ${formatTime(checkinStatus.checkin.checked_out_at)}`}
                   >
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                    <CheckCircle2 className="w-[14px] h-[14px]" />
                     <span className="hidden sm:inline">
                       Checked Out ({formatDuration(checkinStatus.checkin.checked_in_at, checkinStatus.checkin.checked_out_at)})
                     </span>
@@ -303,23 +296,23 @@ export default function AppShellLayout({
               </>
             )}
             <PortalSwitcher />
-            {/* Ask AI button matching image copy 10.png */}
             <button
               type="button"
               onClick={() => {
                 window.dispatchEvent(new CustomEvent("open-chat-widget"));
               }}
-              className="h-8 flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 shadow-2xs hover:bg-slate-50 transition-colors cursor-pointer"
+              className="flex h-8 cursor-pointer items-center gap-2 whitespace-nowrap rounded-control-sm border border-line bg-white px-2.5 text-[12.5px] font-semibold text-ink transition-colors hover:bg-surface-head sm:px-4"
               title="Ask Autonex AI"
             >
-              <Sparkle className="h-3.5 w-3.5 text-blue-600" />
-              <span className="text-[12px] font-semibold text-slate-800">Ask AI</span>
+              <Sparkle className="h-[14px] w-[14px] text-brand" aria-hidden="true" />
+              <span className="hidden sm:inline">Ask AI</span>
+              <span className="sr-only sm:hidden">Ask AI</span>
             </button>
             <NotificationBell />
           </div>
         </header>
 
-        <main className="flex-1 overflow-auto px-4 pt-3 pb-3 sm:px-6 sm:pt-3 sm:pb-3 relative">
+        <main className="relative flex-1 overflow-auto px-[clamp(12px,1.6vw,24px)] pb-[14px] pt-[12px]">
           <div className={contentWrapperClass}>
             <Outlet />
           </div>

@@ -9,20 +9,19 @@ import { Download, Loader2 } from "lucide-react";
  *   <ExportButton variant="icon" size="sm" onClick={fn} />           // icon only
  *
  * variant: "label" (icon + text) | "icon" (icon only, square)
- * size:    "sm" (32px) | "md" (36px) | "lg" (40px)
+ * size:    "sm" (40px) | "md" (46px) | "lg" (46px, larger label)
  */
 const SIZES = {
-  sm: { box: "h-8 rounded-lg", label: "px-2.5 gap-1.5 text-xs", square: "w-8", icon: "h-3.5 w-3.5" },
-  md: { box: "h-9 rounded-lg", label: "px-3 gap-1.5 text-[13px]", square: "w-9", icon: "h-4 w-4" },
-  lg: { box: "h-10 rounded-[10px]", label: "px-4 gap-2 text-sm", square: "w-10", icon: "h-4 w-4" },
+  sm: { box: "h-10 rounded-control", label: "px-3 gap-2 text-[12.5px]", square: "w-10", icon: "h-[14px] w-[14px]" },
+  md: { box: "h-[37px] rounded-control", label: "px-[12px] gap-2 text-[13px]", square: "w-[37px]", icon: "h-4 w-4" },
+  lg: { box: "h-[37px] rounded-control", label: "px-[14px] gap-2 text-[13.5px]", square: "w-[37px]", icon: "h-4 w-4" },
 };
 
 const BASE =
-  "group inline-flex shrink-0 items-center justify-center border border-emerald-200 bg-emerald-50/70 font-semibold text-emerald-700 shadow-2xs " +
+  "group inline-flex shrink-0 items-center justify-center border border-emerald-200 bg-emerald-100 font-semibold text-emerald-800 " +
   "transition-[color,background-color,border-color,transform] duration-150 ease-out " +
-  "hover:border-emerald-300 hover:bg-emerald-100/80 hover:text-emerald-800 active:scale-[0.98] " +
-  "focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 focus-visible:ring-offset-1 " +
-  "cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-emerald-50/70 disabled:active:scale-100";
+  "hover:bg-[#CDEBDD] active:scale-[0.97] " +
+  "cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-emerald-100 disabled:active:scale-100";
 
 const ExportButton = ({
   variant = "label",
@@ -51,8 +50,8 @@ const ExportButton = ({
     >
       <Icon
         aria-hidden="true"
-        strokeWidth={1.75}
-        className={`${s.icon} shrink-0 text-emerald-600 transition-colors group-hover:text-emerald-700 ${isExporting ? "animate-spin" : ""}`}
+        strokeWidth={2}
+        className={`${s.icon} shrink-0 ${isExporting ? "animate-spin" : ""}`}
       />
       {!iconOnly && <span>{isExporting ? busyLabel : label}</span>}
     </button>

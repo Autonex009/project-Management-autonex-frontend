@@ -1,20 +1,18 @@
-import React, { useState, useEffect, useRef } from "react";
-import { useParams, useNavigate } from "react-router-dom";
-import {
-  ArrowLeft,
-  Award,
-  HelpCircle,
-  FileText,
-  ExternalLink,
-  Check,
-  Circle,
-  CheckCircle,
-  ArrowRight,
-  Video,
-} from "lucide-react";
-import Button from "../../components/ui/Button";
+import { useState, useEffect, useRef } from "react";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { BookOpen, FileText, HelpCircle, Lock } from "lucide-react";
+import EmptyState from "../../components/ui/EmptyState";
 import Spinner from "../../components/ui/LoadingSpinner";
 import Modal from "../../components/ui/Modal";
+import Tabs from "../../components/ui/Tabs";
+import { Glyph, Pill } from "../../components/employee/dashParts";
+import {
+  Blocks,
+  LearnButton,
+  LearnCard,
+  LearnHead,
+  StepDot,
+} from "../../components/employee/learnParts";
 import { onboardingApi } from "../../services/api";
 import toast from "react-hot-toast";
 import YouTube from "react-youtube";
@@ -31,6 +29,7 @@ function getActiveSectionIndex(sections, completedSections) {
 const ModuleView = () => {
   const { moduleId } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [moduleData, setModuleData] = useState(null);
   const [completedSections, setCompletedSections] = useState(new Set());
@@ -73,8 +72,7 @@ const ModuleView = () => {
 
   const user = JSON.parse(localStorage.getItem("user") || "{}");
   const userId = user.id;
-  const role = localStorage.getItem("role") || user.role || "employee";
-  const basePath = role === "pm" ? "/pm/onboarding" : "/employee/onboarding";
+  const basePath = location.pathname.startsWith("/pm") ? "/pm/onboarding" : "/employee/onboarding";
 
   useEffect(() => {
     if (!userId || !moduleId) return;
@@ -112,17 +110,26 @@ const ModuleView = () => {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-[400px] text-slate-500 font-medium">
-        <Spinner size="md" color="emerald" text="Loading module lessons..." />
+      <div className="flex min-h-[400px] items-center justify-center">
+        <Spinner size="md" text="Loading module lessons..." />
       </div>
     );
   }
 
   if (error || !moduleData) {
     return (
-      <div className="bg-red-50 text-red-700 p-6 rounded-2xl border border-red-100 text-center font-medium">
-        {error || "Module not found."}
-      </div>
+      <LearnCard>
+        <EmptyState
+          icon={Lock}
+          tone="red"
+          title={error || "Module not found."}
+          action={
+            <LearnButton kind="plain" icon="back" onClick={() => navigate(basePath)}>
+              Back to onboarding
+            </LearnButton>
+          }
+        />
+      </LearnCard>
     );
   }
 
@@ -156,9 +163,7 @@ const ModuleView = () => {
       sessionStorage.setItem("finishedVideos", JSON.stringify(next));
       return next;
     });
-    toast.success("Video completed! You can now take the quiz.", {
-      icon: "✅",
-    });
+    toast.success("Video completed! You can now take the quiz.");
     if (currentSection?.questions && currentSection.questions.length > 0) {
       setActiveTab("quiz");
     }
@@ -317,490 +322,384 @@ const ModuleView = () => {
       (q) => selectedAnswers[q.id] !== undefined,
     ).length || 0;
 
+  const questions = currentSection?.questions || [];
+  const quizResult = currentSection ? quizSubmitted[currentSection.id] : null;
+  const sectionDone = currentSection ? completedSections.has(currentSection.id) : false;
+  const isLastSection = activeSectionIndex === totalSections - 1;
+  const advanceLabel = isLastSection ? "Finish module" : "Next lesson";
+  // A passed quiz already moved on to the next lesson, so show its study material.
+  const closeScoreModal = () => {
+    setShowScoreModal(false);
+    if (modalData.passed) setActiveTab("content");
+  };
+  const canComplete = !sectionDone && activeTab === "content" && questions.length === 0;
+  const canSubmitQuiz = activeTab === "quiz" && !quizResult && questions.length > 0;
+
   return (
-    <div className="flex flex-col xl:flex-row min-h-[calc(100vh-4rem)] -m-6 lg:-m-8 bg-slate-50">
-      {/* Main content pane */}
-      <div className="flex-1 overflow-y-auto px-6 sm:px-8 py-8 animate-in fade-in duration-500">
-        <header className="mb-8">
-          <div className="flex items-center space-x-2 text-emerald-600 font-medium mb-3">
-            <button
-              onClick={() => navigate(basePath)}
-              className="hover:text-emerald-700 cursor-pointer transition-colors p-1 rounded-lg hover:bg-slate-100 flex items-center"
-            >
-              <ArrowLeft className="w-4 h-4" />
-            </button>
-            <span className="text-xs uppercase tracking-widest font-bold">
-              {moduleData.order ? `Module ${moduleData.order} - ` : ""}
+    <div className="flex flex-col gap-[12.8px]">
+      <LearnCard>
+        <div className="flex flex-wrap items-center gap-[12.8px] px-[14px] py-4 sm:px-[19.2px]">
+          <LearnButton
+            kind="plain"
+            className="w-[35.2px] !px-0"
+            aria-label="Back to onboarding"
+            title="Back to onboarding"
+            onClick={() => navigate(basePath)}
+          >
+            <Glyph name="back" size={16} />
+          </LearnButton>
+          <div className="min-w-0 flex-[1_1_200px] leading-[1.45]">
+            <h2 className="text-[20px] font-bold tracking-[-.03em]">
+              {currentSection ? currentSection.title : moduleData.title}
+            </h2>
+            <span className="text-[12.8px] text-muted">
+              {moduleData.order ? `Module ${moduleData.order}, ` : ""}
               {moduleData.title}
-            </span>
-            <span className="h-px w-6 bg-slate-300"></span>
-            <span className="text-xs uppercase tracking-widest font-bold text-slate-400">
-              Section {activeSectionIndex + 1} of {totalSections}
             </span>
           </div>
           {currentSection && (
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight leading-snug">
-              {currentSection.title}
-            </h1>
+            <Pill tone={sectionDone ? "green" : "brand"} icon={sectionDone ? "check" : undefined}>
+              Lesson {activeSectionIndex + 1} of {totalSections}
+            </Pill>
           )}
-
-          {/* Assessment Link */}
-          {moduleData.assessment_url && (
-            <div className="mt-4 flex flex-col sm:flex-row items-start sm:items-center gap-4 bg-amber-50 border border-amber-100 rounded-2xl p-4 w-full">
-              <Award className="w-8 h-8 text-amber-600 shrink-0 hidden sm:block" />
-              <div className="flex-1">
-                <p className="text-xs font-bold text-amber-800 uppercase tracking-widest">
-                  Assessment Open
-                </p>
-                <p className="text-xs text-amber-700 mt-0.5">
-                  Please take the official certification assessment for this
-                  module.
-                </p>
-              </div>
-              <a
-                href={moduleData.assessment_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full sm:w-auto text-center px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-xl transition-colors shrink-0 mt-2 sm:mt-0"
-              >
-                Start Assessment ↗
-              </a>
+        </div>
+        {moduleData.assessment_url && (
+          <div className="flex flex-wrap items-center gap-x-[12.8px] gap-y-[9.6px] border-t border-[#EBC06A] bg-[#FFFAF0] px-[14px] py-[12.8px] sm:px-[19.2px]">
+            <Glyph name="medal" size={17.6} className="text-[#6B4100]" />
+            <div className="min-w-0 flex-[1_1_200px] text-[12.8px] leading-[1.5]">
+              <strong className="font-bold text-[#6B4100]">The assessment for this module is open</strong>
+              <span className="block text-[12px] text-muted">Take it to get certified. It opens in a new tab.</span>
             </div>
-          )}
-        </header>
+            <a
+              href={moduleData.assessment_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-[35.2px] items-center gap-[6.4px] rounded-[9px] bg-brand px-[14.4px] text-[12px] font-semibold text-white transition-colors hover:bg-brand-dark hover:text-white"
+            >
+              <Glyph name="play" size={13.6} />
+              Start assessment
+            </a>
+          </div>
+        )}
+      </LearnCard>
 
-        {currentSection ? (
-          <>
-            {/* Tabs */}
-            <div className="flex space-x-6 border-b border-slate-200 mb-6">
-              <button
-                onClick={() => setActiveTab("content")}
-                className={`pb-3 text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
-                  activeTab === "content"
-                    ? "border-b-2 border-emerald-500 text-emerald-600 font-bold"
-                    : "text-slate-400 hover:text-slate-600"
-                }`}
-              >
-                Study Material
-              </button>
-              {currentSection.questions &&
-                currentSection.questions.length > 0 && (
-                  <button
-                    onClick={handleQuizTabClick}
-                    className={`flex items-center gap-1.5 pb-3 text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
-                      activeTab === "quiz"
-                        ? "border-b-2 border-emerald-500 text-emerald-600 font-bold"
-                        : "text-slate-400 hover:text-slate-600"
-                    }`}
-                  >
-                    Quiz Check <HelpCircle className="w-3.5 h-3.5" />
-                  </button>
-                )}
-            </div>
+      <div className="flex flex-wrap items-start gap-[11.2px]">
+        <div className="flex min-w-0 flex-[999_1_min(100%,520px)] flex-col gap-[12.8px]">
+          {currentSection ? (
+            <>
+              <Tabs
+                label="Lesson"
+                items={[
+                  { key: "content", label: "Study material", icon: BookOpen },
+                  questions.length > 0 && {
+                    key: "quiz",
+                    label: `Quiz, ${questions.length} ${questions.length === 1 ? "question" : "questions"}`,
+                    icon: HelpCircle,
+                  },
+                ]}
+                value={activeTab}
+                onChange={(tab) => (tab === "quiz" ? handleQuizTabClick() : setActiveTab(tab))}
+              />
 
-            {/* Tab Contents */}
-            {activeTab === "content" && (
-              <div className="space-y-8 pb-12">
-                {currentSection.video_url && (
-                  <div className="aspect-video w-full rounded-2xl overflow-hidden bg-slate-900 border border-slate-200/80 shadow-md relative">
-                    {getYouTubeId(currentSection.video_url) ? (
-                      <YouTube
-                        videoId={getYouTubeId(currentSection.video_url)}
-                        opts={{
-                          width: "100%",
-                          height: "100%",
-                          playerVars: {
-                            controls: 1, // Re-enable controls so they can go backward
-                            disablekb: 0,
-                            rel: 0,
-                            modestbranding: 1,
-                            fs: 0, // Hide fullscreen button
-                            iv_load_policy: 3, // Hide annotations/cards
-                          },
-                        }}
-                        className="absolute inset-0 w-full h-full"
-                        iframeClassName="w-full h-full border-0"
-                        onReady={(e) => {
-                          ytPlayerRef.current = e.target;
-                          maxTimeWatchedRef.current = 0; // Reset on load
-                        }}
-                        onPlay={(e) => startTrackingVideo(e.target)}
-                        onPause={stopTrackingVideo}
-                        onEnd={() => {
-                          stopTrackingVideo();
-                          markVideoFinished(currentSection.id);
-                        }}
-                      />
-                    ) : (
-                      <iframe
-                        src={getEmbeddedDriveUrl(currentSection.video_url)}
-                        className="absolute inset-0 w-full h-full border-0"
-                        allow="autoplay"
-                        allowFullScreen
-                        title="Video lesson player"
-                      />
-                    )}
-                  </div>
-                )}
+              {activeTab === "content" && (
+                <>
+                  {currentSection.video_url && (
+                    <div className="relative aspect-video w-full overflow-hidden rounded-[13px] border border-line bg-ink">
+                      {getYouTubeId(currentSection.video_url) ? (
+                        <YouTube
+                          videoId={getYouTubeId(currentSection.video_url)}
+                          opts={{
+                            width: "100%",
+                            height: "100%",
+                            playerVars: {
+                              controls: 1, // Re-enable controls so they can go backward
+                              disablekb: 0,
+                              rel: 0,
+                              modestbranding: 1,
+                              fs: 0, // Hide fullscreen button
+                              iv_load_policy: 3, // Hide annotations/cards
+                            },
+                          }}
+                          className="absolute inset-0 w-full h-full"
+                          iframeClassName="w-full h-full border-0"
+                          onReady={(e) => {
+                            ytPlayerRef.current = e.target;
+                            maxTimeWatchedRef.current = 0; // Reset on load
+                          }}
+                          onPlay={(e) => startTrackingVideo(e.target)}
+                          onPause={stopTrackingVideo}
+                          onEnd={() => {
+                            stopTrackingVideo();
+                            markVideoFinished(currentSection.id);
+                          }}
+                        />
+                      ) : (
+                        <iframe
+                          src={getEmbeddedDriveUrl(currentSection.video_url)}
+                          className="absolute inset-0 w-full h-full border-0"
+                          allow="autoplay"
+                          allowFullScreen
+                          title="Video lesson player"
+                        />
+                      )}
+                    </div>
+                  )}
 
-                <div className="space-y-4 text-slate-600 leading-relaxed text-sm bg-white p-6 rounded-2xl border border-slate-200/60 shadow-sm">
-                  <h3 className="font-bold text-slate-800 text-base">
-                    Section Objective
-                  </h3>
-                  <p className="whitespace-pre-line">
-                    {currentSection.description}
-                  </p>
-                </div>
+                  {currentSection.description && (
+                    <LearnCard delay={0.22} className="px-[14px] py-4 sm:px-[19.2px]">
+                      <h3 className="text-[14.4px] font-semibold tracking-[-.02em]">What you will learn</h3>
+                      <p className="mt-1.5 whitespace-pre-line text-[12.8px] leading-[1.6] text-muted">
+                        {currentSection.description}
+                      </p>
+                    </LearnCard>
+                  )}
 
-                {currentSection.documents?.length > 0 && (
-                  <div className="space-y-4">
-                    <h4 className="text-xs font-bold text-slate-400 uppercase tracking-widest">
-                      Reference Documents
-                    </h4>
-                    <div className="space-y-4">
-                      {currentSection.documents.map((doc) => (
-                        <div
-                          key={doc.id}
-                          className="flex flex-col bg-white border border-slate-200/60 rounded-2xl overflow-hidden shadow-sm"
+                  {currentSection.documents?.map((doc, i) => (
+                    <LearnCard key={doc.id} delay={0.28 + i * 0.06}>
+                      <LearnHead icon="doc" tone="blue" title={doc.title} subtitle={(doc.type || "Document").toUpperCase()}>
+                        <a
+                          href={doc.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`Open ${doc.title} in a new tab`}
+                          className="inline-flex h-[30.4px] items-center gap-1.5 rounded-lg border border-line bg-white px-[10.4px] text-[12px] font-semibold text-brand-dark transition-colors hover:bg-surface-head"
                         >
-                          <div className="flex items-center justify-between p-4 bg-slate-50 border-b border-slate-100">
-                            <div className="flex items-center gap-2">
-                              <FileText className="w-5 h-5 text-emerald-500 shrink-0" />
-                              <div>
-                                <p className="text-sm font-bold text-slate-800 truncate max-w-md">
-                                  {doc.title}
-                                </p>
-                                <p className="text-[10px] text-slate-400 uppercase tracking-wider">
-                                  {doc.type}
-                                </p>
-                              </div>
-                            </div>
-                            <a
-                              href={doc.url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="px-3 py-1.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-bold uppercase rounded-lg transition-colors flex items-center gap-1"
-                            >
-                              Open ↗
-                            </a>
-                          </div>
-                          <div className="w-full aspect-[4/3] relative bg-slate-50">
-                            <iframe
-                              src={getEmbeddedDriveUrl(doc.url)}
-                              className="absolute inset-0 w-full h-full border-0"
-                              allowFullScreen
-                              title={doc.title}
-                            />
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {activeTab === "quiz" && currentSection.questions && (
-              <div className="bg-white rounded-2xl p-6 md:p-8 mb-8 border border-slate-200/60 shadow-sm animate-in slide-in-from-right-4 duration-300">
-                <div className="flex items-center justify-between mb-6 border-b border-slate-100 pb-4">
-                  <div className="flex items-center gap-2">
-                    <HelpCircle className="w-6 h-6 text-emerald-500" />
-                    <div>
-                      <h2 className="text-lg font-bold text-slate-800">
-                        Quiz assessment
-                      </h2>
-                      <p className="text-xs text-slate-400">
-                        Passing score required: {currentPassingScore}%
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="space-y-8">
-                  {quizSubmitted[currentSection.id] ? (
-                    <div
-                      className={`${quizSubmitted[currentSection.id].passed ? "bg-emerald-600" : "bg-amber-600"} rounded-2xl p-6 text-center shadow-md text-white`}
-                    >
-                      <h3 className="text-xl font-bold mb-1">
-                        {quizSubmitted[currentSection.id].passed
-                          ? "Quiz Cleared!"
-                          : "Score Not Met"}
-                      </h3>
-                      <p className="text-white/80 text-sm mb-3">
-                        You scored{" "}
-                        <span className="font-bold text-white text-lg">
-                          {quizSubmitted[currentSection.id].score}%
-                        </span>
-                        .
-                      </p>
-                      <div className="inline-flex items-center justify-center p-3 bg-white/10 rounded-xl mb-4 text-xs font-bold uppercase">
-                        {quizSubmitted[currentSection.id].correctCount} of{" "}
-                        {quizSubmitted[currentSection.id].totalQuestions}{" "}
-                        answers correct
+                          Open
+                          <Glyph name="next" size={12} />
+                        </a>
+                      </LearnHead>
+                      <div className="relative aspect-[4/3] w-full bg-surface-sunken">
+                        <iframe
+                          src={getEmbeddedDriveUrl(doc.url)}
+                          className="absolute inset-0 h-full w-full border-0"
+                          allowFullScreen
+                          title={doc.title}
+                        />
                       </div>
-                      {!quizSubmitted[currentSection.id].passed && (
-                        <div className="mt-2">
-                          <button
-                            onClick={() => handleRetakeQuiz(currentSection.id)}
-                            className="px-5 py-2.5 rounded-xl font-bold text-amber-800 bg-white hover:bg-slate-50 transition-colors text-xs uppercase"
-                          >
-                            Retry Quiz
-                          </button>
-                        </div>
+                    </LearnCard>
+                  ))}
+                </>
+              )}
+
+              {activeTab === "quiz" && questions.length > 0 && (
+                <LearnCard delay={0}>
+                  <LearnHead
+                    icon="clip"
+                    tone="brand"
+                    title="Lesson quiz"
+                    subtitle={`You need ${currentPassingScore}% to pass`}
+                  >
+                    {!quizResult && (
+                      <Pill>
+                        {answeredCurrentQuestions} of {questions.length} answered
+                      </Pill>
+                    )}
+                  </LearnHead>
+                  {quizResult ? (
+                    <div className="flex flex-wrap items-center gap-[14.4px] px-[14px] py-4 sm:px-[19.2px]">
+                      <strong className="text-[28.8px] font-bold leading-[1.15] tracking-[-.03em]">
+                        {quizResult.score}%
+                      </strong>
+                      <div className="min-w-0 flex-[1_1_160px] leading-[1.45]">
+                        <strong className="block text-[13.6px] font-semibold">
+                          {quizResult.passed ? "You passed the quiz" : "You did not pass this time"}
+                        </strong>
+                        <span className="text-[12px] text-muted">
+                          {quizResult.correctCount} of {quizResult.totalQuestions} answers correct
+                        </span>
+                      </div>
+                      {quizResult.passed ? (
+                        <Pill tone="green" icon="check">
+                          Passed
+                        </Pill>
+                      ) : (
+                        <LearnButton icon="retry" onClick={() => handleRetakeQuiz(currentSection.id)}>
+                          Try again
+                        </LearnButton>
                       )}
                     </div>
                   ) : (
-                    currentSection.questions.map((q, i) => (
-                      <div key={q.id} className="space-y-4">
-                        <p className="text-sm font-semibold text-slate-800 flex items-start gap-1">
-                          <span className="text-emerald-500 font-bold">
-                            {i + 1}.
-                          </span>
-                          {q.question}
-                        </p>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pl-4">
-                          {parseOptions(q.options).map((opt, optIdx) => {
-                            const isSelected = selectedAnswers[q.id] === optIdx;
-                            return (
-                              <button
-                                key={optIdx}
-                                onClick={() =>
-                                  setSelectedAnswers({
-                                    ...selectedAnswers,
-                                    [q.id]: optIdx,
-                                  })
-                                }
-                                className={`text-left p-4 rounded-xl transition-all relative pr-10 cursor-pointer text-xs ${
-                                  isSelected
-                                    ? "border-2 border-emerald-500 bg-emerald-50/20 text-emerald-700 font-bold"
-                                    : "border border-slate-200 bg-slate-50 hover:bg-slate-100/70 text-slate-700"
-                                }`}
-                              >
-                                <span>{opt}</span>
-                                <div className="absolute right-4 top-1/2 -translate-y-1/2">
-                                  {isSelected ? (
-                                    <CheckCircle className="w-4 h-4 text-emerald-500" />
-                                  ) : (
-                                    <Circle className="w-4 h-4 text-slate-300" />
-                                  )}
-                                </div>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    ))
+                    <ol>
+                      {questions.map((q, i) => (
+                        <li
+                          key={q.id}
+                          className={`px-[14px] py-4 sm:px-[19.2px] ${
+                            i < questions.length - 1 ? "border-b border-line-faint" : ""
+                          }`}
+                        >
+                          <fieldset>
+                            <legend className="text-[13.6px] font-semibold leading-[1.45]">
+                              {i + 1}. {q.question}
+                            </legend>
+                            <div className="mt-[9.6px] grid grid-cols-1 gap-2 md:grid-cols-2">
+                              {parseOptions(q.options).map((opt, optIdx) => {
+                                const isSelected = selectedAnswers[q.id] === optIdx;
+                                return (
+                                  <label
+                                    key={optIdx}
+                                    className={`flex cursor-pointer items-center gap-[9.6px] rounded-[10.4px] border px-3 py-[10.4px] text-[12.8px] transition-colors focus-within:ring-2 focus-within:ring-brand-line ${
+                                      isSelected
+                                        ? "border-brand bg-[#F3F5FF] font-semibold text-brand-dark"
+                                        : "border-line bg-white text-ink hover:bg-surface-head"
+                                    }`}
+                                  >
+                                    <input
+                                      type="radio"
+                                      name={`question-${q.id}`}
+                                      checked={isSelected}
+                                      onChange={() => setSelectedAnswers({ ...selectedAnswers, [q.id]: optIdx })}
+                                      className="h-4 w-4 shrink-0 accent-brand"
+                                    />
+                                    <span className="min-w-0">{opt}</span>
+                                  </label>
+                                );
+                              })}
+                            </div>
+                          </fieldset>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </LearnCard>
+              )}
+
+              {(canComplete || canSubmitQuiz || sectionDone) && (
+                <div className="flex flex-wrap justify-end gap-2">
+                  {canComplete && (
+                    <LearnButton icon="check" onClick={() => handleMarkComplete(currentSection.id)}>
+                      Complete lesson
+                    </LearnButton>
+                  )}
+                  {canSubmitQuiz && (
+                    <LearnButton
+                      kind={sectionDone ? "plain" : "primary"}
+                      onClick={() => handleQuizSubmit(currentSection.id)}
+                      disabled={answeredCurrentQuestions < questions.length}
+                    >
+                      Submit answers
+                    </LearnButton>
+                  )}
+                  {sectionDone && (
+                    <LearnButton trailing="next" onClick={handleAdvance}>
+                      {advanceLabel}
+                    </LearnButton>
                   )}
                 </div>
-              </div>
-            )}
-
-            {/* Navigation Footer Actions */}
-            <footer className="flex justify-between items-center pt-6 border-t border-slate-200 mt-4">
-              {!completedSections.has(currentSection.id) &&
-              activeTab === "content" &&
-              (!currentSection.questions ||
-                currentSection.questions.length === 0) ? (
-                <button
-                  onClick={() => handleMarkComplete(currentSection.id)}
-                  className="px-6 py-3 rounded-xl font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 transition-colors text-xs uppercase tracking-wider cursor-pointer flex items-center gap-1.5"
-                >
-                  Complete Section <Check className="w-4 h-4" />
-                </button>
-              ) : activeTab === "quiz" && !quizSubmitted[currentSection.id] ? (
-                <Button
-                  variant="success"
-                  onClick={() => handleQuizSubmit(currentSection.id)}
-                  disabled={
-                    answeredCurrentQuestions < currentSection.questions.length
-                  }
-                  className="px-6 py-3 text-xs uppercase tracking-wider font-bold"
-                >
-                  Submit Quiz Answers
-                </Button>
-              ) : (
-                <div />
               )}
+            </>
+          ) : (
+            <LearnCard>
+              <EmptyState icon={FileText} title="This module has no lessons yet" />
+            </LearnCard>
+          )}
+        </div>
 
-              {completedSections.has(currentSection.id) && (
-                <Button
-                  variant="success"
-                  onClick={handleAdvance}
-                  className="px-6 py-3 text-xs uppercase tracking-wider font-bold shadow-md hover:shadow-lg"
-                >
-                  <span>
-                    {activeSectionIndex === moduleData.sections.length - 1
-                      ? "Finish Module"
-                      : "Next Lesson"}
-                  </span>
-                  <ArrowRight className="w-4 h-4" />
-                </Button>
-              )}
-            </footer>
-          </>
-        ) : (
-          <div className="text-center py-10 text-slate-500">
-            No lessons available in this module.
-          </div>
-        )}
-      </div>
-
-      {/* Sidebar module checklist tracker */}
-      <aside className="w-full xl:w-72 bg-white border-t xl:border-t-0 xl:border-l border-slate-200 p-8 flex-shrink-0">
-        <h4 className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-6">
-          Lessons List
-        </h4>
-        <div className="space-y-0 relative">
-          <div className="absolute left-[11px] top-2 bottom-2 w-px bg-slate-100" />
-
-          {moduleData.sections.map((s, idx) => {
-            const isComplete = completedSections.has(s.id);
-            const isCurrent = activeSectionIndex === idx;
-
-            return (
-              <div key={s.id} className="relative pl-8 pb-8">
-                <div
-                  className={`absolute left-0 top-1.5 w-6 h-6 rounded-full flex items-center justify-center border z-10 text-[10px] font-bold ${
-                    isComplete
-                      ? "bg-emerald-500 border-emerald-500 text-white"
-                      : isCurrent
-                        ? "bg-white border-2 border-emerald-500 text-emerald-600"
-                        : "bg-slate-50 border-slate-200 text-slate-400"
+        <LearnCard delay={0.22} className="flex-[1_1_240px]">
+          <LearnHead
+            icon="book"
+            tone="green"
+            title="Lessons"
+            subtitle={`${totalCompleted} of ${totalSections} completed`}
+          />
+          <ol className="py-[6.4px]">
+            {moduleData.sections.map((s, idx) => {
+              const isComplete = completedSections.has(s.id);
+              const isCurrent = activeSectionIndex === idx;
+              const isLast = idx === totalSections - 1;
+              return (
+                <li
+                  key={s.id}
+                  aria-current={isCurrent ? "step" : undefined}
+                  className={`relative flex items-center gap-[11.2px] px-[14px] py-[8px] sm:px-[19.2px] ${
+                    isCurrent ? "bg-[#F3F5FF]" : ""
                   }`}
                 >
-                  {isComplete ? <Check className="w-3.5 h-3.5" /> : idx + 1}
-                </div>
-                <p
-                  className={`text-[10px] font-bold uppercase ${isComplete || isCurrent ? "text-emerald-600" : "text-slate-400"}`}
-                >
-                  Section {idx + 1}
-                </p>
-                <h5
-                  className={`text-xs font-bold mt-0.5 ${isCurrent ? "text-slate-900 font-extrabold" : "text-slate-600"}`}
-                >
-                  {s.title}
-                </h5>
-              </div>
-            );
-          })}
-        </div>
-
-        <div className="mt-8 pt-6 border-t border-slate-100">
-          <div className="bg-slate-50 rounded-xl p-4 space-y-3">
-            <div className="flex justify-between items-center text-xs">
-              <span className="text-slate-500 font-semibold">
-                Module Completion
-              </span>
-              <span className="font-bold text-emerald-600">
-                {overallProgress}%
-              </span>
+                  {!isLast && (
+                    <i
+                      aria-hidden="true"
+                      className={`absolute bottom-[-10px] left-[25.6px] top-[calc(50%+15px)] w-[2.4px] sm:left-[30.8px] ${
+                        isComplete && completedSections.has(moduleData.sections[idx + 1].id) ? "bg-[#8FCDB6]" : "bg-line"
+                      }`}
+                    />
+                  )}
+                  <StepDot state={isComplete ? "done" : isCurrent ? "current" : "locked"} number={idx + 1} size={25.6} />
+                  <span
+                    className={`min-w-0 text-[12.8px] leading-[1.4] ${
+                      isCurrent ? "font-semibold text-ink" : isComplete ? "text-ink" : "text-[#5D657F]"
+                    }`}
+                  >
+                    {s.title}
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+          <div className="border-t border-line bg-[#F7F8FB] px-[14px] py-3 sm:px-[19.2px]">
+            <div className="flex items-center gap-[11.2px]">
+              <strong className="text-[14.4px] font-bold">{overallProgress}%</strong>
+              <Blocks done={totalCompleted} total={totalSections} />
             </div>
-            <div className="h-1 bg-slate-200 rounded-full overflow-hidden">
-              <div
-                className="h-full bg-emerald-500 transition-all duration-700"
-                style={{ width: `${overallProgress}%` }}
-              ></div>
-            </div>
-            <p className="text-[10px] text-slate-400 leading-relaxed">
-              Complete all lessons to clear this module and qualify for the
-              final assessment.
-            </p>
+            <p className="mt-1 text-[12px] text-muted">Finish every lesson to unlock the next module</p>
           </div>
-        </div>
-      </aside>
+        </LearnCard>
+      </div>
 
       {showScoreModal && modalData && (
-        <Modal isOpen onClose={() => setShowScoreModal(false)} size="md">
-          <Modal.Body className="!p-8 text-center flex flex-col items-center">
+        <Modal isOpen onClose={closeScoreModal} size="sm">
+          <Modal.Header onClose={closeScoreModal}>
+            <h2>{modalData.passed ? "You passed the quiz" : "You did not pass this time"}</h2>
+          </Modal.Header>
+          <Modal.Body>
             <div
-              className={`h-20 w-20 rounded-full flex items-center justify-center mb-6 ${
-                modalData.passed
-                  ? "bg-emerald-50 text-emerald-600 border-2 border-emerald-100/50 animate-pulse"
-                  : "bg-amber-50 text-amber-600 border-2 border-amber-100/50"
+              className={`rounded-[13px] border px-4 py-5 text-center ${
+                modalData.passed ? "border-[#8FCDB6] bg-[#E1F4EC] text-[#075A44]" : "border-[#EBC06A] bg-[#FFF8E8] text-[#6B4100]"
               }`}
             >
-              {modalData.passed ? (
-                <Award className="w-10 h-10" />
-              ) : (
-                <HelpCircle className="w-10 h-10" />
-              )}
+              <strong className="block text-[36px] font-bold leading-[1.15] tracking-[-.03em]">{modalData.score}%</strong>
+              <span className="text-[12.8px]">
+                {modalData.correctCount} of {modalData.totalQuestions} answers correct
+              </span>
             </div>
-
-            <h3 className="text-2xl font-extrabold text-slate-900 tracking-tight mb-2">
-              {modalData.passed ? "Congratulations!" : "Score Not Met"}
-            </h3>
-
-            <p className="text-slate-500 text-sm mb-6 max-w-xs">
+            <p className="mt-3 text-center text-[12.8px] text-muted">
               {modalData.passed
-                ? "You have successfully passed the section assessment check!"
-                : "You did not meet the minimum score required to pass this lesson."}
+                ? "This lesson is complete."
+                : `You need ${modalData.passingScore}% to pass. Read the material again or retake the quiz.`}
             </p>
-
-            <div
-              className={`w-full rounded-2xl p-6 mb-6 ${
-                modalData.passed
-                  ? "bg-emerald-50/50 border border-emerald-100/30"
-                  : "bg-amber-50/50 border border-amber-100/30"
-              }`}
-            >
-              <div className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1">
-                Your Performance Score
-              </div>
-              <div
-                className={`text-5xl font-extrabold tracking-tight ${
-                  modalData.passed ? "text-emerald-600" : "text-amber-600"
-                }`}
+          </Modal.Body>
+          <Modal.Footer>
+            {modalData.passed ? (
+              <LearnButton
+                trailing="next"
+                onClick={() => {
+                  closeScoreModal();
+                  if (sectionDone) handleAdvance();
+                }}
               >
-                {modalData.score}%
-              </div>
-              <div className="text-xs font-semibold text-slate-500 mt-2">
-                {modalData.correctCount} of {modalData.totalQuestions} Correct
-              </div>
-              <div className="h-px bg-slate-200/60 my-3" />
-              <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wide">
-                Required Passing score: {modalData.passingScore}%
-              </div>
-            </div>
-
-            <div className="w-full space-y-2">
-              {modalData.passed ? (
-                <Button
-                  variant="success"
+                {sectionDone ? "Finish module" : "Next lesson"}
+              </LearnButton>
+            ) : (
+              <>
+                <LearnButton
+                  kind="plain"
                   onClick={() => {
                     setShowScoreModal(false);
-                    handleAdvance();
+                    setActiveTab("content");
                   }}
-                  className="w-full justify-center py-3.5 text-sm uppercase tracking-wide font-bold rounded-2xl shadow-md"
                 >
-                  {activeSectionIndex === moduleData.sections.length - 1
-                    ? "Finish Module"
-                    : "Next Lesson"}
-                </Button>
-              ) : (
-                <>
-                  <Button
-                    variant="warning"
-                    onClick={() => {
-                      setShowScoreModal(false);
-                      handleRetakeQuiz(modalData.sectionId);
-                    }}
-                    className="w-full justify-center py-3.5 text-sm uppercase tracking-wide font-bold rounded-2xl shadow-md"
-                  >
-                    Retry Quiz
-                  </Button>
-                  <button
-                    onClick={() => {
-                      setShowScoreModal(false);
-                      setActiveTab("content");
-                    }}
-                    className="w-full py-3.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-2xl font-bold text-sm tracking-wide transition-all cursor-pointer uppercase"
-                  >
-                    Study Material
-                  </button>
-                </>
-              )}
-            </div>
-          </Modal.Body>
+                  Study material
+                </LearnButton>
+                <LearnButton
+                  icon="retry"
+                  onClick={() => {
+                    setShowScoreModal(false);
+                    handleRetakeQuiz(modalData.sectionId);
+                  }}
+                >
+                  Try again
+                </LearnButton>
+              </>
+            )}
+          </Modal.Footer>
         </Modal>
       )}
     </div>
