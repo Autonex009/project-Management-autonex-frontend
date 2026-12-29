@@ -26,26 +26,36 @@ import {
   Clock,
   ArrowUpCircle,
   RotateCcw,
-  MoreVertical,
   Users,
-  UserCheck,
   Briefcase,
   Award,
-  ShieldCheck,
-  Filter,
   ArrowUpDown,
   ArrowUp,
   ArrowDown,
   Search,
   Check,
   Copy,
-  ExternalLink,
   KeyRound,
   Lock,
   Archive,
   FileText,
-  UserMinus
+  UserMinus,
+  Building2,
+  FileSignature,
+  GraduationCap,
+  Home,
+  Contact2,
+  SlidersHorizontal,
 } from "lucide-react";
+import Badge, { MoreCount } from "../components/ui/Badge";
+import FilterButton from "../components/ui/FilterButton";
+import HoverCard, { HoverTags } from "../components/ui/HoverCard";
+import IconButton from "../components/ui/IconButton";
+import IconTile from "../components/ui/IconTile";
+import KpiCard, { KpiFaces, KpiGrid, KpiRows, KpiTiles } from "../components/ui/KpiCard";
+import RowMenu from "../components/ui/RowMenu";
+import SearchBar from "../components/ui/SearchBar";
+import Tabs from "../components/ui/Tabs";
 import ExportButton from "../components/ui/ExportButton";
 import toast from "react-hot-toast";
 import UserAvatar from "../components/ui/UserAvatar";
@@ -117,7 +127,7 @@ function formatDateRange(start, end) {
   const e = new Date(end + "T00:00:00");
   const fmt = (d) =>
     d.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
-  return start === end ? fmt(s) : `${fmt(s)} â€“ ${fmt(e)}`;
+  return start === end ? fmt(s) : `${fmt(s)} – ${fmt(e)}`;
 }
 
 function EmployeeAvailabilityModal({ employee, onClose }) {
@@ -131,14 +141,12 @@ function EmployeeAvailabilityModal({ employee, onClose }) {
     <Modal isOpen onClose={onClose} size="lg" maxHeight="90vh">
       <Modal.Header onClose={onClose}>
         <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-full bg-indigo-50 flex items-center justify-center flex-shrink-0">
-            <User className="w-5 h-5 text-indigo-500" />
-          </div>
+          <IconTile icon={User} tone="brand" />
           <div>
-            <h2 className="text-base font-semibold text-slate-800">
+            <h2 className="text-[14.5px] font-semibold text-ink">
               {formatDisplayName(employee.name)}
             </h2>
-            <p className="text-sm text-slate-400">
+            <p className="text-[12px] text-muted">
               {employee.designation || "Employee"}
             </p>
           </div>
@@ -184,7 +192,7 @@ function EmployeeAvailabilityModal({ employee, onClose }) {
           {(data.upcoming_leaves.length > 0 ||
             data.upcoming_wfh.length > 0) && (
               <section>
-                <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3">
+                <h3 className="text-[12.5px] font-semibold text-ink mb-3">
                   Upcoming (Next 30 Days)
                 </h3>
                 <div className="space-y-2">
@@ -225,7 +233,7 @@ function EmployeeAvailabilityModal({ employee, onClose }) {
                     >
                       <div className="mt-0.5">
                         <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-purple-100 text-purple-700">
-                          ðŸ  WFH
+                          WFH
                         </span>
                       </div>
                       <div className="flex-1 min-w-0">
@@ -255,7 +263,7 @@ function EmployeeAvailabilityModal({ employee, onClose }) {
           {/* Past Leaves */}
           {(data.past_leaves.length > 0 || data.past_wfh.length > 0) && (
             <section>
-              <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3 flex items-center gap-1.5">
+              <h3 className="text-[12.5px] font-semibold text-ink mb-3 flex items-center gap-1.5">
                 <Clock className="w-3.5 h-3.5" /> Past 30 Days
               </h3>
               <div className="space-y-2">
@@ -296,7 +304,7 @@ function EmployeeAvailabilityModal({ employee, onClose }) {
                   >
                     <div className="mt-0.5">
                       <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-purple-100 text-purple-700">
-                        ðŸ  WFH
+                        WFH
                       </span>
                     </div>
                     <div className="flex-1 min-w-0">
@@ -350,17 +358,12 @@ function EmployeeArchiveModal({ employee, onClose, onConfirm, isPending }) {
     <Modal isOpen onClose={onClose} size="md" maxHeight="90vh">
       <Modal.Header onClose={onClose}>
         <div className="flex items-center gap-3">
-          <div
-            className={`w-11 h-11 rounded-full flex items-center justify-center flex-shrink-0 ${hasAllocations ? "bg-amber-50 text-amber-500" : "bg-red-50 text-red-500"
-              }`}
-          >
-            <AlertCircle className="w-5 h-5" />
-          </div>
+          <IconTile icon={AlertCircle} tone={hasAllocations ? "amber" : "red"} />
           <div>
-            <h2 className="text-base font-semibold text-slate-800">
+            <h2 className="text-[14.5px] font-semibold text-ink">
               Archive Employee
             </h2>
-            <p className="text-sm text-slate-400">
+            <p className="text-[12px] text-muted">
               {formatDisplayName(employee.name)}
             </p>
           </div>
@@ -379,7 +382,7 @@ function EmployeeArchiveModal({ employee, onClose, onConfirm, isPending }) {
             {/* Warning when the employee is still allocated */}
             {hasAllocations && (
               <div className="space-y-3">
-                <p className="text-sm text-slate-600 leading-relaxed">
+                <p className="text-[13px] leading-relaxed text-ink">
                   <strong>{formatDisplayName(employee.name)}</strong> is currently
                   allocated to the following project
                   {allocations.length === 1 ? "" : "s"}. Archiving will{" "}
@@ -411,12 +414,12 @@ function EmployeeArchiveModal({ employee, onClose, onConfirm, isPending }) {
 
             {/* Standard confirmation copy (always shown) */}
             <div className="space-y-4">
-              <p className="text-sm text-slate-600 leading-relaxed">
+              <p className="text-[13px] leading-relaxed text-ink">
                 Are you sure you want to archive{" "}
                 <strong>{formatDisplayName(employee.name)}</strong>?
               </p>
               <div className="bg-amber-50 border border-amber-100 rounded-xl p-4 space-y-2.5">
-                <div className="flex gap-2.5 text-xs text-amber-850 leading-relaxed">
+                <div className="flex gap-2.5 text-[12px] leading-relaxed text-ink">
                   <span className="flex-shrink-0">
                     <Lock className="w-4 h-4 text-amber-500" />
                   </span>
@@ -425,7 +428,7 @@ function EmployeeArchiveModal({ employee, onClose, onConfirm, isPending }) {
                   </span>
                 </div>
                 {hasAllocations && (
-                  <div className="flex gap-2.5 text-xs text-amber-850 leading-relaxed">
+                  <div className="flex gap-2.5 text-[12px] leading-relaxed text-ink">
                     <span className="flex-shrink-0">
                       <UserMinus className="w-4 h-4 text-amber-500" />
                     </span>
@@ -434,7 +437,7 @@ function EmployeeArchiveModal({ employee, onClose, onConfirm, isPending }) {
                     </span>
                   </div>
                 )}
-                <div className="flex gap-2.5 text-xs text-amber-850 leading-relaxed">
+                <div className="flex gap-2.5 text-[12px] leading-relaxed text-ink">
                   <span className="flex-shrink-0">
                     <Archive className="w-4 h-4 text-amber-500" />
                   </span>
@@ -443,13 +446,13 @@ function EmployeeArchiveModal({ employee, onClose, onConfirm, isPending }) {
                     will be preserved for records.
                   </span>
                 </div>
-                <div className="flex gap-2.5 text-xs text-amber-850 leading-relaxed">
+                <div className="flex gap-2.5 text-[12px] leading-relaxed text-ink">
                   <span className="flex-shrink-0">
                     <RotateCcw className="w-4 h-4 text-amber-500" />
                   </span>
                   <span>
                     You can restore this employee at any time from the
-                    &quot;Archived / Former&quot; tab. Previous project
+                    &quot;Archived / former&quot; tab. Previous project
                     allocations are <strong>not</strong> restored.
                   </span>
                 </div>
@@ -458,12 +461,9 @@ function EmployeeArchiveModal({ employee, onClose, onConfirm, isPending }) {
           </Modal.Body>
 
           <Modal.Footer>
-            <button
-              onClick={onClose}
-              className="px-4 py-2 border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-sm font-medium transition-colors"
-            >
+            <Button variant="cancel" onClick={onClose}>
               Cancel
-            </button>
+            </Button>
             <Button
               variant="warning"
               onClick={onConfirm}
@@ -487,32 +487,30 @@ function EmployeeRestoreModal({ employee, onClose, onConfirm, isPending }) {
     <Modal isOpen onClose={onClose} size="md" maxHeight="90vh">
       <Modal.Header onClose={onClose}>
         <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-full bg-emerald-50 text-emerald-500 flex items-center justify-center flex-shrink-0">
-            <RotateCcw className="w-5 h-5" />
-          </div>
+          <IconTile icon={RotateCcw} tone="green" />
           <div>
-            <h2 className="text-base font-semibold text-slate-800">
+            <h2 className="text-[14.5px] font-semibold text-ink">
               Restore Employee
             </h2>
-            <p className="text-sm text-slate-400">{formatDisplayName(employee.name)}</p>
+            <p className="text-[12px] text-muted">{formatDisplayName(employee.name)}</p>
           </div>
         </div>
       </Modal.Header>
 
       <Modal.Body className="space-y-4">
-        <p className="text-sm text-slate-600 leading-relaxed">
+        <p className="text-[13px] leading-relaxed text-ink">
           Are you sure you want to restore <strong>{formatDisplayName(employee.name)}</strong> as
           an active employee?
         </p>
         <div className="bg-emerald-50 border border-emerald-100 rounded-xl p-4 space-y-2.5">
-          <div className="flex gap-2.5 text-xs text-emerald-850 leading-relaxed">
+          <div className="flex gap-2.5 text-[12px] leading-relaxed text-ink">
             <span className="flex-shrink-0"><KeyRound className="w-4 h-4 text-emerald-500" /></span>
             <span>
               Their portal account will be reactivated, allowing them to log in
               again.
             </span>
           </div>
-          <div className="flex gap-2.5 text-xs text-emerald-850 leading-relaxed">
+          <div className="flex gap-2.5 text-[12px] leading-relaxed text-ink">
             <span className="flex-shrink-0"><Users className="w-4 h-4 text-emerald-500" /></span>
             <span>They will show up in the active employee list.</span>
           </div>
@@ -545,32 +543,30 @@ function EmployeeConvertToFulltimeModal({
     <Modal isOpen onClose={onClose} size="md" maxHeight="90vh">
       <Modal.Header onClose={onClose}>
         <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-full bg-indigo-50 text-indigo-500 flex items-center justify-center flex-shrink-0">
-            <ArrowUpCircle className="w-5 h-5" />
-          </div>
+          <IconTile icon={ArrowUpCircle} tone="brand" />
           <div>
-            <h2 className="text-base font-semibold text-slate-800">
+            <h2 className="text-[14.5px] font-semibold text-ink">
               Convert to Full-time
             </h2>
-            <p className="text-sm text-slate-400">{formatDisplayName(employee.name)}</p>
+            <p className="text-[12px] text-muted">{formatDisplayName(employee.name)}</p>
           </div>
         </div>
       </Modal.Header>
 
       <Modal.Body className="space-y-4">
-        <p className="text-sm text-slate-600 leading-relaxed">
+        <p className="text-[13px] leading-relaxed text-ink">
           Convert <strong>{formatDisplayName(employee.name)}</strong> from Intern to Full-time
           employee?
         </p>
         <div className="bg-indigo-50 border border-indigo-100 rounded-xl p-4 space-y-2.5">
-          <div className="flex gap-2.5 text-xs text-indigo-850 leading-relaxed">
+          <div className="flex gap-2.5 text-[12px] leading-relaxed text-ink">
             <span className="flex-shrink-0"><FileText className="w-4 h-4 text-indigo-500" /></span>
             <span>
               This updates the existing record in place — all leave, payroll,
               performance and other history is preserved.
             </span>
           </div>
-          <div className="flex gap-2.5 text-xs text-indigo-850 leading-relaxed">
+          <div className="flex gap-2.5 text-[12px] leading-relaxed text-ink">
             <span className="flex-shrink-0"><Briefcase className="w-4 h-4 text-indigo-500" /></span>
             <span>Full-time leave entitlements will apply going forward.</span>
           </div>
@@ -598,18 +594,11 @@ function DocsSummaryCell({ employeeId, onOpen }) {
   const present = data?.present ?? 0;
   const total = data?.total ?? 6;
   return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className="inline-flex items-center justify-center w-8 h-8 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/30 transition-colors relative"
-      title={`${present}/${total} Documents`}
-      aria-label={`${present} of ${total} documents`}
-    >
-      <FileText className="w-4 h-4" strokeWidth={1.5} />
+    <IconButton icon={FileText} label={`${present} of ${total} documents`} onClick={onOpen}>
       {present < total && (
-        <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 bg-amber-500 rounded-full" />
+        <span className="absolute right-1 top-1 h-[7px] w-[7px] rounded-full border border-white bg-[#F2A51F]" />
       )}
-    </button>
+    </IconButton>
   );
 }
 
@@ -630,15 +619,13 @@ function EmployeeCredentialsModal({ credentials, onClose }) {
     <Modal isOpen onClose={onClose} size="md" maxHeight="90vh">
       <Modal.Header onClose={onClose}>
         <div className="flex items-center gap-2">
-          <div className="p-2 bg-emerald-50 text-emerald-600 rounded-lg">
-            <KeyRound className="w-5 h-5" />
-          </div>
+          <IconTile icon={KeyRound} tone="green" />
           <div>
-            <h3 className="text-lg font-bold text-gray-900">
-              Employee Created — Login Credentials
+            <h3 className="text-[14.5px] font-semibold text-ink">
+              Employee added
             </h3>
-            <p className="text-xs text-gray-500">
-              Temporary access key generated for first-time sign-in
+            <p className="text-[12px] text-muted">
+              Sign-in details for the first visit
             </p>
           </div>
         </div>
@@ -784,14 +771,14 @@ const MultiSelectDropdown = ({
       {/* Dropdown trigger */}
       <div
         onClick={() => setIsOpen(!isOpen)}
-        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none bg-white cursor-pointer flex items-center justify-between min-h-[42px]"
+        className="min-h-[37px] w-full cursor-pointer rounded-control border border-line bg-white px-3 py-1.5 outline-none flex items-center justify-between min-h-[42px]"
       >
         <div className="flex flex-wrap gap-1 flex-1">
           {selectedSkills.length > 0 ? (
             selectedSkills.map((skill, idx) => (
               <span
                 key={idx}
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs bg-blue-100 text-blue-700 border border-blue-200"
+                className="inline-flex items-center gap-1 rounded-md border border-brand-line bg-brand-soft px-2 py-0.5 text-[11.5px] font-semibold text-brand-dark"
               >
                 {skill}
                 <button
@@ -808,7 +795,7 @@ const MultiSelectDropdown = ({
               </span>
             ))
           ) : (
-            <span className="text-gray-400 text-sm">Select skills...</span>
+            <span className="text-[13px] text-muted">Select skills...</span>
           )}
         </div>
         <ChevronDown
@@ -835,7 +822,7 @@ const MultiSelectDropdown = ({
                       type="checkbox"
                       checked={selectedSkills.includes(skill)}
                       onChange={() => toggleSkill(skill)}
-                      className="w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500"
+                      className="w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-brand"
                     />
                     <span className="ml-2 text-sm text-gray-900">{skill}</span>
                   </label>
@@ -860,7 +847,7 @@ const MultiSelectDropdown = ({
                         toast.error("Failed to delete skill");
                       }
                     }}
-                    className="text-slate-300 hover:text-red-500 opacity-0 group-hover:opacity-100 p-1 transition-opacity"
+                    className="text-slate-400 hover:text-red-500 opacity-0 group-hover:opacity-100 p-1 transition-opacity"
                     title="Delete skill"
                   >
                     <Trash2 className="w-3 h-3" />
@@ -879,7 +866,7 @@ const MultiSelectDropdown = ({
                 onChange={(e) => setCustomSkill(e.target.value)}
                 onKeyPress={handleKeyPress}
                 placeholder="Add custom skill..."
-                className="flex-1 px-3 py-1.5 text-sm border border-slate-350 rounded-md focus:ring-2 focus:ring-blue-100 focus:border-blue-500 outline-none transition-all"
+                className="flex-1 px-3 py-1.5 text-sm border border-slate-350 rounded-md focus:ring-2 focus:ring-blue-100 focus:border-brand outline-none transition-all"
               />
               <Button
                 type="button"
@@ -991,7 +978,7 @@ const FLOOR_OPTIONS = [
 ];
 
 // Toolbar "Filter" button — collapses Skills, Designation, Type, Work Model, Time, and Floor filters into a popover.
-const FilterButton = ({
+const FiltersMenu = ({
   predefinedSkills,
   skillFilter,
   setSkillFilter,
@@ -1037,25 +1024,15 @@ const FilterButton = ({
 
   return (
     <div ref={ref} className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        className="inline-flex items-center gap-2 h-9 px-3 rounded-lg border border-slate-200 bg-white text-[13px] font-medium text-slate-700 hover:bg-slate-50 transition-colors"
-      >
-        <Filter className="w-4 h-4 text-slate-500" />
+      <FilterButton icon={SlidersHorizontal} open={open} count={activeCount} onClick={() => setOpen((o) => !o)}>
         Filters
-        {activeCount > 0 && (
-          <span className="inline-flex items-center justify-center h-4 min-w-4 px-1 rounded-full bg-indigo-600 text-white text-[10px] font-semibold">
-            {activeCount}
-          </span>
-        )}
-      </button>
+      </FilterButton>
 
       {open && (
-        <div className={`absolute ${alignClass} mt-1.5 z-40 w-[22rem] sm:w-[26rem] bg-white rounded-xl shadow-xl border border-slate-200 p-3`}>
+        <div className={`absolute ${alignClass} z-40 mt-1.5 w-[22rem] max-w-[calc(100vw-2rem)] rounded-[12px] border border-line bg-white p-3.5 shadow-pop sm:w-[26rem]`}>
           <div className="grid grid-cols-2 gap-x-2.5 gap-y-2.5">
             <div className="space-y-1">
-              <label className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+              <label className="text-[12px] font-semibold text-ink">
                 Skills
               </label>
               <MultiSelect
@@ -1065,12 +1042,12 @@ const FilterButton = ({
                   setSkillFilter(val);
                   onChange?.();
                 }}
-                placeholder="Skills"
+                placeholder="Any skill"
                 searchable
               />
             </div>
             <div className="space-y-1">
-              <label className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+              <label className="text-[12px] font-semibold text-ink">
                 Designation
               </label>
               <MultiSelect
@@ -1080,12 +1057,12 @@ const FilterButton = ({
                   setDesignationFilter(val);
                   onChange?.();
                 }}
-                placeholder="Designations"
+                placeholder="Any designation"
                 searchable
               />
             </div>
             <div className="space-y-1">
-              <label className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+              <label className="text-[12px] font-semibold text-ink">
                 Type
               </label>
               <MultiSelect
@@ -1095,12 +1072,12 @@ const FilterButton = ({
                   setTypeFilter(val);
                   onChange?.();
                 }}
-                placeholder="Types"
+                placeholder="Any type"
               />
             </div>
             <div className="space-y-1">
-              <label className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-                Work Model
+              <label className="text-[12px] font-semibold text-ink">
+                Work model
               </label>
               <MultiSelect
                 options={workModelOptions.map((w) => ({ value: w, label: w }))}
@@ -1109,12 +1086,12 @@ const FilterButton = ({
                   setWorkModelFilter(val);
                   onChange?.();
                 }}
-                placeholder="Work Models"
+                placeholder="Any work model"
               />
             </div>
             <div className="space-y-1">
-              <label className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-                Check-in Time
+              <label className="text-[12px] font-semibold text-ink">
+                Check-in time
               </label>
               <MultiSelect
                 options={TIME_OPTIONS}
@@ -1124,7 +1101,7 @@ const FilterButton = ({
                   setTimeFilter(val);
                   onChange?.();
                 }}
-                placeholder="Check-in Times"
+                placeholder="Any time"
               />
               {Array.isArray(timeFilter) && timeFilter.includes("custom") && (
                 <div className="mt-1 flex items-center gap-1">
@@ -1135,9 +1112,9 @@ const FilterButton = ({
                       setCustomTimeFrom(e.target.value);
                       onChange?.();
                     }}
-                    className="rounded border border-slate-200 px-1.5 py-1 text-xs w-20 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                    className="h-[29px] w-full min-w-0 rounded-[7px] border border-line px-1.5 text-[12px] focus:border-brand focus:outline-none"
                   />
-                  <span className="text-slate-400 text-[10px]">to</span>
+                  <span className="text-[12px] text-muted">to</span>
                   <input
                     type="time"
                     value={customTimeTo || ""}
@@ -1145,14 +1122,14 @@ const FilterButton = ({
                       setCustomTimeTo(e.target.value);
                       onChange?.();
                     }}
-                    className="rounded border border-slate-200 px-1.5 py-1 text-xs w-20 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                    className="h-[29px] w-full min-w-0 rounded-[7px] border border-line px-1.5 text-[12px] focus:border-brand focus:outline-none"
                   />
                 </div>
               )}
             </div>
             <div className="space-y-1">
-              <label className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-                Office Floor
+              <label className="text-[12px] font-semibold text-ink">
+                Office floor
               </label>
               <MultiSelect
                 options={FLOOR_OPTIONS}
@@ -1161,7 +1138,7 @@ const FilterButton = ({
                   setOfficeFloorFilter(val);
                   onChange?.();
                 }}
-                placeholder="Office Floors"
+                placeholder="Any floor"
               />
             </div>
           </div>
@@ -1179,7 +1156,7 @@ const FilterButton = ({
                 setOfficeFloorFilter([]);
                 onChange?.();
               }}
-              className="w-full text-center mt-2.5 pt-2.5 text-xs font-medium text-indigo-600 hover:text-indigo-700 border-t border-slate-100 cursor-pointer"
+              className="mt-3 w-full cursor-pointer border-t border-line-faint pt-2.5 text-center text-[12.5px] font-semibold text-brand-dark hover:underline"
             >
               Clear filters
             </button>
@@ -1208,22 +1185,12 @@ const SortMenu = ({ sortBy, setSortBy }) => {
 
   return (
     <div ref={ref} className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        className="inline-flex items-center gap-2 h-9 px-3 rounded-lg border border-slate-200 bg-white text-[13px] font-medium text-slate-700 hover:bg-slate-50 transition-colors"
-      >
-        <ArrowUpDown className="w-4 h-4 text-slate-500" />
-        <span className="hidden sm:inline">
-          Sort by{current?.value ? `: ${current.label}` : ""}
-        </span>
-        <ChevronDown
-          className={`w-3.5 h-3.5 text-slate-400 transition-transform ${open ? "rotate-180" : ""}`}
-        />
-      </button>
+      <FilterButton icon={ArrowUpDown} open={open} onClick={() => setOpen((o) => !o)}>
+        Sort by{current?.value ? `: ${current.label}` : ""}
+      </FilterButton>
 
       {open && (
-        <div className={`absolute ${alignClass} mt-1.5 z-40 w-48 bg-white rounded-xl shadow-xl border border-slate-200 py-1`}>
+        <div className={`absolute ${alignClass} z-40 mt-1.5 w-48 rounded-control border border-line bg-white p-1 shadow-pop`}>
           {SORT_OPTIONS.map((opt) => (
             <button
               key={opt.value || "default"}
@@ -1232,7 +1199,7 @@ const SortMenu = ({ sortBy, setSortBy }) => {
                 setSortBy(opt.value);
                 setOpen(false);
               }}
-              className="w-full flex items-center justify-between gap-2 px-3 py-2 text-[13px] text-slate-700 hover:bg-slate-50 transition-colors"
+              className="w-full flex items-center justify-between gap-2 rounded-[7px] px-2.5 py-[7px] text-[12.5px] text-ink transition-colors hover:bg-surface-head"
             >
               {opt.label}
               {sortBy === opt.value && (
@@ -1246,188 +1213,22 @@ const SortMenu = ({ sortBy, setSortBy }) => {
   );
 };
 
-/** Single clickable metric tile used inside KPI cards */
-const StatTile = ({
-  label,
-  value,
-  active,
-  onClick,
-  activeBg,
-  idleBg,
-  textClass,
-}) => (
-  <button
-    type="button"
-    onClick={onClick}
-    className={`p-2 rounded-xl text-center border transition-all hover:scale-[1.02] ${active ? activeBg : idleBg
-      }`}
-  >
-    <div
-      className={`text-base sm:text-lg font-extrabold font-mono leading-none ${textClass}`}
+/** One filter that is on, with a button to turn it off. */
+const FilterChip = ({ children, onRemove }) => (
+  <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-brand-line bg-brand-soft py-[3px] pl-3 pr-1.5 text-[12px] font-semibold text-brand-dark">
+    <span className="truncate">{children}</span>
+    <button
+      type="button"
+      onClick={onRemove}
+      aria-label="Remove this filter"
+      className="grid h-[18px] w-[18px] shrink-0 cursor-pointer place-items-center rounded-full transition-colors hover:bg-brand hover:text-white"
     >
-      {value}
-    </div>
-    <div
-      className={`text-[10px] font-bold uppercase tracking-wider mt-1 truncate ${textClass}`}
-    >
-      {label}
-    </div>
-  </button>
+      <X className="h-3 w-3" aria-hidden="true" />
+    </button>
+  </span>
 );
 
-/** Shared KPI card shell (icon + title + 3-tile grid) */
-const KpiCard = ({ icon: Icon, iconBg, title, children }) => (
-  <div className="bg-white border border-slate-200/70 rounded-2xl p-3.5 shadow-[0_1px_3px_rgba(0,0,0,0.04)] flex flex-col justify-between hover:shadow-md transition-all duration-200">
-    <div className="flex items-center justify-between gap-2 mb-2.5 min-h-[32px]">
-      <div className="flex items-center gap-2.5 min-w-0">
-        <div
-          className={`w-8 h-8 rounded-lg ${iconBg} flex items-center justify-center flex-shrink-0`}
-        >
-          <Icon className="w-4 h-4" />
-        </div>
-        <div className="text-[12.5px] font-bold text-slate-800 uppercase tracking-wider truncate">
-          {title}
-        </div>
-      </div>
-      {/* Optional right-side total can be passed as children header if needed */}
-    </div>
-    <div className="grid grid-cols-3 gap-1.5 pt-2 border-t border-slate-100">
-      {children}
-    </div>
-  </div>
-);
-
-function EmployeeActionMenu({
-  row,
-  statusParam,
-  setRestoreTarget,
-  handleConvertToFulltime,
-  onEditEmployee,
-  setEditingEmployee,
-  setFormDesignation,
-  setFormEmployeeType,
-  setFormWorkModel,
-  setIsModalOpen,
-  setArchiveTarget,
-  convertPending,
-  restorePending,
-  archivePending,
-  isNearBottom,
-}) {
-  const [isOpen, setIsOpen] = useState(false);
-  const menuRef = useRef(null);
-
-  useEffect(() => {
-    function handleClickOutside(event) {
-      if (menuRef.current && !menuRef.current.contains(event.target)) {
-        setIsOpen(false);
-      }
-    }
-    if (isOpen) {
-      document.addEventListener("mousedown", handleClickOutside);
-    }
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-    };
-  }, [isOpen]);
-
-  const positionClass = isNearBottom ? "bottom-full mb-1.5" : "top-full mt-1.5";
-
-  return (
-    <div
-      className={`relative inline-block text-left ${isOpen ? "z-[100]" : ""}`}
-      ref={menuRef}
-    >
-      <button
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          setIsOpen((prev) => !prev);
-        }}
-        className={`inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/30 transition-colors ${isOpen ? "bg-slate-100 text-slate-700" : ""
-          }`}
-        title="More actions"
-        aria-label="More actions"
-      >
-        <MoreVertical className="w-4 h-4" strokeWidth={1.5} />
-      </button>
-
-      {isOpen && (
-        <div
-          className={`absolute right-0 ${positionClass} z-50 w-44 bg-white rounded-xl shadow-[0_8px_24px_rgba(15,23,42,0.08)] border border-slate-200/80 py-1 text-[13px] font-normal focus:outline-none`}
-          onClick={(e) => e.stopPropagation()}
-        >
-          {statusParam === "archived" ? (
-            <button
-              type="button"
-              onClick={() => {
-                setIsOpen(false);
-                setRestoreTarget(row);
-              }}
-              disabled={restorePending}
-              className="w-full text-left px-3 py-2 text-slate-700 hover:bg-slate-50 hover:text-slate-900 flex items-center gap-2 transition-colors disabled:opacity-50"
-            >
-              <RotateCcw className="w-4 h-4 text-slate-400" strokeWidth={1.5} />
-              <span>Restore employee</span>
-            </button>
-          ) : (
-            <>
-              <button
-                type="button"
-                onClick={() => {
-                  setIsOpen(false);
-                  if (onEditEmployee) {
-                    onEditEmployee(row);
-                  } else {
-                    setEditingEmployee(row);
-                    setFormDesignation(row.designation || "Annotator/ Reviewer");
-                    setFormEmployeeType(row.employee_type || "Full-time");
-                    setFormWorkModel(row.work_model || "WFO");
-                    setIsModalOpen(true);
-                  }
-                }}
-                className="w-full text-left px-3 py-2 text-slate-700 hover:bg-slate-50 hover:text-slate-900 flex items-center gap-2 transition-colors"
-              >
-                <Edit className="w-4 h-4 text-slate-400" strokeWidth={1.5} />
-                <span>Edit profile</span>
-              </button>
-
-              {row.employee_type === "Intern" && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsOpen(false);
-                    handleConvertToFulltime(row);
-                  }}
-                  disabled={convertPending}
-                  className="w-full text-left px-3 py-2 text-slate-700 hover:bg-slate-50 hover:text-slate-900 flex items-center gap-2 transition-colors disabled:opacity-50"
-                >
-                  <ArrowUpCircle className="w-4 h-4 text-slate-400" strokeWidth={1.5} />
-                  <span>Promote to full-time</span>
-                </button>
-              )}
-
-              <div className="my-1 border-t border-slate-100" />
-
-              <button
-                type="button"
-                onClick={() => {
-                  setIsOpen(false);
-                  setArchiveTarget(row);
-                }}
-                disabled={archivePending}
-                className="w-full text-left px-3 py-2 text-rose-600 hover:bg-rose-50/70 flex items-center gap-2 transition-colors disabled:opacity-50"
-              >
-                <Trash2 className="w-4 h-4 text-rose-500" strokeWidth={1.5} />
-                <span>Archive</span>
-              </button>
-            </>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
+const percentOf = (part, whole) => (whole > 0 ? Math.round((part / whole) * 100) : 0);
 
 const EmployeesPage = () => {
   const queryClient = useQueryClient();
@@ -2166,20 +1967,6 @@ const EmployeesPage = () => {
     shouldSearchServer && sortedEmployees.length === 0 && serverMatches.length > 0;
   const displayedEmployees = usingServerResults ? serverMatches : sortedEmployees;
 
-  const getRowPopoverPosition = (row) => {
-    const pageIndex = employees.indexOf(row);
-    const isNearTop = pageIndex < 4;
-    return isNearTop ? "top-full mt-2" : "bottom-full mb-2";
-  };
-
-  const isRowNearBottom = (row) => {
-    const pageIndex = employees.indexOf(row);
-    const totalVisible = employees.length;
-    return totalVisible <= 2
-      ? pageIndex === totalVisible - 1
-      : pageIndex >= totalVisible - 2;
-  };
-
   // useEffect(() => {
   //   setCurrentPage(1);
   // }, [
@@ -2219,386 +2006,268 @@ const EmployeesPage = () => {
     }
   };
 
+  // Rows and tiles on the KPI cards switch a filter on or off. The list may be
+  // shorter afterwards, so it always goes back to page 1.
+  const toggleStatus = (status) => {
+    const params = new URLSearchParams(searchParams);
+    if (!status || statusParam === status) params.delete("status");
+    else params.set("status", status);
+    setSearchParams(params);
+    setCurrentPage(1);
+  };
+  const toggleIn = (setter, value) => {
+    setter((prev) => {
+      const list = Array.isArray(prev) ? prev : [];
+      return list.includes(value) ? list.filter((x) => x !== value) : [...list, value];
+    });
+    setCurrentPage(1);
+  };
+  const toggleRole = (role) => {
+    handleSelectColDesignation(role);
+    setCurrentPage(1);
+  };
+  const isOn = (list, value) => Array.isArray(list) && list.includes(value);
+  const clearDesignation = () => {
+    setDesignationFilter([]);
+    setColDesignation("");
+    setCurrentPage(1);
+  };
+  const otherRoles = Math.max(0, onRosterCount - annotatorCount - tlCount - pmCount);
+
+  const activeFilters = [
+    idleOnly && {
+      label: "Idle only",
+      onRemove: () => {
+        const params = new URLSearchParams(searchParams);
+        params.delete("idleOnly");
+        setSearchParams(params);
+      },
+    },
+    ["active", "inactive", "idle"].includes(statusParam) && {
+      label: `Status: ${statusParam}`,
+      onRemove: () => toggleStatus(null),
+    },
+    skillFilter.length > 0 && {
+      label: `Skills: ${skillFilter.join(", ")}`,
+      onRemove: () => {
+        setSkillFilter([]);
+        setCurrentPage(1);
+      },
+    },
+    (designationFilter.length > 0 || colDesignation) && {
+      label: `Designation: ${
+        designationFilter.length > 0 ? designationFilter.join(", ") : colDesignation === "TL" ? "Team leads" : colDesignation
+      }`,
+      onRemove: clearDesignation,
+    },
+    colType.length > 0 && {
+      label: `Type: ${colType.join(", ")}`,
+      onRemove: () => {
+        setColType([]);
+        setCurrentPage(1);
+      },
+    },
+    colWorkModel.length > 0 && {
+      label: `Work model: ${colWorkModel.join(", ")}`,
+      onRemove: () => {
+        setColWorkModel([]);
+        setCurrentPage(1);
+      },
+    },
+    timeFilter.length > 0 && {
+      label: `Check-in: ${timeFilter
+        .map((t) => {
+          if (t === "before_9") return "before 9 am";
+          if (t === "9_10") return "9 to 10 am";
+          if (t === "10_11") return "10 to 11 am";
+          if (t === "11_12") return "11 am to 12 pm";
+          if (t === "after_11" || t === "late") return "after 11 am";
+          if (t === "custom") return `${customTimeFrom || "start"} to ${customTimeTo || "end"}`;
+          return t;
+        })
+        .join(", ")}`,
+      onRemove: () => {
+        setTimeFilter([]);
+        setCustomTimeFrom("");
+        setCustomTimeTo("");
+        setCurrentPage(1);
+      },
+    },
+    officeFloorFilter.length > 0 && {
+      label: `Floor: ${officeFloorFilter.join(", ")}`,
+      onRemove: () => {
+        setOfficeFloorFilter([]);
+        setCurrentPage(1);
+      },
+    },
+  ].filter(Boolean);
+
   return (
-    <div className="space-y-3">
-      {/* KPI Overview Cards Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-        {/* KPI 1: Total Employees (keeps the big total on the right) */}
-        <div className="bg-white border border-slate-200/70 rounded-2xl p-3.5 shadow-[0_1px_3px_rgba(0,0,0,0.04)] flex flex-col justify-between hover:shadow-md transition-all duration-200">
-          <div className="flex items-center justify-between gap-2 mb-2.5">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center flex-shrink-0">
-                <Users className="w-4 h-4" />
-              </div>
-              <div className="text-[12.5px] font-bold text-slate-800 uppercase tracking-wider truncate">
-                TOTAL EMPLOYEES
-              </div>
-            </div>
-            <div className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight font-mono flex-shrink-0">
-              {onRosterCount}
-            </div>
-          </div>
-          <div className="grid grid-cols-3 gap-1.5 pt-2 border-t border-slate-100">
-            <StatTile
-              label="Active"
-              value={activeCount}
-              active={statusParam === "active"}
-              onClick={() => {
-                const params = new URLSearchParams(searchParams);
-                if (statusParam === "active") params.delete("status");
-                else params.set("status", "active");
-                setSearchParams(params);
-              }}
-              activeBg="bg-emerald-100/90 border-emerald-300 ring-2 ring-emerald-500/20"
-              idleBg="bg-emerald-50/60 border-emerald-100/80 hover:bg-emerald-100/60"
-              textClass="text-emerald-700"
-            />
-            <StatTile
-              label="Inactive"
-              value={inactiveCount}
-              active={statusParam === "inactive"}
-              onClick={() => {
-                const params = new URLSearchParams(searchParams);
-                if (statusParam === "inactive") params.delete("status");
-                else params.set("status", "inactive");
-                setSearchParams(params);
-              }}
-              activeBg="bg-slate-200 border-slate-400 ring-2 ring-slate-500/20"
-              idleBg="bg-slate-50 border-slate-100 hover:bg-slate-100"
-              textClass="text-slate-700"
-            />
-            <StatTile
-              label="Idle"
-              value={idleCount}
-              active={statusParam === "idle"}
-              onClick={() => {
-                const params = new URLSearchParams(searchParams);
-                if (statusParam === "idle") params.delete("status");
-                else params.set("status", "idle");
-                setSearchParams(params);
-              }}
-              activeBg="bg-amber-100/90 border-amber-300 ring-2 ring-amber-500/20"
-              idleBg="bg-amber-50/60 border-amber-100/80 hover:bg-amber-100/60"
-              textClass="text-amber-700"
-            />
-          </div>
-        </div>
+    <div className="space-y-4">
+      <Tabs
+        label="Employee lists"
+        value={statusParam === "archived" ? "archived" : "active"}
+        onChange={(key) => {
+          const params = new URLSearchParams(searchParams);
+          if (key === "archived") params.set("status", "archived");
+          else params.delete("status");
+          setSearchParams(params);
+        }}
+        items={[
+          { key: "active", label: "Active team", count: hasTeamCounts ? activeTeamCount : null },
+          { key: "archived", label: "Archived / former", count: hasTeamCounts ? archivedTeamCount : null },
+        ]}
+      />
 
-        {/* KPI 2: Work Model */}
+      <KpiGrid>
         <KpiCard
-          icon={UserCheck}
-          iconBg="bg-emerald-50 text-emerald-600"
-          title="WORK MODEL"
-        >
-          <StatTile
-            label="WFO"
-            value={wfoCount}
-            active={Array.isArray(colWorkModel) && colWorkModel.includes("WFO")}
-            onClick={() => setColWorkModel((prev) => {
-              const arr = Array.isArray(prev) ? prev : [];
-              return arr.includes("WFO") ? arr.filter((x) => x !== "WFO") : [...arr, "WFO"];
-            })}
-            activeBg="bg-indigo-100/90 border-indigo-300 ring-2 ring-indigo-500/20"
-            idleBg="bg-indigo-50/60 border-indigo-100/80 hover:bg-indigo-100/60"
-            textClass="text-indigo-700"
-          />
-          <StatTile
-            label="WFH"
-            value={wfhCount}
-            active={Array.isArray(colWorkModel) && colWorkModel.includes("WFH")}
-            onClick={() => setColWorkModel((prev) => {
-              const arr = Array.isArray(prev) ? prev : [];
-              return arr.includes("WFH") ? arr.filter((x) => x !== "WFH") : [...arr, "WFH"];
-            })}
-            activeBg="bg-cyan-100/90 border-cyan-300 ring-2 ring-cyan-500/20"
-            idleBg="bg-cyan-50/60 border-cyan-100/80 hover:bg-cyan-100/60"
-            textClass="text-cyan-700"
-          />
-          <StatTile
-            label="Hybrid"
-            value={hybridCount}
-            active={Array.isArray(colWorkModel) && colWorkModel.includes("Hybrid")}
-            onClick={() => setColWorkModel((prev) => {
-              const arr = Array.isArray(prev) ? prev : [];
-              return arr.includes("Hybrid") ? arr.filter((x) => x !== "Hybrid") : [...arr, "Hybrid"];
-            })}
-            activeBg="bg-purple-100/90 border-purple-300 ring-2 ring-purple-500/20"
-            idleBg="bg-purple-50/60 border-purple-100/80 hover:bg-purple-100/60"
-            textClass="text-purple-700"
-          />
-        </KpiCard>
-
-        {/* KPI 3: Employment Type */}
+          icon={Users}
+          title="Total employees"
+          value={onRosterCount}
+          unit="on roster"
+          sub="active team"
+          loading={!hasTeamCounts}
+          onClick={() => toggleStatus(null)}
+          titleHint="Show the whole active team"
+          visual={
+            <KpiRows
+              rows={[
+                { label: "Active", value: activeCount, tone: "green", active: statusParam === "active", onClick: () => toggleStatus("active") },
+                { label: "Inactive", value: inactiveCount, tone: "neutral", active: statusParam === "inactive", onClick: () => toggleStatus("inactive") },
+                { label: "Idle", value: idleCount, tone: "amber", active: statusParam === "idle", onClick: () => toggleStatus("idle") },
+              ]}
+            />
+          }
+          footer={
+            <span>
+              <b className="text-[#08664F]">{percentOf(activeCount, onRosterCount)}%</b> of the team is active
+            </span>
+          }
+        />
         <KpiCard
-          icon={Briefcase}
-          iconBg="bg-purple-50 text-purple-600"
-          title="EMPLOYEE TYPES"
-        >
-          <StatTile
-            label="Full-time"
-            value={fullTimeCount}
-            active={Array.isArray(colType) && colType.includes("Full-time")}
-            onClick={() => setColType((prev) => {
-              const arr = Array.isArray(prev) ? prev : [];
-              return arr.includes("Full-time") ? arr.filter((x) => x !== "Full-time") : [...arr, "Full-time"];
-            })}
-            activeBg="bg-emerald-100/90 border-emerald-300 ring-2 ring-emerald-500/20"
-            idleBg="bg-emerald-50/60 border-emerald-100/80 hover:bg-emerald-100/60"
-            textClass="text-emerald-700"
-          />
-          <StatTile
-            label="Intern"
-            value={internCount}
-            active={Array.isArray(colType) && colType.includes("Intern")}
-            onClick={() => setColType((prev) => {
-              const arr = Array.isArray(prev) ? prev : [];
-              return arr.includes("Intern") ? arr.filter((x) => x !== "Intern") : [...arr, "Intern"];
-            })}
-            activeBg="bg-amber-100/90 border-amber-300 ring-2 ring-amber-500/20"
-            idleBg="bg-amber-50/60 border-amber-100/80 hover:bg-amber-100/60"
-            textClass="text-amber-700"
-          />
-          <StatTile
-            label="Contract"
-            value={contractCount}
-            active={Array.isArray(colType) && colType.includes("Contract")}
-            onClick={() => setColType((prev) => {
-              const arr = Array.isArray(prev) ? prev : [];
-              return arr.includes("Contract") ? arr.filter((x) => x !== "Contract") : [...arr, "Contract"];
-            })}
-            activeBg="bg-sky-100/90 border-sky-300 ring-2 ring-sky-500/20"
-            idleBg="bg-sky-50/60 border-sky-100/80 hover:bg-sky-100/60"
-            textClass="text-sky-700"
-          />
-        </KpiCard>
-
-        {/* KPI 4: Role Designations */}
+          icon={Home}
+          tone="green"
+          title="Work model"
+          value={onRosterCount}
+          unit="people"
+          sub="by work location"
+          loading={!hasTeamCounts}
+          onClick={() => {
+            setColWorkModel([]);
+            setCurrentPage(1);
+          }}
+          titleHint="Show every work model"
+          visual={
+            <KpiTiles
+              tiles={[
+                { label: "Office", value: wfoCount, tone: "green", icon: Building2, active: isOn(colWorkModel, "WFO"), onClick: () => toggleIn(setColWorkModel, "WFO") },
+                { label: "Home", value: wfhCount, tone: "violet", icon: Home, active: isOn(colWorkModel, "WFH"), onClick: () => toggleIn(setColWorkModel, "WFH") },
+              ]}
+            />
+          }
+          footer={
+            <span>
+              <b className="text-ink">{percentOf(wfoCount, onRosterCount)}%</b> office,{" "}
+              <b className="text-ink">{percentOf(wfhCount, onRosterCount)}%</b> home,{" "}
+              <button
+                type="button"
+                aria-pressed={isOn(colWorkModel, "Hybrid")}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  toggleIn(setColWorkModel, "Hybrid");
+                }}
+                className="cursor-pointer hover:text-brand-dark hover:underline"
+              >
+                <b className="text-ink">{hybridCount}</b> hybrid
+              </button>
+            </span>
+          }
+        />
+        <KpiCard
+          icon={Contact2}
+          tone="violet"
+          title="Employee types"
+          value={internCount}
+          unit="interns"
+          sub={`of ${onRosterCount} people`}
+          loading={!hasTeamCounts}
+          onClick={() => {
+            setColType([]);
+            setCurrentPage(1);
+          }}
+          titleHint="Show every employee type"
+          visual={
+            <KpiFaces
+              items={[
+                { label: "Full-time", value: fullTimeCount, tone: "green", icon: Briefcase, active: isOn(colType, "Full-time"), onClick: () => toggleIn(setColType, "Full-time") },
+                { label: "Intern", value: internCount, tone: "violet", icon: GraduationCap, active: isOn(colType, "Intern"), onClick: () => toggleIn(setColType, "Intern") },
+                { label: "Contract", value: contractCount, tone: "amber", icon: FileSignature, active: isOn(colType, "Contract"), onClick: () => toggleIn(setColType, "Contract") },
+              ]}
+            />
+          }
+          footer={
+            <span>
+              <b className="text-ink">{percentOf(internCount, onRosterCount)}%</b> interns,{" "}
+              <b className="text-ink">{percentOf(fullTimeCount, onRosterCount)}%</b> full-time,{" "}
+              <b className="text-ink">{percentOf(contractCount, onRosterCount)}%</b> contract
+            </span>
+          }
+        />
         <KpiCard
           icon={Award}
-          iconBg="bg-sky-50 text-sky-600"
-          title="DESIGNATION ROLES"
-        >
-          <StatTile
-            label="PMs"
-            value={pmCount}
-            active={colDesignation === "Manager"}
-            onClick={() => handleSelectColDesignation("Manager")}
-            activeBg="bg-indigo-100/90 border-indigo-300 ring-2 ring-indigo-500/20"
-            idleBg="bg-indigo-50/60 border-indigo-100/80 hover:bg-indigo-100/60"
-            textClass="text-indigo-700"
-          />
-          <StatTile
-            label="TL"
-            value={tlCount}
-            active={colDesignation === "TL"}
-            onClick={() => handleSelectColDesignation("TL")}
-            activeBg="bg-purple-100/90 border-purple-300 ring-2 ring-purple-500/20"
-            idleBg="bg-purple-50/60 border-purple-100/80 hover:bg-purple-100/60"
-            textClass="text-purple-700"
-          />
-          <StatTile
-            label="Annotators"
-            value={annotatorCount}
-            active={colDesignation === "Annotator"}
-            onClick={() => handleSelectColDesignation("Annotator")}
-            activeBg="bg-sky-100/90 border-sky-300 ring-2 ring-sky-500/20"
-            idleBg="bg-sky-50/60 border-sky-100/80 hover:bg-sky-100/60"
-            textClass="text-sky-700"
-          />
-        </KpiCard>
-      </div>
-      {/* Tabs and Toolbar Row */}
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-slate-200">
-        {/* Tabs for Active Team vs Archived */}
-        <div className="flex">
-          <button
-            onClick={() => {
-              const params = new URLSearchParams(searchParams);
-              params.delete("status");
-              setSearchParams(params);
-            }}
-            className={`px-4 py-2 text-sm font-semibold border-b-2 -mb-px transition-colors ${statusParam !== "archived"
-              ? "border-indigo-600 text-indigo-600"
-              : "border-transparent text-slate-500 hover:text-slate-700"
-              }`}
-          >
-            <span className="inline-flex items-center gap-2">
-              Active Team
-              {hasTeamCounts && (
-                <span
-                  className={`rounded-md px-1.5 py-0.5 text-xs font-semibold tabular-nums ${statusParam !== "archived"
-                    ? "bg-indigo-50 text-indigo-600"
-                    : "bg-slate-100 text-slate-500"
-                    }`}
-                >
-                  {activeTeamCount}
-                </span>
-              )}
+          tone="blue"
+          title="Designation roles"
+          value={annotatorCount}
+          unit="annotators"
+          sub={`of ${onRosterCount} people`}
+          loading={!hasTeamCounts}
+          onClick={clearDesignation}
+          titleHint="Show every designation"
+          visual={
+            <KpiRows
+              rows={[
+                { label: "Annotators", value: annotatorCount, tone: "blue", active: colDesignation === "Annotator", onClick: () => toggleRole("Annotator") },
+                { label: "Team leads", value: tlCount, tone: "violet", active: colDesignation === "TL", onClick: () => toggleRole("TL") },
+                { label: "PMs", value: pmCount, tone: "brand", active: colDesignation === "Manager", onClick: () => toggleRole("Manager") },
+              ]}
+            />
+          }
+          footer={
+            <span>
+              <b className="text-ink">{otherRoles}</b> in other roles
             </span>
-          </button>
-          <button
-            onClick={() => {
-              const params = new URLSearchParams(searchParams);
-              params.set("status", "archived");
-              setSearchParams(params);
+          }
+        />
+      </KpiGrid>
+
+      <div className="flex flex-wrap items-center gap-[9px]">
+        <div title="Search by name, email or Encord ID">
+          <SearchBar
+            size="lg"
+            width="w-64 max-w-full"
+            clearable
+            value={searchQuery}
+            onChange={(value) => {
+              setSearchQuery(value);
+              setCurrentPage(1);
             }}
-            className={`px-4 py-2 text-sm font-semibold border-b-2 -mb-px transition-colors ${statusParam === "archived"
-              ? "border-indigo-600 text-indigo-600"
-              : "border-transparent text-slate-500 hover:text-slate-700"
-              }`}
-          >
-            <span className="inline-flex items-center gap-2">
-              Archived / Former
-              {hasTeamCounts && (
-                <span
-                  className={`rounded-md px-1.5 py-0.5 text-xs font-semibold tabular-nums ${statusParam === "archived"
-                    ? "bg-indigo-50 text-indigo-600"
-                    : "bg-slate-100 text-slate-500"
-                    }`}
-                >
-                  {archivedTeamCount}
-                </span>
-              )}
-            </span>
-          </button>
+            placeholder="Search employees..."
+          />
         </div>
-
-        {/* Right cluster: chips · search · filter · sort · add */}
-        <div className="flex flex-wrap items-center gap-2 pb-2">
-          {idleOnly && (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200">
-              Idle Only
-              <button
-                type="button"
-                onClick={() => {
-                  const params = new URLSearchParams(searchParams);
-                  params.delete("idleOnly");
-                  setSearchParams(params);
-                }}
-                className="hover:text-amber-900 cursor-pointer"
-              >
-                <X className="w-3 h-3" />
-              </button>
-            </span>
-          )}
-          {statusParam === "archived" && (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-200">
-              Status: Archived
-              <button
-                type="button"
-                onClick={() => {
-                  const params = new URLSearchParams(searchParams);
-                  params.delete("status");
-                  setSearchParams(params);
-                }}
-                className="hover:text-indigo-900 cursor-pointer"
-              >
-                <X className="w-3 h-3" />
-              </button>
-            </span>
-          )}
-          {Array.isArray(skillFilter) && skillFilter.length > 0 && (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-blue-50 text-blue-700 border border-blue-200">
-              Skills: {skillFilter.join(", ")}
-              <button
-                type="button"
-                onClick={() => {
-                  setSkillFilter([]);
-                  setCurrentPage(1);
-                }}
-                className="hover:text-blue-900 cursor-pointer"
-              >
-                <X className="w-3 h-3" />
-              </button>
-            </span>
-          )}
-          {Array.isArray(designationFilter) && designationFilter.length > 0 && (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-200">
-              Designation: {designationFilter.join(", ")}
-              <button
-                type="button"
-                onClick={() => {
-                  setDesignationFilter([]);
-                  setColDesignation("");
-                  setCurrentPage(1);
-                }}
-                className="hover:text-indigo-900 cursor-pointer"
-              >
-                <X className="w-3 h-3" />
-              </button>
-            </span>
-          )}
-          {Array.isArray(colType) && colType.length > 0 && (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
-              Type: {colType.join(", ")}
-              <button
-                type="button"
-                onClick={() => {
-                  setColType([]);
-                  setCurrentPage(1);
-                }}
-                className="hover:text-emerald-900 cursor-pointer"
-              >
-                <X className="w-3 h-3" />
-              </button>
-            </span>
-          )}
-          {Array.isArray(colWorkModel) && colWorkModel.length > 0 && (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-purple-50 text-purple-700 border border-purple-200">
-              Work Model: {colWorkModel.join(", ")}
-              <button
-                type="button"
-                onClick={() => {
-                  setColWorkModel([]);
-                  setCurrentPage(1);
-                }}
-                className="hover:text-purple-900 cursor-pointer"
-              >
-                <X className="w-3 h-3" />
-              </button>
-            </span>
-          )}
-          {Array.isArray(timeFilter) && timeFilter.length > 0 && (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200">
-              Time: {timeFilter.map((t) => {
-                if (t === "before_9") return "Before 9 AM";
-                if (t === "9_10") return "9-10 AM";
-                if (t === "10_11") return "10-11 AM";
-                if (t === "11_12") return "11-12 PM";
-                if (t === "after_11" || t === "late") return "After 11 AM";
-                if (t === "custom") return `Custom (${customTimeFrom || 'start'} - ${customTimeTo || 'end'})`;
-                return t;
-              }).join(", ")}
-              <button
-                type="button"
-                onClick={() => {
-                  setTimeFilter([]);
-                  setCustomTimeFrom("");
-                  setCustomTimeTo("");
-                  setCurrentPage(1);
-                }}
-                className="hover:text-amber-900 cursor-pointer"
-              >
-                <X className="w-3 h-3" />
-              </button>
-            </span>
-          )}
-          {Array.isArray(officeFloorFilter) && officeFloorFilter.length > 0 && (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-200">
-              Floor: {officeFloorFilter.map((f) => `Floor ${f}`).join(", ")}
-              <button
-                type="button"
-                onClick={() => {
-                  setOfficeFloorFilter([]);
-                  setCurrentPage(1);
-                }}
-                className="hover:text-indigo-900 cursor-pointer"
-              >
-                <X className="w-3 h-3" />
-              </button>
-            </span>
-          )}
-
+        <Button
+          size="lg"
+          onClick={() => {
+            setEditingEmployee(null);
+            setFormDesignation("Annotator/ Reviewer");
+            setFormEmployeeType("Full-time");
+            setFormWorkModel("WFO");
+            setIsModalOpen(true);
+          }}
+        >
+          <Plus className="h-[14px] w-[14px]" strokeWidth={2} aria-hidden="true" />
+          Add Employee
+        </Button>
+        <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
           <ExportButton
             variant="icon"
             size="md"
@@ -2607,8 +2276,8 @@ const EmployeesPage = () => {
             disabled={isLoading || totalEmployeesFiltered === 0}
             title="Download filtered employees as Excel (.xlsx)"
           />
-
-          <FilterButton
+          <SortMenu sortBy={sortBy} setSortBy={setSortBy} />
+          <FiltersMenu
             predefinedSkills={predefinedSkills}
             skillFilter={skillFilter}
             setSkillFilter={setSkillFilter}
@@ -2634,64 +2303,23 @@ const EmployeesPage = () => {
             setOfficeFloorFilter={setOfficeFloorFilter}
             onChange={() => setCurrentPage(1)}
           />
-
-          <SortMenu sortBy={sortBy} setSortBy={setSortBy} />
-
-          {/* Search */}
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => {
-                setSearchQuery(e.target.value);
-                setCurrentPage(1);
-              }}
-              placeholder="Search name, email or Encord ID..."
-              title="Searches the loaded roster first, then the server by Encord ID"
-              className="h-9 w-52 sm:w-64 pl-9 pr-9 rounded-lg border border-slate-200 bg-white text-[13px] text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 focus:border-indigo-300 transition-all"
-            />
-            {searchQuery ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setSearchQuery("");
-                  setCurrentPage(1);
-                }}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            ) : (
-              <kbd className="absolute right-2.5 top-1/2 -translate-y-1/2 hidden sm:inline-flex items-center h-5 px-1.5 rounded border border-slate-200 bg-slate-50 text-[10px] font-medium text-slate-400 pointer-events-none">
-                ⌘1
-              </kbd>
-            )}
-          </div>
-
-
-          <button
-            type="button"
-            onClick={() => {
-              setEditingEmployee(null);
-              setFormDesignation("Annotator/ Reviewer");
-              setFormEmployeeType("Full-time");
-              setFormWorkModel("WFO");
-              setIsModalOpen(true);
-            }}
-            className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-indigo-600 text-white text-[13px] font-semibold hover:bg-indigo-700 shadow-sm transition-colors"
-          >
-            <Plus className="w-4 h-4" />
-            Add Employee
-          </button>
         </div>
+        {activeFilters.length > 0 && (
+          <div className="flex basis-full flex-wrap gap-1.5">
+            {activeFilters.map((f) => (
+              <FilterChip key={f.label} onRemove={f.onRemove}>
+                {f.label}
+              </FilterChip>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Server-search notice. Shown only when the rows below did not come from
           the current view, so an archived person appearing is explained rather
           than surprising. */}
       {usingServerResults && (
-        <div className="mb-3 flex items-start gap-2 rounded-lg border border-indigo-100 bg-indigo-50/60 px-3 py-2 text-[12.5px] text-indigo-800">
+        <div className="flex items-start gap-2 rounded-[9px] border border-brand-line bg-brand-soft px-3 py-2 text-[12.5px] text-ink">
           <Search className="mt-0.5 h-3.5 w-3.5 flex-shrink-0" />
           <span>
             No match on this page — showing{" "}
@@ -2705,11 +2333,10 @@ const EmployeesPage = () => {
       )}
 
       <Table
-        variant="untitled"
-        allowOverflow
-        cellPadding="px-4 py-2"
-        rowHeight="h-14"
-        className="!border-slate-200/80 !shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
+        variant="dashboard"
+        rowHeight="h-[52px]"
+        minWidth={1010}
+        className="overflow-hidden"
         loading={isFetching || skillsLoading}
         skeletonRows={10}
         columns={[
@@ -2719,392 +2346,232 @@ const EmployeesPage = () => {
               <button
                 type="button"
                 onClick={cycleNameSort}
-                className="inline-flex items-center gap-1 rounded-md px-1 -mx-1 py-0.5 text-slate-600 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/30 transition-colors"
+                aria-label="Sort by employee name"
+                className="inline-flex cursor-pointer items-center gap-1.5"
               >
                 Employee
                 {sortBy === "name-asc" ? (
-                  <ArrowUp className="w-4 h-4 text-indigo-600" strokeWidth={1.5} />
+                  <ArrowUp className="h-3 w-3 text-brand" strokeWidth={2} />
                 ) : sortBy === "name-desc" ? (
-                  <ArrowDown className="w-4 h-4 text-indigo-600" strokeWidth={1.5} />
+                  <ArrowDown className="h-3 w-3 text-brand" strokeWidth={2} />
                 ) : (
-                  <ArrowUpDown className="w-4 h-4 text-slate-400" strokeWidth={1.5} />
+                  <ArrowUpDown className="h-3 w-3 text-brand" strokeWidth={2} />
                 )}
               </button>
             ),
-            width: isHrOps ? "w-[20%]" : "w-[22%]",
-            render: (value, row) => {
-              const positionClass = getRowPopoverPosition(row);
-              // Display only: middle names dropped and CAPS-LOCK names cased, so
-              // the column reads evenly. The stored name is untouched — the hover
-              // card below still shows it in full, and search/sort use it.
-              const shortName = formatDisplayName(value) || value;
-              return (
-                <div className="flex items-center gap-3 min-w-0">
-                  <UserAvatar
-                    src={row.avatar_url}
-                    name={value || "?"}
-                    size="md"
-                  />
-                  <div className="group relative min-w-0 flex-1">
-                    <Link
-                      to={`/admin/employees/${row.id}`}
-                      className="block text-[14px] font-medium text-slate-900 truncate leading-5 hover:text-indigo-600 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/30 rounded-sm transition-colors"
-                      title={value}
-                    >
-                      {shortName}
-                    </Link>
-                    {row.email && (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          navigator.clipboard.writeText(row.email);
-                          toast.success("Email copied to clipboard");
-                        }}
-                        className="block max-w-full text-left text-[12px] font-normal text-slate-500 hover:text-indigo-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/30 rounded-sm transition-colors leading-4 mt-0.5 truncate cursor-pointer"
-                        title={`Copy ${row.email}`}
-                      >
-                        {row.email}
-                      </button>
-                    )}
-                    {/* Light hover card — full name + email */}
-                    <div
-                      className={`absolute left-0 ${positionClass} hidden group-hover:block z-40 p-3 bg-white rounded-xl shadow-[0_8px_24px_rgba(15,23,42,0.08)] border border-slate-200/80 min-w-[200px] max-w-[280px] pointer-events-none`}
-                    >
-                      <div className="text-[13px] font-medium text-slate-900 break-words">
-                        {value}
-                      </div>
-                      <div className="text-[12px] text-slate-500 break-words mt-0.5">
-                        {row.email}
-                      </div>
-                      {/* Encord ID is searchable, so it is worth being able to
-                          read the value a search matched on. */}
-                      {row.encord_id && (
-                        <div className="text-[12px] font-mono text-slate-500 break-words mt-2 pt-2 border-t border-slate-100">
-                          Encord: {String(row.encord_id).trim()}
-                        </div>
-                      )}
+            width: "w-[20.3%]",
+            render: (value, row) => (
+              // Display only: middle names dropped and CAPS-LOCK names cased, so the
+              // column reads evenly. The hover card still shows the stored name, and
+              // search and sort use it.
+              <div className="flex min-w-0 items-center gap-2.5">
+                <UserAvatar src={row.avatar_url} name={value || "?"} size="lg" />
+                <HoverCard
+                  className="min-w-0 flex-1 leading-[1.4]"
+                  content={
+                    <div className="break-words">
+                      <p className="font-semibold">{value}</p>
+                      <p className="text-muted">{row.email}</p>
+                      {row.encord_id && <p className="mt-1 text-muted">Encord ID: {String(row.encord_id).trim()}</p>}
                     </div>
-                  </div>
-                </div>
-              );
-            },
+                  }
+                >
+                  <Link
+                    to={`/admin/employees/${row.id}`}
+                    className="block truncate text-[13px] font-semibold text-ink transition-colors hover:text-brand-dark hover:underline"
+                  >
+                    {formatDisplayName(value) || value}
+                  </Link>
+                  {row.email && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        navigator.clipboard.writeText(row.email);
+                        toast.success("Email copied to clipboard");
+                      }}
+                      className="block max-w-full cursor-pointer truncate text-left text-[12px] text-muted transition-colors hover:text-brand-dark"
+                      aria-label={`Copy ${row.email}`}
+                    >
+                      {row.email}
+                    </button>
+                  )}
+                </HoverCard>
+              </div>
+            ),
           },
           {
             key: "designation",
             label: "Designation",
-            width: isHrOps ? "w-[12%]" : "w-[13%]",
+            width: "w-[12%]",
             render: (value) => (
-              <span
-                className="block truncate text-[13px] font-normal text-slate-600"
-                title={value || undefined}
-              >
-                {value || "—"}
+              <span className={`block truncate ${value ? "" : "text-faint"}`} title={value || undefined}>
+                {value ? value.replace(/\s*\/\s*/g, " / ") : "Not set"}
               </span>
             ),
           },
           {
             key: "employee_type",
             label: "Type",
-            align: "left",
-            width: "w-[8%]",
+            width: "w-[8.3%]",
             render: (value, row) => {
-              const valStr = String(value || "")
-                .toLowerCase()
-                .replace("-", " ")
-                .trim();
-              const isFulltime =
-                valStr.includes("full time") || valStr === "fulltime";
-              const isIntern = valStr.includes("intern");
-              const isContract =
-                valStr.includes("contractor") || valStr.includes("part time");
-              const hasPromotion = Boolean(row.converted_to_fulltime_at);
-
-              const dotClass = isFulltime
-                ? "bg-emerald-500"
-                : isIntern
-                  ? "bg-amber-500"
-                  : isContract
-                    ? "bg-sky-500"
-                    : "bg-slate-300";
-
-              const positionClass = getRowPopoverPosition(row);
-
+              const type = String(value || "").toLowerCase();
+              const dot = type.includes("full")
+                ? "bg-[#0B7D62]"
+                : type.includes("intern")
+                  ? "bg-[#6D45DB]"
+                  : type.includes("contract") || type.includes("part")
+                    ? "bg-[#F2A51F]"
+                    : "bg-[#7C84A3]";
               return (
-                <div className="group relative inline-flex items-center gap-2 whitespace-nowrap cursor-default">
-                  <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotClass}`} />
-                  <span className="text-[13px] font-normal text-slate-700">
-                    {value || "—"}
-                  </span>
-
-                  {hasPromotion && (
-                    <div
-                      className={`absolute left-0 ${positionClass} hidden group-hover:flex flex-col gap-1 z-30 p-3 bg-white text-slate-700 rounded-xl shadow-[0_8px_24px_rgba(15,23,42,0.08)] border border-slate-200/80 min-w-[200px] max-w-[260px] pointer-events-none whitespace-normal`}
-                    >
-                      <div className="text-[12px] font-medium text-slate-500">
-                        Promotion details
-                      </div>
-                      <div className="text-[12px] text-slate-600 leading-5">
-                        Promoted from{" "}
-                        <span className="font-medium text-slate-900">
-                          {row.previous_employee_type || "Intern"}
-                        </span>{" "}
-                        on{" "}
-                        <span className="font-medium text-slate-900 tabular-nums">
-                          {formatDateDeterministic(
-                            row.converted_to_fulltime_at,
-                          )}
-                        </span>
-                      </div>
-                    </div>
-                  )}
-                </div>
+                <HoverCard
+                  className="flex w-fit items-center gap-1.5"
+                  disabled={!row.converted_to_fulltime_at}
+                  title="Promotion"
+                  content={
+                    <p>
+                      From {row.previous_employee_type || "Intern"} on{" "}
+                      <strong className="font-semibold">{formatDateDeterministic(row.converted_to_fulltime_at)}</strong>
+                    </p>
+                  }
+                >
+                  <i className={`h-[7px] w-[7px] shrink-0 rounded-full ${dot}`} />
+                  {value || "Not set"}
+                </HoverCard>
               );
             },
           },
           {
             key: "date_of_joining",
-            label: "Date of Joining",
-            align: "left",
-            width: "w-[10%]",
-            render: (_, row) => {
-              const dateVal = row.date_of_joining;
-              if (!dateVal) {
-                return (
-                  <span className="text-[13px] text-slate-400">—</span>
-                );
-              }
-              return (
-                <span className="text-[13px] font-normal text-slate-700 tabular-nums whitespace-nowrap">
-                  {formatDateDeterministic(dateVal)}
-                </span>
-              );
-            },
+            label: "Date of joining",
+            width: "w-[10.2%]",
+            render: (value) =>
+              value ? formatDateDeterministic(value) : <span className="text-faint">Not set</span>,
           },
           {
             key: "work_model",
-            label: "Work Model",
-            align: "left",
-            width: "w-[7%]",
-            render: (value, row) => (
-              <span className="text-[13px] font-normal text-slate-600 whitespace-nowrap">
-                {row.work_model || value || "WFO"}
-              </span>
-            ),
+            label: "Work model",
+            width: "w-[7.4%]",
+            render: (value) => value || "WFO",
           },
           {
             key: "reporting_manager",
-            label: "Reporting Manager",
-            align: "left",
-            width: isHrOps ? "w-[12%]" : "w-[13%]",
+            label: "Reporting manager",
+            width: "w-[13%]",
             render: (_, row) => {
               const managers = row.managers || [];
-              if (managers.length === 0) {
-                return (
-                  <span className="text-[13px] text-slate-400">—</span>
-                );
-              }
-
-              const positionClass = getRowPopoverPosition(row);
-              const primaryManager = formatDisplayName(managers[0]) || managers[0];
-              const extraManagers = managers.length - 1;
-
+              if (managers.length === 0) return <span className="text-faint">None</span>;
               return (
-                <div
-                  className="group relative flex items-center gap-2 min-w-0 cursor-default"
-                  title={managers.join(", ")}
+                <HoverCard
+                  className="flex min-w-0 items-center gap-1.5"
+                  title={managers.length > 1 ? "Reporting managers" : "Reporting manager"}
+                  count={managers.length}
+                  content={<HoverTags items={managers} />}
                 >
-                  <span className="text-[13px] font-normal text-slate-700 truncate">
-                    {primaryManager}
-                  </span>
-                  {extraManagers > 0 && (
-                    <span className="inline-flex items-center justify-center shrink-0 h-5 min-w-5 rounded-md bg-slate-100 px-1.5 text-[11px] font-medium text-slate-600 tabular-nums">
-                      +{extraManagers}
-                    </span>
-                  )}
-
-                  {(extraManagers > 0 ||
-                    (managers[0] || "").length > 18 ||
-                    formatDisplayName(managers[0]) !== managers[0]) && (
-                    <div
-                      className={`absolute left-0 ${positionClass} hidden group-hover:flex flex-col gap-2 z-30 p-3 bg-white text-slate-700 rounded-xl shadow-[0_8px_24px_rgba(15,23,42,0.08)] border border-slate-200/80 min-w-[200px] max-w-[280px] pointer-events-none whitespace-normal`}
-                    >
-                      <div className="flex items-center justify-between text-[12px] font-medium text-slate-500 pb-2 border-b border-slate-100">
-                        <span>
-                          Reporting manager{managers.length > 1 ? "s" : ""}
-                        </span>
-                        <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600 tabular-nums">
-                          {managers.length}
-                        </span>
-                      </div>
-                      <div className="flex flex-wrap gap-1">
-                        {managers.map((name, idx) => (
-                          <span
-                            key={idx}
-                            className="inline-flex items-center px-2 py-0.5 rounded-md text-[12px] font-medium bg-slate-50 text-slate-700 border border-slate-200/80"
-                          >
-                            {name}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
+                  <span className="truncate">{formatDisplayName(managers[0]) || managers[0]}</span>
+                  {managers.length > 1 && <MoreCount>+{managers.length - 1}</MoreCount>}
+                </HoverCard>
               );
             },
           },
           {
             key: "today_checkin",
-            label: "Today's Check-in",
+            label: "Today's check-in",
             width: "w-[12%]",
             render: (_, row) => {
-              const checkedInAt = row.today_checked_in_at;
-              const floor = row.today_office_floor;
-              const workMode = row.today_work_mode;
-
               if (row.is_on_leave) {
                 return (
-                  <span className="inline-flex items-center rounded-md border border-amber-200/80 bg-amber-50/80 px-2 py-0.5 text-[12px] font-medium text-amber-800 whitespace-nowrap">
-                    On Leave
-                  </span>
+                  <Badge tone="amber" shape="tag">
+                    On leave
+                  </Badge>
                 );
               }
-              if (!checkedInAt) {
-                return (
-                  <span className="text-[13px] text-slate-400">—</span>
-                );
-              }
-
-              let timeStr = "—";
-              try {
-                const d = new Date(checkedInAt);
-                timeStr = d.toLocaleTimeString("en-IN", {
-                  hour: "2-digit",
-                  minute: "2-digit",
-                  hour12: true,
-                });
-              } catch {
-                /* keep fallback */
-              }
-
-              const secondary =
-                workMode === "WFO" && floor
-                  ? `Floor ${floor}`
-                  : workMode || null;
-
+              const at = row.today_checked_in_at ? new Date(row.today_checked_in_at) : null;
+              if (!at || Number.isNaN(at.getTime())) return <span className="text-muted">No check-in</span>;
+              const place =
+                row.today_work_mode === "WFO" && row.today_office_floor
+                  ? `Floor ${row.today_office_floor}`
+                  : row.today_work_mode;
               return (
-                <div className="flex items-center gap-1 min-w-0 whitespace-nowrap">
-                  <span className="text-[13px] font-medium text-slate-900 tabular-nums">
-                    {timeStr}
-                  </span>
-                  {secondary && (
-                    <>
-                      <span className="text-slate-300" aria-hidden="true">·</span>
-                      <span className="text-[12px] font-normal text-slate-500 truncate">
-                        {secondary}
-                      </span>
-                    </>
-                  )}
-                </div>
+                <span className="block truncate">
+                  <strong className="font-semibold">
+                    {at.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true })}
+                  </strong>{" "}
+                  <span className="text-muted">{place}</span>
+                </span>
               );
             },
           },
           {
             key: "assigned_projects",
-            label: "Assigned Projects",
-            width: isHrOps ? "w-[9%]" : "w-[10%]",
+            label: "Assigned projects",
+            width: isHrOps ? "w-[10.2%]" : "w-[11.2%]",
             render: (_, row) => {
-              if ((row.status || "").toLowerCase() === "inactive") {
-                return (
-                  <span className="text-[13px] text-slate-400">—</span>
-                );
-              }
+              if ((row.status || "").toLowerCase() === "inactive") return <span className="text-faint">None</span>;
               const list = row.assigned_projects || [];
               if (list.length === 0) {
                 return (
-                  <span className="inline-flex items-center gap-2 rounded-md border border-amber-200/80 bg-amber-50/80 px-2 py-0.5 text-[12px] font-medium text-amber-800">
-                    <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                  <Badge tone="amber" shape="tag">
                     Idle
-                  </span>
+                  </Badge>
                 );
               }
-              const positionClass = getRowPopoverPosition(row);
-              const extra = list.length - 1;
-
               return (
-                <div className="group relative flex items-center gap-1 min-w-0 cursor-default">
-                  <span className="min-w-0 truncate inline-block rounded-md border border-slate-200/80 bg-slate-50 px-2 py-0.5 text-[12px] font-medium text-slate-700">
-                    {list[0]}
-                  </span>
-                  {extra > 0 && (
-                    <span className="inline-flex items-center justify-center shrink-0 h-5 min-w-5 rounded-md bg-slate-100 px-1.5 text-[11px] font-medium text-slate-600 tabular-nums">
-                      +{extra}
-                    </span>
-                  )}
-
-                  {(extra > 0 || (list[0] || "").length > 16) && (
-                    <div
-                      className={`absolute right-0 ${positionClass} hidden group-hover:flex flex-col gap-2 z-40 p-3 bg-white text-slate-700 rounded-xl shadow-[0_8px_24px_rgba(15,23,42,0.08)] border border-slate-200/80 min-w-[220px] max-w-[300px] pointer-events-none whitespace-normal`}
-                    >
-                      <div className="text-[12px] font-medium text-slate-500 pb-2 border-b border-slate-100 flex items-center justify-between">
-                        <span>Assigned projects</span>
-                        <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600 tabular-nums">
-                          {list.length}
-                        </span>
-                      </div>
-                      <div className="flex flex-wrap gap-1">
-                        {list.map((name, idx) => (
-                          <span
-                            key={idx}
-                            className="inline-flex items-center px-2 py-0.5 rounded-md text-[12px] font-medium bg-slate-50 text-slate-700 border border-slate-200/80 break-words max-w-full"
-                          >
-                            {name}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
+                <HoverCard
+                  className="flex min-w-0 items-center gap-1.5"
+                  title="Assigned projects"
+                  count={list.length}
+                  content={<HoverTags items={list} />}
+                >
+                  <Badge tone="brand" shape="tag" className="min-w-0">
+                    <span className="truncate">{list[0]}</span>
+                  </Badge>
+                  {list.length > 1 && <MoreCount>+{list.length - 1}</MoreCount>}
+                </HoverCard>
               );
             },
           },
-          isHrOps ? {
+          isHrOps && {
             key: "docs",
             label: "Docs",
-            align: "center",
             width: "w-[5%]",
-            render: (_, row) => (
-              <DocsSummaryCell
-                employeeId={row.id}
-                onOpen={() => setDocDrawerEmployee(row)}
-              />
-            ),
-          } : null,
+            render: (_, row) => <DocsSummaryCell employeeId={row.id} onOpen={() => setDocDrawerEmployee(row)} />,
+          },
           {
             key: "actions",
             label: "Actions",
-            align: "center",
-            width: "w-[5%]",
+            width: "w-[6%]",
             render: (_, row) => (
-              <div className="flex items-center justify-center">
-                <EmployeeActionMenu
-                  row={row}
-                  statusParam={statusParam}
-                  setRestoreTarget={setRestoreTarget}
-                  handleConvertToFulltime={handleConvertToFulltime}
-                  onEditEmployee={handleOpenEditModal}
-                  setEditingEmployee={setEditingEmployee}
-                  setFormDesignation={setFormDesignation}
-                  setFormEmployeeType={setFormEmployeeType}
-                  setFormWorkModel={setFormWorkModel}
-                  setIsModalOpen={setIsModalOpen}
-                  setArchiveTarget={setArchiveTarget}
-                  convertPending={convertMutation.isPending}
-                  restorePending={restoreMutation.isPending}
-                  archivePending={archiveMutation.isPending}
-                  isNearBottom={isRowNearBottom(row)}
-                />
-              </div>
+              <RowMenu
+                label={`Actions for ${formatDisplayName(row.name) || row.name}`}
+                items={
+                  statusParam === "archived"
+                    ? [
+                        {
+                          label: "Restore employee",
+                          icon: RotateCcw,
+                          disabled: restoreMutation.isPending,
+                          onClick: () => setRestoreTarget(row),
+                        },
+                      ]
+                    : [
+                        { label: "Edit profile", icon: Edit, onClick: () => handleOpenEditModal(row) },
+                        row.employee_type === "Intern" && {
+                          label: "Promote to full-time",
+                          icon: ArrowUpCircle,
+                          disabled: convertMutation.isPending,
+                          onClick: () => handleConvertToFulltime(row),
+                        },
+                        {
+                          label: "Archive",
+                          icon: Archive,
+                          danger: true,
+                          disabled: archiveMutation.isPending,
+                          onClick: () => setArchiveTarget(row),
+                        },
+                      ]
+                }
+              />
             ),
           },
         ].filter(Boolean)}
@@ -3190,7 +2657,7 @@ const EmployeesPage = () => {
         maxHeight="95vh"
       >
         <Modal.Header onClose={closeEmployeeModal}>
-          <h2 className="text-xl font-semibold text-gray-900">
+          <h2 className="text-[15px] font-semibold text-ink">
             {editingEmployee ? "Edit Employee" : "Add Employee"}
           </h2>
         </Modal.Header>
@@ -3203,8 +2670,8 @@ const EmployeesPage = () => {
           <Modal.Body className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Full Name <span className="text-red-500">*</span>
+                <label className="field-label mb-1">
+                  Full Name <span className="-ml-1 text-[#B01732]">*</span>
                 </label>
                 <input
                   type="text"
@@ -3216,8 +2683,8 @@ const EmployeesPage = () => {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Login Email <span className="text-red-500">*</span>
+                <label className="field-label mb-1">
+                  Login Email <span className="-ml-1 text-[#B01732]">*</span>
                 </label>
                 <input
                   type="email"
@@ -3232,7 +2699,7 @@ const EmployeesPage = () => {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="field-label mb-1">
                   Razorpay Email
                 </label>
                 <input
@@ -3244,7 +2711,7 @@ const EmployeesPage = () => {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="field-label mb-1">
                   Slack User ID
                 </label>
                 <input
@@ -3259,8 +2726,8 @@ const EmployeesPage = () => {
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Designation <span className="text-red-500">*</span>
+                <label className="field-label mb-1">
+                  Designation <span className="-ml-1 text-[#B01732]">*</span>
                 </label>
                 <input
                   type="hidden"
@@ -3278,8 +2745,8 @@ const EmployeesPage = () => {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Type <span className="text-red-500">*</span>
+                <label className="field-label mb-1">
+                  Type <span className="-ml-1 text-[#B01732]">*</span>
                 </label>
                 <input
                   type="hidden"
@@ -3299,8 +2766,8 @@ const EmployeesPage = () => {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Work Model <span className="text-red-500">*</span>
+                <label className="field-label mb-1">
+                  Work Model <span className="-ml-1 text-[#B01732]">*</span>
                 </label>
                 <input type="hidden" name="work_model" value={formWorkModel} />
                 <Dropdown
@@ -3318,7 +2785,7 @@ const EmployeesPage = () => {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="field-label mb-1">
                   Date of Joining (DOJ)
                 </label>
                 <input
@@ -3331,12 +2798,12 @@ const EmployeesPage = () => {
                   }
                   className="input"
                 />
-                <p className="text-[11px] text-gray-400 mt-1">Official joining date from joining letter</p>
+                <p className="mt-1 text-[11px] text-muted">Official joining date from joining letter</p>
               </div>
 
               {formEmployeeType === "Full-time" && (
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                  <label className="field-label mb-1">
                     Date of Full Time
                   </label>
                   <input
@@ -3349,15 +2816,15 @@ const EmployeesPage = () => {
                     }
                     className="input"
                   />
-                  <p className="text-[11px] text-gray-400 mt-1">Full-time start date</p>
+                  <p className="mt-1 text-[11px] text-muted">Full-time start date</p>
                 </div>
               )}
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Hours/Day <span className="text-red-500">*</span>
+                <label className="field-label mb-1">
+                  Hours/Day <span className="-ml-1 text-[#B01732]">*</span>
                 </label>
                 <input
                   type="number"
@@ -3372,8 +2839,8 @@ const EmployeesPage = () => {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Hours/Week <span className="text-red-500">*</span>
+                <label className="field-label mb-1">
+                  Hours/Week <span className="-ml-1 text-[#B01732]">*</span>
                 </label>
                 <input
                   type="number"
@@ -3390,8 +2857,8 @@ const EmployeesPage = () => {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Skills <span className="text-red-500">*</span>
+              <label className="field-label mb-1">
+                Skills <span className="-ml-1 text-[#B01732]">*</span>
               </label>
               <MultiSelectDropdown
                 name="skills"

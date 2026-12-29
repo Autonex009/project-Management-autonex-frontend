@@ -66,7 +66,7 @@ const Sparkline = ({ data }) => {
 
   if (!geometry) {
     return (
-      <div className="flex h-[48px] min-w-[80px] max-w-[280px] flex-1 items-end justify-center text-[10px] text-slate-300">
+      <div className="flex h-[48px] min-w-[80px] max-w-[280px] flex-1 items-end justify-center text-[10px] text-slate-400">
         Not enough data
       </div>
     );
@@ -177,7 +177,7 @@ const MostActivePanel = ({
     // window less the layout's chrome: 8+8 panel margin, 2 border, 48 header,
     // 16+24 main padding = 106px, taken as 7rem for slack), so a short window
     // scrolls the card internally instead of clipping it.
-    <div className={`flex flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-[0_1px_4px_rgba(28,25,23,0.06)] ${className}`}>
+    <div className={`flex flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white ${className}`}>
       {/* Header bar */}
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 px-4 pb-2 pt-3">
         <div className="flex min-w-0 items-baseline gap-1.5">
@@ -190,7 +190,7 @@ const MostActivePanel = ({
         </div>
         {/* Lighter track: slate-200 was tuned against a tinted card and reads heavy
             on white, where the active pill's own shadow does the work. */}
-        <div className="flex items-center gap-0.5 rounded-lg bg-slate-100 p-0.5 ring-1 ring-inset ring-slate-200/60">
+        <div className="seg seg-sm flex items-center gap-0.5 bg-slate-100">
           {TABS.map((t) => (
             <button
               key={t.key}

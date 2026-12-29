@@ -1,1055 +1,578 @@
-import React, { useMemo, useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+/* eslint-disable react/prop-types */
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  AlertTriangle,
-  Archive,
-  Calendar,
-  Camera,
-  CheckCircle2,
-  Clock,
-  Keyboard,
-  Layers,
-  ListChecks,
-  Pencil,
-  Play,
-  Plus,
-  RotateCcw,
-  Send,
-  ShieldCheck,
-  Users2,
+  AlertTriangle, Archive, Camera, Check, CheckCircle2, Clock, Keyboard, ListChecks, PenSquare, Percent, Play, Plus,
+  RefreshCw, RotateCcw, Send, ShieldCheck, Target, Zap,
 } from "lucide-react";
-import { format, addDays } from "date-fns";
 import toast from "react-hot-toast";
 import { assessmentApi, assignmentApi } from "../../services/api";
-import Modal from "../ui/Modal";
-import ConfirmDialog from "../ui/ConfirmDialog";
+import Badge from "../ui/Badge";
 import Button from "../ui/Button";
-import DatePicker from "../ui/DatePicker";
-import RowActionMenu from "../ui/RowActionMenu";
+import ChoiceMenu from "../ui/ChoiceMenu";
+import ConfirmDialog from "../ui/ConfirmDialog";
+import DialogHeader from "../ui/DialogHeader";
+import EmptyState from "../ui/EmptyState";
+import Field from "../ui/Field";
 import LoadingSpinner from "../ui/LoadingSpinner";
-import Select from "./Select";
+import Modal from "../ui/Modal";
+import Pagination from "../ui/Pagination";
+import RowMenu from "../ui/RowMenu";
+import SearchBar from "../ui/SearchBar";
+import Segmented from "../ui/Segmented";
+import Toggle from "../ui/Toggle";
+import { tileOf, toneOf } from "../ui/tones";
+import { AssignDialog, RestoreDialog } from "./AssignDialogs";
+import { CardHeader, SectionTitle, StackBar } from "./BoardCard";
 import EditTestDrawer from "./EditTestDrawer";
-import { ui, testTypeMeta, rateTone, plural } from "./trainingStyles";
+import { deadlineDay, plural, testTypeMeta } from "./trainingStyles";
 
-function hasPreviewContent(test) {
+const PAGE_SIZE = 5;
+const GROUPS_SHOWN = 8;
+const STATUS = {
+  published: { label: "Published", tone: "green" },
+  draft: { label: "Draft", tone: "amber" },
+  archived: { label: "Archived", tone: "neutral" },
+};
+const NEW_TEST = {
+  title: "",
+  description: "",
+  test_type: "mcq",
+  duration_minutes: 20,
+  passing_score: 70,
+  max_attempts: 1,
+  require_camera: true,
+  max_tab_switches: 3,
+};
+
+const countWords = (text) => (String(text || "").trim() ? String(text).trim().split(/\s+/).length : 0);
+const groupsOf = (test) => (Array.isArray(test?.test_config?.categories) ? test.test_config.categories : []);
+const problem = (err, fallback) => (typeof err?.response?.data?.detail === "string" ? err.response.data.detail : fallback);
+const clamp = (value, low, high, fallback) => Math.max(low, Math.min(high, Number(value) || fallback));
+
+/** True when there is something to show in the candidate preview. */
+export function hasPreviewContent(test) {
   if (!test) return false;
-  if (test.test_type === "typing") {
-    return String(test.test_config?.passage_text || "").trim().length > 0;
-  }
-  const cats = test.test_config?.categories || [];
-  return cats.some((c) => Array.isArray(c.questions) && c.questions.length > 0);
+  if (test.test_type === "typing") return countWords(test.test_config?.passage_text) > 0;
+  return groupsOf(test).some((g) => g.questions?.length > 0);
 }
 
-function getBlueprintMetrics(test) {
+/** True when the test has all it needs to be published. */
+function isReady(test) {
   const cfg = test?.test_config || {};
   if (test?.test_type === "typing") {
-    const words = String(cfg.passage_text || "").trim()
-      ? String(cfg.passage_text || "").trim().split(/\s+/).length
-      : 0;
-    const ready = words >= 20 && Number(cfg.target_wpm || 0) > 0 && Number(cfg.min_accuracy_percent || 0) > 0;
-    return {
-      isTyping: true,
-      words,
-      targetWpm: cfg.target_wpm || 40,
-      minAccuracy: cfg.min_accuracy_percent || 90,
-      ready,
-    };
+    return countWords(cfg.passage_text) >= 20 && Number(cfg.target_wpm || 0) > 0 && Number(cfg.min_accuracy_percent || 0) > 0;
   }
-  const cats = Array.isArray(cfg.categories) ? cfg.categories : [];
-  const categoriesCount = test?.categories_count ?? cats.length;
-  const drawCount =
-    test?.questions_count ??
-    cats.reduce((acc, c) => acc + Math.max(0, Number(c.pick_count || 0)), 0);
-  const poolSize =
-    test?.pool_size ??
-    cats.reduce((acc, c) => acc + (Array.isArray(c.questions) ? c.questions.length : 0), 0);
-  const ready =
-    cats.length > 0 &&
-    cats.every((c) => Number(c.pick_count || 0) >= 1 && (c.questions?.length || 0) >= Number(c.pick_count || 0));
-
-  return {
-    isTyping: false,
-    categoriesCount,
-    drawCount,
-    poolSize,
-    ready,
-  };
+  const groups = groupsOf(test);
+  return groups.length > 0 && groups.every((g) => Number(g.pick_count || 0) >= 1 && (g.questions?.length || 0) >= Number(g.pick_count));
 }
 
-function ScoreStrip({ rate, completedCount, enrolledCount }) {
-  const pct = rate === null || rate === undefined ? 0 : Math.max(0, Math.min(100, Number(rate)));
-  const barTone =
-    rate === null || rate === undefined
-      ? "bg-slate-200"
-      : pct >= 70
-        ? "bg-emerald-500"
-        : pct >= 40
-          ? "bg-amber-500"
-          : "bg-rose-500";
+function rulesOf(test) {
+  const cfg = test.test_config || {};
+  const typing = test.test_type === "typing";
+  const questions = test.questions_count ?? groupsOf(test).reduce((n, g) => n + Math.max(0, Number(g.pick_count || 0)), 0);
+  const switches = Number(test.proctoring_config?.max_tab_switches ?? 99);
+  const attempts = test.max_attempts || 1;
+  return [
+    typing
+      ? { icon: Keyboard, tone: "brand", value: countWords(cfg.passage_text), label: "words" }
+      : { icon: ListChecks, tone: "brand", value: questions, label: questions === 1 ? "question" : "questions" },
+    { icon: Clock, tone: "blue", value: `${test.duration_minutes} min`, label: "time limit" },
+    typing
+      ? { icon: Zap, tone: "green", value: `${cfg.target_wpm || 40} WPM`, label: `${cfg.min_accuracy_percent || 90}% accuracy` }
+      : { icon: Target, tone: "green", value: test.passing_score == null ? "None" : `${test.passing_score}%`, label: "to pass" },
+    { icon: RefreshCw, tone: "violet", value: attempts, label: attempts === 1 ? "attempt" : "attempts" },
+    { icon: Camera, tone: "amber", value: test.proctoring_config?.require_camera ? "On" : "Off", label: "camera" },
+    { icon: ShieldCheck, tone: "red", value: switches >= 99 ? "No limit" : switches, label: switches === 1 ? "tab switch" : "tab switches" },
+  ];
+}
 
+const column = "flex flex-col gap-3 px-5 py-[18px]";
+
+function Rules({ test }) {
   return (
-    <div className="min-w-[140px]">
-      <div className="flex items-baseline justify-between gap-2 text-xs">
-        <span className={`font-semibold tabular-nums ${rateTone(rate)}`}>
-          {rate !== null && rate !== undefined ? `${rate}% pass` : "No attempts"}
-        </span>
-        <span className="text-slate-400 tabular-nums">
-          {completedCount}/{enrolledCount}
-        </span>
-      </div>
-      <div className="mt-1.5 h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
-        <div className={`h-full rounded-full ${barTone}`} style={{ width: `${pct}%` }} />
+    <div className={column}>
+      <SectionTitle>Test rules</SectionTitle>
+      <div className="grid flex-1 grid-cols-3 gap-[7px]">
+        {rulesOf(test).map((r) => {
+          const Icon = r.icon;
+          return (
+            <div key={r.label} className={`flex min-h-[91px] flex-col justify-between rounded-[10px] border p-[11px] ${tileOf(r.tone)}`}>
+              <Icon className="h-[15px] w-[15px]" strokeWidth={2} aria-hidden="true" />
+              <div className="leading-[1.25]">
+                <strong className="block text-[16px] font-bold">{r.value}</strong>
+                <span className="text-[11.2px] text-ink">{r.label}</span>
+              </div>
+            </div>
+          );
+        })}
       </div>
     </div>
   );
 }
 
-export default function AssessmentsStudioTab({
-  tests = [],
-  activeTests = null,
-  isLoading = false,
-  clusters = [],
-  onLaunchDemo,
-  searchQuery = "",
-  selectedType = "All",
-  selectedStatus = "All",
-  showCreateModal,
-  setShowCreateModal,
-}) {
-  const queryClient = useQueryClient();
-
-  const [editingTest, setEditingTest] = useState(null);
-  const [assignModalTest, setAssignModalTest] = useState(null);
-  const [archiveTarget, setArchiveTarget] = useState(null);
-  const [restoreTarget, setRestoreTarget] = useState(null);
-  const [restoreTitle, setRestoreTitle] = useState("");
-  const [restoreTo, setRestoreTo] = useState("published");
-  const [restoreAssignments, setRestoreAssignments] = useState(true);
-  const [restoreError, setRestoreError] = useState("");
-
-  // Create Assessment form state
-  const [createForm, setCreateForm] = useState({
-    title: "",
-    description: "",
-    test_type: "mcq",
-    duration_minutes: 20,
-    passing_score: 70,
-    max_attempts: 1,
-    require_camera: true,
-    max_tab_switches: 3,
-  });
-
-  // Assign Assessment form state
-  const defaultDeadline = format(addDays(new Date(), 7), "yyyy-MM-dd");
-  const todayStr = format(new Date(), "yyyy-MM-dd");
-  const [assignClusterId, setAssignClusterId] = useState("");
-  const [deadlineMode, setDeadlineMode] = useState("fixed");
-  const [deadlineDate, setDeadlineDate] = useState(defaultDeadline);
-  const [relativeDays, setRelativeDays] = useState(7);
-
-  const filteredTests = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return tests.filter((t) => {
-      if (selectedType !== "All" && t.test_type !== selectedType) return false;
-      if (selectedStatus !== "All" && t.status !== selectedStatus) return false;
-      if (!q) return true;
-      return (
-        String(t.title || "").toLowerCase().includes(q) ||
-        String(t.description || "").toLowerCase().includes(q)
-      );
-    });
-  }, [tests, searchQuery, selectedType, selectedStatus]);
-
-  const createMutation = useMutation({
-    mutationFn: (payload) => assessmentApi.create(payload),
-    onSuccess: (created) => {
-      queryClient.setQueryData(["assessments"], (old) => (Array.isArray(old) ? [created, ...old] : [created]));
-      toast.success("Draft created. Configure questions or passage now.");
-      setShowCreateModal(false);
-      setCreateForm({
-        title: "",
-        description: "",
-        test_type: "mcq",
-        duration_minutes: 20,
-        passing_score: 70,
-        max_attempts: 1,
-        require_camera: true,
-        max_tab_switches: 3,
-      });
-      setEditingTest(created);
-    },
-    onError: (err) => {
-      toast.error(err?.response?.data?.detail || "Could not create assessment.");
-    },
-  });
-
-  const statusToggleMutation = useMutation({
-    mutationFn: ({ id, nextStatus }) => assessmentApi.update(id, { status: nextStatus }),
-    onSuccess: (updated) => {
-      queryClient.setQueryData(["assessments"], (old) =>
-        Array.isArray(old) ? old.map((a) => (a.id === updated.id ? updated : a)) : old
-      );
-      toast.success(updated.status === "published" ? "Assessment published" : "Moved back to draft");
-    },
-    onError: (err) => {
-      toast.error(err?.response?.data?.detail || "Cannot update publish status. Check pool requirements.");
-    },
-  });
-
-  const archiveMutation = useMutation({
-    mutationFn: (id) => assessmentApi.archive(id),
-    onSuccess: (_, archivedId) => {
-      let archivedItem = null;
-      queryClient.setQueryData(["assessments"], (old) => {
-        if (!Array.isArray(old)) return old;
-        archivedItem = old.find((a) => a.id === archivedId) || null;
-        return old.filter((a) => a.id !== archivedId);
-      });
-      if (archivedItem) {
-        queryClient.setQueryData(["archivedAssessments"], (old) =>
-          Array.isArray(old) ? [{ ...archivedItem, status: "archived", assigned_clusters: [] }, ...old] : old
-        );
-      }
-      queryClient.invalidateQueries({ queryKey: ["assignments"] });
-      queryClient.invalidateQueries({ queryKey: ["clusters"] });
-      queryClient.invalidateQueries({ queryKey: ["adminEnrollments"] });
-      toast.success("Assessment archived");
-      setArchiveTarget(null);
-    },
-    onError: (err) => {
-      toast.error(err?.response?.data?.detail || "Could not archive assessment.");
-    },
-  });
-
-  const restoreMutation = useMutation({
-    mutationFn: ({ id, title, restore_to, restore_assignments }) =>
-      assessmentApi.restore(id, { ...(title ? { title } : {}), restore_to, restore_assignments }),
-    onSuccess: (restored, vars) => {
-      queryClient.setQueryData(["archivedAssessments"], (old) =>
-        Array.isArray(old) ? old.filter((a) => a.id !== restored.id) : old
-      );
-      // Invalidate active assessments if assignments were reactivated so assigned_clusters & counts refresh
-      if (vars.restore_assignments) {
-        queryClient.invalidateQueries({ queryKey: ["assessments"] });
-        queryClient.invalidateQueries({ queryKey: ["assignments"] });
-        queryClient.invalidateQueries({ queryKey: ["clusters"] });
-        queryClient.invalidateQueries({ queryKey: ["adminEnrollments"] });
-      } else {
-        queryClient.setQueryData(["assessments"], (old) =>
-          Array.isArray(old) ? [restored, ...old.filter((a) => a.id !== restored.id)] : [restored]
-        );
-      }
-      toast.success(
-        restored.status === "published"
-          ? vars.restore_assignments
-            ? "Assessment published & cluster assignments restored"
-            : "Assessment restored and published"
-          : "Assessment restored to draft"
-      );
-      setRestoreTarget(null);
-      setRestoreTitle("");
-      setRestoreError("");
-    },
-    onError: (err) => {
-      setRestoreError(err?.response?.data?.detail || "Could not restore assessment.");
-    },
-  });
-
-  const openRestoreModal = (test) => {
-    const canPublish = getBlueprintMetrics(test).ready;
-    setRestoreTarget(test);
-    setRestoreTitle(test.title || "");
-    setRestoreTo(canPublish ? "published" : "draft");
-    setRestoreAssignments(canPublish);
-    setRestoreError("");
-  };
-
-  const liveActiveTests = activeTests ?? tests.filter((t) => t.status !== "archived");
-  const restoreOriginalConflict = Boolean(
-    restoreTarget &&
-      liveActiveTests.some(
-        (t) =>
-          t.id !== restoreTarget.id &&
-          String(t.title || "").trim().toLowerCase() ===
-            String(restoreTarget.title || "").trim().toLowerCase()
-      )
+function Groups({ test }) {
+  const [all, setAll] = useState(false);
+  const typing = test.test_type === "typing";
+  const groups = groupsOf(test);
+  const most = Math.max(1, ...groups.map((g) => Number(g.pick_count) || 0));
+  const text = String(test.test_config?.passage_text || "").trim();
+  return (
+    <div className={column}>
+      <SectionTitle aside={typing ? "" : plural(groups.length, "group")}>{typing ? "Typing passage" : "Questions by group"}</SectionTitle>
+      {typing ? (
+        <p className="line-clamp-[8] text-[12.5px] leading-[1.6] text-muted">{text || "No passage yet. Open Configure to add one."}</p>
+      ) : groups.length === 0 ? (
+        <p className="text-[12.5px] text-muted">No questions yet. Open Configure to add them.</p>
+      ) : (
+        <div className="flex flex-1 flex-col justify-between gap-2">
+          {(all ? groups : groups.slice(0, GROUPS_SHOWN)).map((g, i) => (
+            <div key={g.category_id || i} className="flex items-center gap-2 text-[12px] leading-[1.35]">
+              <span className="w-[148px] shrink-0 truncate" title={g.name}>
+                {g.name || `Group ${i + 1}`}
+              </span>
+              <div className="h-2 flex-1 overflow-hidden rounded bg-[#E9ECF4]">
+                <div className="h-2 origin-left animate-grow-x rounded bg-brand" style={{ width: `${((Number(g.pick_count) || 0) / most) * 100}%` }} />
+              </div>
+              <strong className="w-[22px] text-right font-bold">{g.pick_count || 0}</strong>
+            </div>
+          ))}
+          {groups.length > GROUPS_SHOWN && (
+            <button type="button" onClick={() => setAll(!all)} className="cursor-pointer self-start text-[12px] font-semibold text-brand-dark hover:underline">
+              {all ? "Show fewer" : `Show all ${groups.length}`}
+            </button>
+          )}
+        </div>
+      )}
+    </div>
   );
-  const restoreCurrentConflict = Boolean(
-    restoreTarget &&
-      restoreTitle.trim() &&
-      liveActiveTests.some(
-        (t) =>
-          t.id !== restoreTarget.id &&
-          String(t.title || "").trim().toLowerCase() === restoreTitle.trim().toLowerCase()
-      )
+}
+
+function Results({ test, assignments }) {
+  // Same totals as the "Progress and logs" view, for this test only.
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ["adminEnrollments", { summaryOf: test.id }],
+    queryFn: () => assessmentApi.getAdminEnrollments({ assessmentId: test.id, pageSize: 1 }),
+    staleTime: 30_000,
+  });
+  const s = data?.summary || {};
+  const total = s.total || 0;
+  const took = s.attempted || 0;
+  const notStarted = s.not_started || 0;
+  const inProgress = Math.max(0, total - took - notStarted);
+  const parts = [
+    { label: "Passed", value: s.latest_passed || 0, tone: "green" },
+    { label: "Failed", value: s.latest_failed || 0, tone: "red" },
+    inProgress > 0 && { label: "In progress", value: inProgress, tone: "blue" },
+    { label: "Not started", value: notStarted, tone: "amber" },
+  ].filter(Boolean);
+  const dates = assignments.filter((a) => a.deadline).map((a) => a.deadline).sort();
+  const due = dates.length
+    ? `Due ${deadlineDay(dates[dates.length - 1])}`
+    : assignments.length
+      ? `${plural(assignments[0].relative_due_days || 0, "day")} to finish`
+      : "Not assigned";
+
+  return (
+    <div className={column}>
+      <SectionTitle aside={due}>Results so far</SectionTitle>
+      {isLoading ? (
+        <LoadingSpinner size="sm" text="Loading results" />
+      ) : isError ? (
+        <p className="text-[12.5px] text-muted">Couldn&apos;t load the results</p>
+      ) : (
+        <>
+          <p className="flex items-baseline gap-[7px] text-[13px] text-muted">
+            <strong className="text-[27px] font-bold leading-[1.1] tracking-[-0.02em] text-ink">{took}</strong>
+            of {total} people took it
+          </p>
+          <StackBar parts={parts} />
+          <div className="flex flex-col gap-1.5">
+            {parts.map((p) => {
+              const t = toneOf(p.tone);
+              return (
+                <div key={p.label} className={`flex items-center gap-2 rounded-lg px-2.5 py-[6px] text-[12px] ${t.tint}`}>
+                  <i className={`h-[7px] w-[7px] rounded-full ${t.dot}`} />
+                  <span className="flex-1">{p.label}</span>
+                  <strong className="font-bold">{p.value}</strong>
+                  <span className="w-[36px] text-right text-muted">{total ? Math.round((p.value / total) * 100) : 0}%</span>
+                </div>
+              );
+            })}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function NewTestDialog({ isPending, onCreate, onClose }) {
+  const [form, setForm] = useState(NEW_TEST);
+  const set = (patch) => setForm((f) => ({ ...f, ...patch }));
+  const typing = form.test_type === "typing";
+  const number = (key, props) => (
+    <input id={`test-${key}`} type="number" className="input" value={form[key]} onChange={(e) => set({ [key]: e.target.value })} {...props} />
   );
 
-  const assignMutation = useMutation({
-    mutationFn: (payload) => assignmentApi.create(payload),
-    onSuccess: (createdAsg) => {
-      queryClient.setQueriesData({ queryKey: ["assignments"] }, (old) =>
-        Array.isArray(old) ? [createdAsg, ...old] : [createdAsg]
-      );
-      queryClient.setQueryData(["clusters"], (old) =>
-        Array.isArray(old)
-          ? old.map((c) =>
-              c.id === createdAsg.cluster_id
-                ? { ...c, active_assignments_count: Number(c.active_assignments_count || 0) + 1 }
-                : c
-            )
-          : old
-      );
-      queryClient.setQueryData(["assessments"], (old) =>
-        Array.isArray(old)
-          ? old.map((a) =>
-              a.id === createdAsg.assessment_id
-                ? {
-                    ...a,
-                    enrolled_count: Number(a.enrolled_count || 0) + Number(createdAsg.total_enrolled || 0),
-                    assigned_clusters: [
-                      ...(a.assigned_clusters || []),
-                      {
-                        assignment_id: createdAsg.id,
-                        cluster_id: createdAsg.cluster_id,
-                        name: createdAsg.cluster_name,
-                        deadline: createdAsg.deadline,
-                        relative_due_days: createdAsg.relative_due_days,
-                      },
-                    ],
-                  }
-                : a
-            )
-          : old
-      );
-      queryClient.invalidateQueries({ queryKey: ["adminEnrollments"] });
-      toast.success(
-        `Assigned to ${createdAsg.cluster_name || "cluster"} (${createdAsg.total_enrolled || 0} enrolled)`
-      );
-      setAssignModalTest(null);
-    },
-    onError: (err) => {
-      toast.error(err?.response?.data?.detail || "Assignment failed.");
-    },
-  });
-
-  const handleCreateSubmit = (e) => {
+  const submit = (e) => {
     e.preventDefault();
-    if (createForm.title.trim().length < 2) {
+    if (form.title.trim().length < 2) {
       toast.error("Please enter a title (min 2 characters).");
       return;
     }
-    const isTyping = createForm.test_type === "typing";
-    createMutation.mutate({
-      title: createForm.title.trim(),
-      description: createForm.description.trim() || null,
-      test_type: createForm.test_type,
-      duration_minutes: Math.max(1, Math.min(240, Number(createForm.duration_minutes) || 20)),
+    onCreate({
+      title: form.title.trim(),
+      description: form.description.trim() || null,
+      test_type: form.test_type,
+      duration_minutes: clamp(form.duration_minutes, 1, 240, 20),
       passing_score:
-        createForm.passing_score === "" || createForm.passing_score === null
-          ? isTyping
-            ? null
-            : 70
-          : Math.max(0, Math.min(100, Number(createForm.passing_score))),
-      max_attempts: Math.max(1, Math.min(10, Number(createForm.max_attempts) || 1)),
+        form.passing_score === "" ? (typing ? null : 70) : Math.max(0, Math.min(100, Number(form.passing_score))),
+      max_attempts: clamp(form.max_attempts, 1, 10, 1),
       proctoring_config: {
-        require_camera: createForm.require_camera,
-        max_tab_switches: Math.max(1, Math.min(99, Number(createForm.max_tab_switches) || 99)),
+        require_camera: form.require_camera,
+        max_tab_switches: clamp(form.max_tab_switches, 1, 99, 99),
       },
-      test_config: isTyping
+      test_config: typing
         ? { passage_text: "", target_wpm: 40, min_accuracy_percent: 90 }
         : { mode: "category_pooled", shuffle_questions: true, shuffle_options: true, categories: [] },
     });
   };
 
-  const openAssignModal = (test) => {
-    setAssignClusterId(clusters[0] ? String(clusters[0].id) : "");
-    setDeadlineMode("fixed");
-    setDeadlineDate(defaultDeadline);
-    setRelativeDays(7);
-    setAssignModalTest(test);
-  };
+  return (
+    <Modal isOpen onClose={onClose} size="lg">
+      <DialogHeader icon={ShieldCheck} title="New assessment" subtitle="Starts as a draft. You add the questions next." onClose={onClose} />
+      <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
+        <Modal.Body className="space-y-4">
+          <Field label="Title" htmlFor="test-title" required>
+            <input id="test-title" required className="input" placeholder="QA onboarding assessment" value={form.title} onChange={(e) => set({ title: e.target.value })} />
+          </Field>
+          <Field label="Description" htmlFor="test-description">
+            <input id="test-description" className="input" placeholder="What it covers" value={form.description} onChange={(e) => set({ description: e.target.value })} />
+          </Field>
+          <Field label="Type">
+            <Segmented
+              full
+              accent
+              label="Type"
+              items={[
+                { key: "mcq", label: "Multiple choice", icon: ListChecks },
+                { key: "typing", label: "Typing", icon: Keyboard },
+              ]}
+              value={form.test_type}
+              onChange={(test_type) => set({ test_type, passing_score: test_type === "typing" ? "" : 70 })}
+            />
+          </Field>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Minutes" icon={Clock} htmlFor="test-duration_minutes">
+              {number("duration_minutes", { min: 1, max: 240 })}
+            </Field>
+            <Field label={typing ? "Pass score % (optional)" : "Pass score %"} icon={Percent} htmlFor="test-passing_score">
+              {number("passing_score", { min: 0, max: 100, placeholder: typing ? "Uses speed and accuracy" : "70" })}
+            </Field>
+            <Field label="Attempts" icon={RefreshCw} htmlFor="test-max_attempts">
+              {number("max_attempts", { min: 1, max: 10 })}
+            </Field>
+            <Field label="Tab switches" icon={ShieldCheck} htmlFor="test-max_tab_switches" hint="99 means no limit">
+              {number("max_tab_switches", { min: 1, max: 99 })}
+            </Field>
+          </div>
+          <Toggle icon={Camera} on={form.require_camera} onChange={(require_camera) => set({ require_camera })}>
+            Camera required
+          </Toggle>
+        </Modal.Body>
+        <Modal.Footer>
+          <Button variant="cancel" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" isLoading={isPending} loadingText="Creating...">
+            Create and configure
+          </Button>
+        </Modal.Footer>
+      </form>
+    </Modal>
+  );
+}
 
-  const handleAssignSubmit = (e) => {
-    e.preventDefault();
-    if (!assignModalTest || !assignClusterId) {
-      toast.error("Select a target cluster.");
-      return;
-    }
-    const payload = {
-      cluster_id: Number(assignClusterId),
-      assessment_id: assignModalTest.id,
-    };
-    if (deadlineMode === "fixed") {
-      if (!deadlineDate) {
-        toast.error("Select a deadline date.");
-        return;
-      }
-      const dl = new Date(`${deadlineDate}T23:59:59`);
-      if (dl <= new Date()) {
-        toast.error("Deadline must be in the future.");
-        return;
-      }
-      payload.deadline = dl.toISOString();
-    } else {
-      const days = Math.max(1, Math.min(365, Number(relativeDays) || 7));
-      payload.relative_due_days = days;
-    }
-    assignMutation.mutate(payload);
-  };
+export default function AssessmentsStudioTab({ tests: activeTests = [], isLoading: activeLoading = false, clusters = [], assignments = [], onLaunchDemo }) {
+  const queryClient = useQueryClient();
+  const [query, setQuery] = useState("");
+  const [type, setType] = useState("all");
+  const [status, setStatus] = useState("all");
+  const [page, setPage] = useState(1);
+  const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const [assigning, setAssigning] = useState(null);
+  const [archiving, setArchiving] = useState(null);
+  const [restoring, setRestoring] = useState(null);
 
-  if (isLoading) {
-    return (
-      <div className={`${ui.panel} py-16 flex items-center justify-center`}>
-        <LoadingSpinner size="md" text="Loading assessments..." />
-      </div>
-    );
-  }
+  const inArchive = status === "archived";
+  const { data: archived = [], isLoading: archivedLoading } = useQuery({
+    queryKey: ["archivedAssessments"],
+    queryFn: () => assessmentApi.list({ include_config: true, status: "archived" }),
+    enabled: inArchive,
+    staleTime: 30_000,
+  });
+  const tests = inArchive ? archived : activeTests;
+
+  const setTests = (update) =>
+    queryClient.setQueryData(["assessments"], (old) => (Array.isArray(old) ? update(old) : old));
+  const refresh = (...keys) => keys.forEach((key) => queryClient.invalidateQueries({ queryKey: [key] }));
+
+  const createMutation = useMutation({
+    mutationFn: (payload) => assessmentApi.create(payload),
+    onSuccess: (created) => {
+      setTests((old) => [created, ...old]);
+      toast.success("Draft created. Add the questions next.");
+      setCreating(false);
+      setEditing(created);
+    },
+    onError: (err) => toast.error(problem(err, "Could not create assessment.")),
+  });
+
+  const statusMutation = useMutation({
+    mutationFn: ({ id, nextStatus }) => assessmentApi.update(id, { status: nextStatus }),
+    onSuccess: (updated) => {
+      setTests((old) => old.map((a) => (a.id === updated.id ? updated : a)));
+      toast.success(updated.status === "published" ? "Assessment published" : "Moved back to draft");
+    },
+    onError: (err) => toast.error(problem(err, "Could not change the status. Check that every group has enough questions.")),
+  });
+
+  const archiveMutation = useMutation({
+    mutationFn: (id) => assessmentApi.archive(id),
+    onSuccess: (_, id) => {
+      const item = activeTests.find((a) => a.id === id);
+      setTests((old) => old.filter((a) => a.id !== id));
+      if (item) {
+        queryClient.setQueryData(["archivedAssessments"], (old) => (Array.isArray(old) ? [{ ...item, status: "archived" }, ...old] : old));
+      }
+      refresh("assignments", "clusters", "adminEnrollments");
+      toast.success("Assessment archived");
+      setArchiving(null);
+    },
+    onError: (err) => toast.error(problem(err, "Could not archive assessment.")),
+  });
+
+  const restoreMutation = useMutation({
+    mutationFn: ({ id, title, publish, assignments: withAssignments }) =>
+      assessmentApi.restore(id, { title, restore_to: publish ? "published" : "draft", restore_assignments: withAssignments }),
+    onSuccess: (restored, vars) => {
+      queryClient.setQueryData(["archivedAssessments"], (old) => (Array.isArray(old) ? old.filter((a) => a.id !== restored.id) : old));
+      if (vars.assignments) refresh("assessments", "assignments", "clusters", "adminEnrollments");
+      else setTests((old) => [restored, ...old.filter((a) => a.id !== restored.id)]);
+      toast.success(restored.status === "published" ? "Assessment restored and published" : "Assessment restored as a draft");
+      setRestoring(null);
+    },
+  });
+
+  const assignMutation = useMutation({
+    mutationFn: (payload) => assignmentApi.create(payload),
+    onSuccess: (created) => {
+      queryClient.setQueriesData({ queryKey: ["assignments"] }, (old) => (Array.isArray(old) ? [created, ...old] : [created]));
+      queryClient.setQueryData(["clusters"], (old) =>
+        Array.isArray(old)
+          ? old.map((c) => (c.id === created.cluster_id ? { ...c, active_assignments_count: Number(c.active_assignments_count || 0) + 1 } : c))
+          : old,
+      );
+      refresh("adminEnrollments");
+      toast.success(`Assigned to ${created.cluster_name || "cluster"} (${created.total_enrolled || 0} enrolled)`);
+      setAssigning(null);
+    },
+    onError: (err) => toast.error(problem(err, "Assignment failed.")),
+  });
+
+  const words = query.trim().toLowerCase();
+  const shown = tests.filter(
+    (t) =>
+      (type === "all" || t.test_type === type) &&
+      (status === "all" || t.status === status) &&
+      (!words || `${t.title || ""} ${t.description || ""}`.toLowerCase().includes(words)),
+  );
+  const narrowed = !!words || type !== "all" || status !== "all";
+  const current = Math.min(page, Math.max(1, Math.ceil(shown.length / PAGE_SIZE)));
+  const change = (set) => (value) => {
+    set(value);
+    setPage(1);
+  };
+  const loading = inArchive ? archivedLoading : activeLoading;
 
   return (
     <div className="space-y-4">
-      {filteredTests.length === 0 ? (
-        <div className={`${ui.panel} py-16 px-6 text-center`}>
-          <div className="mx-auto w-11 h-11 rounded-xl bg-slate-100 text-slate-400 flex items-center justify-center mb-3">
-            <ShieldCheck className="h-5 w-5" strokeWidth={1.5} />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <SearchBar placeholder="Search assessments..." value={query} onChange={change(setQuery)} size="lg" width="w-64 max-w-full" />
+          <Button size="lg" onClick={() => setCreating(true)}>
+            <Plus className="h-[14px] w-[14px]" strokeWidth={2} aria-hidden="true" />
+            New assessment
+          </Button>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <ChoiceMenu
+            icon={ListChecks}
+            name="Type"
+            value={type}
+            onChange={change(setType)}
+            active={type !== "all"}
+            options={[
+              { value: "all", label: "All types" },
+              { value: "mcq", label: "Multiple choice" },
+              { value: "typing", label: "Typing" },
+            ]}
+          />
+          <ChoiceMenu
+            icon={Check}
+            name="Status"
+            value={status}
+            onChange={change(setStatus)}
+            active={status !== "all"}
+            options={[
+              { value: "all", label: "All statuses" },
+              ...Object.entries(STATUS).map(([value, { label }]) => ({ value, label })),
+            ]}
+          />
+        </div>
+      </div>
+
+      <section className="overflow-hidden rounded-2xl border border-line bg-white">
+        {loading ? (
+          <div className="grid place-items-center py-14">
+            <LoadingSpinner size="md" text="Loading assessments..." />
           </div>
-          <h3 className={ui.heading}>
-            {tests.length === 0 ? "No assessments created yet" : "No assessments match your filters"}
-          </h3>
-          <p className={`${ui.muted} mt-1 max-w-md mx-auto`}>
-            {tests.length === 0
-              ? "Build category-pooled MCQ exams or keystroke-monitored typing benchmarks, then publish and assign to cohorts."
-              : "Try clearing search keywords or switching type and status filters."}
-          </p>
-          {tests.length === 0 && (
-            <Button onClick={() => setShowCreateModal(true)} className={`${ui.btnPrimary} mt-4`}>
-              <Plus className="h-4 w-4" /> Create first assessment
-            </Button>
-          )}
-        </div>
-      ) : (
-        <div className={`${ui.panel} ${ui.divider}`}>
-          {filteredTests.map((test, index) => {
-            const meta = testTypeMeta(test.test_type);
-            const metrics = getBlueprintMetrics(test);
-            const isPublished = test.status === "published";
-            const isArchived = test.status === "archived";
-            const canPreview = hasPreviewContent(test);
-            const assignedList = test.assigned_clusters || [];
-
-            return (
-              <div
-                key={test.id}
-                className="p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-5 hover:bg-slate-50/60 transition-colors"
-              >
-                {/* Left: identity, blueprint metrics, assigned cohorts */}
-                <div className="min-w-0 flex-1 space-y-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className={`h-2 w-2 rounded-full shrink-0 ${meta.dot}`} />
-                    <h3 className={ui.title}>{test.title}</h3>
-                    <span className={ui.tag}>{meta.label}</span>
-                    <span
-                      className={
-                        isArchived
-                          ? "inline-flex items-center gap-1 h-5 px-2 rounded-full text-[11px] font-medium bg-slate-100 text-slate-600 border border-slate-200"
-                          : isPublished
-                            ? "inline-flex items-center gap-1 h-5 px-2 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200/80"
-                            : "inline-flex items-center gap-1 h-5 px-2 rounded-full text-[11px] font-medium bg-amber-50 text-amber-700 border border-amber-200/80"
-                      }
-                    >
-                      {isArchived ? "Archived" : isPublished ? "Published" : "Draft"}
-                    </span>
-                    <span className="text-[11px] font-mono text-slate-400">v{test.version || 1}</span>
-                    {!isPublished && !isArchived && !metrics.ready && (
-                      <span className={ui.tagWarn}>Needs setup before publish</span>
-                    )}
-                  </div>
-
-                  {test.description && (
-                    <p className="text-[13px] text-slate-500 line-clamp-1">{test.description}</p>
-                  )}
-
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12px] text-slate-500 tabular-nums">
-                    {metrics.isTyping ? (
+        ) : shown.length === 0 ? (
+          <EmptyState
+            icon={ShieldCheck}
+            title={narrowed ? "No assessments match" : "No assessments yet"}
+            description={narrowed ? "Try another search or filter" : "Create one, add its questions, then assign it to a cluster"}
+            action={
+              narrowed ? (
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setQuery("");
+                    setType("all");
+                    setStatus("all");
+                  }}
+                >
+                  Clear filters
+                </Button>
+              ) : (
+                <Button onClick={() => setCreating(true)}>New assessment</Button>
+              )
+            }
+          />
+        ) : (
+          <>
+            {shown.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE).map((test) => {
+              const published = test.status === "published";
+              const state = STATUS[test.status] || STATUS.draft;
+              return (
+                <article key={test.id} className="border-b border-line">
+                  <CardHeader
+                    icon={ShieldCheck}
+                    title={test.title}
+                    badges={
                       <>
-                        <span className="inline-flex items-center gap-1">
-                          <Keyboard className="h-3.5 w-3.5 text-slate-400" />
-                          {metrics.words} words
-                        </span>
-                        <span>{metrics.targetWpm} WPM target</span>
-                        <span>{metrics.minAccuracy}% min accuracy</span>
+                        <Badge tone="brand">{testTypeMeta(test.test_type).label}</Badge>
+                        <Badge tone={state.tone}>{state.label}</Badge>
+                        {test.status === "draft" && !isReady(test) && <Badge tone="amber">Needs questions</Badge>}
+                        <span className="text-[12px] text-muted">v{test.version || 1}</span>
                       </>
-                    ) : (
-                      <>
-                        <span className="inline-flex items-center gap-1">
-                          <Layers className="h-3.5 w-3.5 text-slate-400" />
-                          {plural(metrics.categoriesCount, "group")}
-                        </span>
-                        <span className="inline-flex items-center gap-1">
-                          <ListChecks className="h-3.5 w-3.5 text-slate-400" />
-                          <span className="font-medium text-slate-700">
-                            {plural(metrics.drawCount, "question")} per test
-                          </span>
-                          <span className="text-slate-400">
-                            (from a pool of {metrics.poolSize})
-                          </span>
-                        </span>
-                        {test.passing_score !== null && test.passing_score !== undefined && (
-                          <span>{test.passing_score}% pass</span>
-                        )}
-                      </>
-                    )}
-                    <span className="inline-flex items-center gap-1">
-                      <Clock className="h-3.5 w-3.5 text-slate-400" />
-                      {test.duration_minutes} min · {plural(test.max_attempts || 1, "attempt")}
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <Camera className="h-3.5 w-3.5 text-slate-400" />
-                      {test.proctoring_config?.require_camera ? "Camera req" : "Camera opt"} ·{" "}
-                      {Number(test.proctoring_config?.max_tab_switches ?? 99) >= 99
-                        ? "Unlimited tabs"
-                        : `Max ${test.proctoring_config?.max_tab_switches} tabs`}
-                    </span>
-                  </div>
-
-                  {assignedList.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                      <span className="text-[11px] font-medium text-slate-400">Assigned:</span>
-                      {assignedList.map((asg) => (
-                        <span
-                          key={asg.assignment_id}
-                          className="inline-flex items-center gap-1 h-5 px-2 rounded bg-slate-100 text-[11px] font-medium text-slate-700"
-                        >
-                          <Users2 className="h-3 w-3 text-slate-400" />
-                          {asg.name}
-                          {asg.relative_due_days
-                            ? ` · +${asg.relative_due_days}d rolling`
-                            : asg.deadline
-                              ? ` · Due ${format(new Date(asg.deadline), "d MMM")}`
-                              : ""}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {/* Right: metrics & procedural actions */}
-                <div className="flex flex-wrap items-center gap-3 shrink-0">
-                  <ScoreStrip
-                    rate={test.pass_rate}
-                    completedCount={test.completed_attempts_count || 0}
-                    enrolledCount={test.enrolled_count || 0}
-                  />
-
-                  <div className="flex items-center gap-1.5">
-                    {isArchived ? (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className={ui.btnQuiet}
-                        onClick={() => openRestoreModal(test)}
-                      >
-                        <RotateCcw className="h-3.5 w-3.5 text-indigo-600" /> Restore
-                      </Button>
-                    ) : (
-                      <>
+                    }
+                    actions={
+                      test.status === "archived" ? (
                         <Button
                           variant="outline"
-                          size="sm"
-                          className={ui.btnQuiet}
-                          onClick={() => setEditingTest(test)}
+                          onClick={() => {
+                            restoreMutation.reset();
+                            setRestoring(test);
+                          }}
                         >
-                          <Pencil className="h-3.5 w-3.5" /> Configure
+                          <RotateCcw className="h-[14px] w-[14px] text-brand" strokeWidth={2} aria-hidden="true" />
+                          Restore
                         </Button>
-
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className={ui.btnQuiet}
-                          disabled={!isPublished || clusters.length === 0}
-                          title={
-                            !isPublished
-                              ? "Publish assessment before assigning to a cluster"
-                              : clusters.length === 0
-                                ? "Create a cluster first"
-                                : "Assign to cluster"
-                          }
-                          onClick={() => openAssignModal(test)}
-                        >
-                          <Send className="h-3.5 w-3.5" /> Assign
-                        </Button>
-
-                        <RowActionMenu
-                          openUpward={index >= filteredTests.length - 2 && filteredTests.length > 2}
-                          actions={[
-                            canPreview && {
-                              label: "Preview candidate view",
-                              icon: Play,
-                              onClick: () => onLaunchDemo?.(test),
-                            },
-                            {
-                              label: isPublished ? "Revert to draft" : "Publish assessment",
-                              icon: isPublished ? AlertTriangle : CheckCircle2,
-                              tone: isPublished ? "default" : "success",
-                              onClick: () =>
-                                statusToggleMutation.mutate({
-                                  id: test.id,
-                                  nextStatus: isPublished ? "draft" : "published",
-                                }),
-                            },
-                            { divider: true },
-                            {
-                              label: "Archive assessment",
-                              icon: Archive,
-                              tone: "danger",
-                              onClick: () => setArchiveTarget(test),
-                            },
-                          ]}
-                        />
-                      </>
-                    )}
+                      ) : (
+                        <>
+                          <Button variant="outline" className="!px-3" onClick={() => setEditing(test)}>
+                            <PenSquare className="h-[14px] w-[14px] text-brand" strokeWidth={2} aria-hidden="true" />
+                            Configure
+                          </Button>
+                          <Button
+                            className="!px-3"
+                            disabled={!published || clusters.length === 0}
+                            title={!published ? "Publish it before you assign it" : clusters.length === 0 ? "Create a cluster first" : "Assign to a cluster"}
+                            onClick={() => setAssigning(test)}
+                          >
+                            <Send className="h-[14px] w-[14px]" strokeWidth={2} aria-hidden="true" />
+                            Assign
+                          </Button>
+                          <RowMenu
+                            label={`Actions for ${test.title}`}
+                            items={[
+                              hasPreviewContent(test) && { label: "Preview as candidate", icon: Play, onClick: () => onLaunchDemo?.(test) },
+                              {
+                                label: published ? "Revert to draft" : "Publish",
+                                icon: published ? AlertTriangle : CheckCircle2,
+                                disabled: statusMutation.isPending,
+                                onClick: () => statusMutation.mutate({ id: test.id, nextStatus: published ? "draft" : "published" }),
+                              },
+                              { label: "Archive", icon: Archive, danger: true, onClick: () => setArchiving(test) },
+                            ]}
+                          />
+                        </>
+                      )
+                    }
+                  >
+                    {test.description || "No description"}
+                  </CardHeader>
+                  <div className="-mb-px -mr-px grid [grid-template-columns:repeat(auto-fit,minmax(min(336px,100%),1fr))] [&>*]:border-b [&>*]:border-r [&>*]:border-line">
+                    <Rules test={test} />
+                    <Groups test={test} />
+                    <Results test={test} assignments={assignments.filter((a) => a.assessment_id === test.id && a.is_active)} />
                   </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
+                </article>
+              );
+            })}
+            <Pagination page={current} pageSize={PAGE_SIZE} total={shown.length} onChange={setPage} />
+          </>
+        )}
+      </section>
 
-      {/* Edit Blueprint Drawer */}
-      {editingTest && (
-        <EditTestDrawer
-          test={editingTest}
-          onClose={() => setEditingTest(null)}
+      {editing && <EditTestDrawer test={editing} onClose={() => setEditing(null)} />}
+      {creating && <NewTestDialog isPending={createMutation.isPending} onCreate={createMutation.mutate} onClose={() => setCreating(false)} />}
+      {assigning && (
+        <AssignDialog
+          title="Assign assessment"
+          subtitle={assigning.title}
+          label="Cluster"
+          options={clusters.map((c) => ({ value: String(c.id), label: c.name, hint: plural(c.member_count || 0, "member") }))}
+          isPending={assignMutation.isPending}
+          onSubmit={(clusterId, schedule) => assignMutation.mutate({ cluster_id: clusterId, assessment_id: assigning.id, ...schedule })}
+          onClose={() => setAssigning(null)}
         />
       )}
-
-      {/* Create Assessment Modal */}
-      <Modal isOpen={showCreateModal} onClose={() => setShowCreateModal(false)} size="md">
-        <Modal.Header onClose={() => setShowCreateModal(false)}>
-          <h3 className="text-base font-medium text-slate-900">New assessment blueprint</h3>
-          <p className="text-[13px] text-slate-500 mt-1">
-            Starts as a draft. Next, configure MCQ category groups or your typing benchmark
-          </p>
-        </Modal.Header>
-        <form onSubmit={handleCreateSubmit} className="flex min-h-0 flex-1 flex-col">
-          <Modal.Body className="space-y-4">
-            <div>
-              <label className={ui.label}>Assessment title</label>
-              <input
-                type="text"
-                required
-                value={createForm.title}
-                onChange={(e) => setCreateForm((p) => ({ ...p, title: e.target.value }))}
-                className={ui.input}
-                placeholder="e.g., QA Onboarding Assessment"
-              />
-            </div>
-
-            <div>
-              <label className={ui.label}>Description (optional)</label>
-              <input
-                type="text"
-                value={createForm.description}
-                onChange={(e) => setCreateForm((p) => ({ ...p, description: e.target.value }))}
-                className={ui.input}
-                placeholder="Candidate instructions or scope summary"
-              />
-            </div>
-
-            <div>
-              <label className={ui.label}>Format</label>
-              <div className={`${ui.segment} w-full`}>
-                  {[
-                    { value: "mcq", label: "MCQ pool", icon: ListChecks },
-                    { value: "typing", label: "Typing", icon: Keyboard },
-                  ].map(({ value, label, icon: Icon }) => {
-                    const active = createForm.test_type === value;
-                    return (
-                      <button
-                        key={value}
-                        type="button"
-                        onClick={() =>
-                          setCreateForm((p) => ({
-                            ...p,
-                            test_type: value,
-                            passing_score: value === "typing" ? "" : 70,
-                          }))
-                        }
-                        className={`${ui.segmentItem(active)} flex-1 justify-center`}
-                      >
-                        <Icon className="h-4 w-4" strokeWidth={1.5} />
-                        {label}
-                      </button>
-                    );
-                  })}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className={ui.label}>Duration (minutes)</label>
-                <input
-                  type="number"
-                  min={1}
-                  max={240}
-                  value={createForm.duration_minutes}
-                  onChange={(e) => setCreateForm((p) => ({ ...p, duration_minutes: e.target.value }))}
-                  className={`${ui.input} tabular-nums`}
-                />
-              </div>
-              <div>
-                <label className={ui.label}>
-                  {createForm.test_type === "typing" ? "Pass % (optional)" : "Pass score %"}
-                </label>
-                <input
-                  type="number"
-                  min={0}
-                  max={100}
-                  value={createForm.passing_score}
-                  placeholder={createForm.test_type === "typing" ? "WPM/Acc" : "70"}
-                  onChange={(e) => setCreateForm((p) => ({ ...p, passing_score: e.target.value }))}
-                  className={`${ui.input} tabular-nums`}
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className={ui.label}>Max attempts</label>
-                <input
-                  type="number"
-                  min={1}
-                  max={10}
-                  value={createForm.max_attempts}
-                  onChange={(e) => setCreateForm((p) => ({ ...p, max_attempts: e.target.value }))}
-                  className={`${ui.input} tabular-nums`}
-                />
-              </div>
-              <div>
-                <label className={ui.label}>Max tab switches</label>
-                <input
-                  type="number"
-                  min={1}
-                  max={99}
-                  value={createForm.max_tab_switches}
-                  onChange={(e) => setCreateForm((p) => ({ ...p, max_tab_switches: e.target.value }))}
-                  className={`${ui.input} tabular-nums`}
-                />
-              </div>
-            </div>
-
-            <label className={`${ui.inset} flex items-start gap-3 px-3 py-3 cursor-pointer`}>
-              <input
-                type="checkbox"
-                checked={createForm.require_camera}
-                onChange={(e) => setCreateForm((p) => ({ ...p, require_camera: e.target.checked }))}
-                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
-              />
-              <span>
-                <span className="block text-sm font-medium text-slate-800">Require camera recording</span>
-                <span className="block text-xs text-slate-500 mt-0.5">
-                  Candidates are recorded in WebM during every attempt
-                </span>
-              </span>
-            </label>
-          </Modal.Body>
-          <Modal.Footer>
-            <Button variant="cancel" size="sm" onClick={() => setShowCreateModal(false)}>
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              variant="primary"
-              size="sm"
-              isLoading={createMutation.isPending}
-              loadingText="Creating"
-            >
-              Create and configure
-            </Button>
-          </Modal.Footer>
-        </form>
-      </Modal>
-
-      {/* Assign Assessment to Cluster Modal */}
-      <Modal isOpen={Boolean(assignModalTest)} onClose={() => setAssignModalTest(null)} size="md">
-        <Modal.Header onClose={() => setAssignModalTest(null)}>
-          <h3 className="text-[16px] font-semibold text-slate-900">Assign assessment</h3>
-          <p className="text-[12px] text-slate-500 mt-0.5 truncate">
-            {assignModalTest?.title}
-          </p>
-        </Modal.Header>
-        <form onSubmit={handleAssignSubmit} className="flex min-h-0 flex-1 flex-col">
-          <Modal.Body className="space-y-4">
-            <div>
-              <label className={ui.label}>Target cluster</label>
-              <Select
-                value={assignClusterId}
-                onChange={setAssignClusterId}
-                ariaLabel="Target cluster"
-                className="w-full"
-                options={clusters.map((c) => ({
-                  value: String(c.id),
-                  label: c.name,
-                  hint: `${c.member_count || 0} members`,
-                }))}
-              />
-            </div>
-
-            <div className="space-y-2.5">
-              <label className={ui.label}>Deadline schedule</label>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setDeadlineMode("fixed")}
-                  className={`h-9 px-3 rounded-lg border text-[13px] font-medium flex items-center justify-center gap-1.5 transition-colors ${
-                    deadlineMode === "fixed"
-                      ? "bg-indigo-50 border-indigo-300 text-indigo-700"
-                      : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
-                  }`}
-                >
-                  <Calendar className="h-3.5 w-3.5" /> Fixed date
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setDeadlineMode("rolling")}
-                  className={`h-9 px-3 rounded-lg border text-[13px] font-medium flex items-center justify-center gap-1.5 transition-colors ${
-                    deadlineMode === "rolling"
-                      ? "bg-indigo-50 border-indigo-300 text-indigo-700"
-                      : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
-                  }`}
-                >
-                  <Clock className="h-3.5 w-3.5" /> Rolling days
-                </button>
-              </div>
-
-              {deadlineMode === "fixed" ? (
-                <div>
-                  <DatePicker
-                    value={deadlineDate}
-                    minDate={todayStr}
-                    onChange={(e) => setDeadlineDate(e.target.value)}
-                    accentColor="indigo"
-                  />
-                  <p className={ui.hint}>Applies to all current and auto-matched future cohort members.</p>
-                </div>
-              ) : (
-                <div>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="number"
-                      min={1}
-                      max={365}
-                      value={relativeDays}
-                      onChange={(e) => setRelativeDays(e.target.value)}
-                      className={`${ui.input} w-28 tabular-nums`}
-                    />
-                    <span className="text-[13px] text-slate-600">days after candidate enrollment</span>
-                  </div>
-                  <p className={ui.hint}>
-                    Ideal for dynamic onboarding cohorts like New Joiners.
-                  </p>
-                </div>
-              )}
-            </div>
-          </Modal.Body>
-          <Modal.Footer>
-            <Button variant="cancel" size="sm" onClick={() => setAssignModalTest(null)}>
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              variant="primary"
-              size="sm"
-              isLoading={assignMutation.isPending}
-              loadingText="Enrolling..."
-            >
-              Confirm assignment
-            </Button>
-          </Modal.Footer>
-        </form>
-      </Modal>
-
-      {/* Archive Confirmation */}
+      {restoring && (
+        <RestoreDialog
+          kind="assessment"
+          item={restoring}
+          takenNames={activeTests.map((t) => t.title)}
+          canPublish={isReady(restoring)}
+          error={restoreMutation.isError ? problem(restoreMutation.error, "Could not restore assessment.") : ""}
+          isPending={restoreMutation.isPending}
+          onSubmit={({ name, publish, assignments: withAssignments }) =>
+            restoreMutation.mutate({ id: restoring.id, title: name, publish, assignments: withAssignments })
+          }
+          onClose={() => setRestoring(null)}
+        />
+      )}
       <ConfirmDialog
-        isOpen={Boolean(archiveTarget)}
-        onClose={() => setArchiveTarget(null)}
-        onConfirm={() => archiveTarget && archiveMutation.mutate(archiveTarget.id)}
+        isOpen={!!archiving}
+        onClose={() => setArchiving(null)}
+        onConfirm={() => archiveMutation.mutate(archiving.id)}
         isPending={archiveMutation.isPending}
-        variant="danger"
-        title="Archive assessment?"
-        message={`"${archiveTarget?.title || ""}" will be removed from active assignments and authoring views.`}
-        details="Completed historical scores and proctoring logs stay preserved for audit."
-        confirmText="Archive assessment"
+        title="Archive assessment"
+        message={`"${archiving?.title || ""}" will be removed from active assignments. Finished scores and logs are kept.`}
+        confirmText="Archive"
       />
-
-      {/* Restore Archived Assessment Modal */}
-      <Modal
-        isOpen={Boolean(restoreTarget)}
-        onClose={() => {
-          setRestoreTarget(null);
-          setRestoreTitle("");
-          setRestoreError("");
-        }}
-        size="md"
-      >
-        <Modal.Header
-          onClose={() => {
-            setRestoreTarget(null);
-            setRestoreTitle("");
-            setRestoreError("");
-          }}
-        >
-          <h3 className="text-base font-semibold text-slate-900">Restore archived assessment</h3>
-          <p className="text-[13px] text-slate-500 mt-1">
-            Choose how to restore <span className="font-medium text-slate-700">&ldquo;{restoreTarget?.title}&rdquo;</span>.
-          </p>
-        </Modal.Header>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!restoreTarget || !restoreTitle.trim() || restoreCurrentConflict) return;
-            setRestoreError("");
-            restoreMutation.mutate({
-              id: restoreTarget.id,
-              title: restoreTitle.trim(),
-              restore_to: restoreTo,
-              restore_assignments: restoreTo === "published" ? restoreAssignments : false,
-            });
-          }}
-          className="flex min-h-0 flex-1 flex-col"
-        >
-          <Modal.Body className="space-y-4">
-            {restoreOriginalConflict && (
-              <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 flex items-start gap-2.5 text-[13px] text-amber-800">
-                <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
-                <div>
-                  <span className="font-semibold">Title conflict:</span> An active assessment named{" "}
-                  <span className="font-semibold">&ldquo;{restoreTarget?.title}&rdquo;</span> already
-                  exists. Enter a different unique title below to restore this assessment.
-                </div>
-              </div>
-            )}
-
-            <div>
-              <label className="block text-[13px] font-medium text-slate-700 mb-1.5">
-                Assessment title
-              </label>
-              <input
-                type="text"
-                required
-                maxLength={255}
-                value={restoreTitle}
-                onChange={(e) => {
-                  setRestoreTitle(e.target.value);
-                  setRestoreError("");
-                }}
-                placeholder="Enter a unique assessment title"
-                className={ui.input}
-              />
-              {restoreCurrentConflict && (
-                <p className="text-[12px] text-rose-600 mt-1.5">
-                  An active assessment with this title already exists. Please choose a different title.
-                </p>
-              )}
-              {restoreError && !restoreCurrentConflict && (
-                <p className="text-[12px] text-rose-600 mt-1.5">{restoreError}</p>
-              )}
-            </div>
-
-            <div className="space-y-2.5">
-              <label
-                className={`flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
-                  restoreTo === "published"
-                    ? "border-indigo-300 bg-indigo-50/50"
-                    : "border-slate-200 hover:bg-slate-50"
-                } ${!getBlueprintMetrics(restoreTarget).ready ? "opacity-50 cursor-not-allowed" : ""}`}
-              >
-                <input
-                  type="radio"
-                  name="restoreTo"
-                  value="published"
-                  disabled={!getBlueprintMetrics(restoreTarget).ready}
-                  checked={restoreTo === "published"}
-                  onChange={() => setRestoreTo("published")}
-                  className="mt-1 accent-indigo-600"
-                />
-                <div className="text-[13px]">
-                  <div className="font-medium text-slate-900">Restore &amp; publish</div>
-                  <div className="text-slate-500 mt-0.5">
-                    Makes the assessment live immediately so clusters can take it.
-                  </div>
-                </div>
-              </label>
-
-              <label
-                className={`flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
-                  restoreTo === "draft"
-                    ? "border-indigo-300 bg-indigo-50/50"
-                    : "border-slate-200 hover:bg-slate-50"
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="restoreTo"
-                  value="draft"
-                  checked={restoreTo === "draft"}
-                  onChange={() => setRestoreTo("draft")}
-                  className="mt-1 accent-indigo-600"
-                />
-                <div className="text-[13px]">
-                  <div className="font-medium text-slate-900">Restore as draft</div>
-                  <div className="text-slate-500 mt-0.5">
-                    Edit questions or settings before publishing; cluster assignments remain inactive.
-                  </div>
-                </div>
-              </label>
-            </div>
-
-            {restoreTo === "published" && (
-              <label className="flex items-start gap-2.5 p-3 rounded-lg border border-slate-200 bg-slate-50/70 cursor-pointer text-[13px]">
-                <input
-                  type="checkbox"
-                  checked={restoreAssignments}
-                  onChange={(e) => setRestoreAssignments(e.target.checked)}
-                  className="mt-0.5 rounded accent-indigo-600"
-                />
-                <div>
-                  <div className="font-medium text-slate-800">
-                    Re-activate previous non-expired cluster assignments
-                  </div>
-                  <div className="text-[12px] text-slate-500 mt-0.5">
-                    Restores assignments on active clusters whose deadline has not passed and revives pending candidate enrollments.
-                  </div>
-                </div>
-              </label>
-            )}
-          </Modal.Body>
-          <Modal.Footer>
-            <Button
-              type="button"
-              variant="cancel"
-              size="sm"
-              onClick={() => {
-                setRestoreTarget(null);
-                setRestoreTitle("");
-                setRestoreError("");
-              }}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              variant="primary"
-              size="sm"
-              disabled={!restoreTitle.trim() || restoreCurrentConflict}
-              isLoading={restoreMutation.isPending}
-              loadingText="Restoring..."
-            >
-              Restore assessment
-            </Button>
-          </Modal.Footer>
-        </form>
-      </Modal>
     </div>
   );
 }

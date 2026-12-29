@@ -88,41 +88,41 @@ function ToastCard({ t, index, isExpanded, isHovered, onHeightChange }) {
   // Visual configuration matching Untitled UI
   const config = {
     success: {
-      ring: "ring-4 ring-emerald-50",
-      iconBg: "bg-emerald-50 border border-emerald-100 text-emerald-600",
-      icon: <CheckCircle2 className="w-4 h-4 stroke-[2.5]" />,
+      ring: "",
+      iconBg: "bg-emerald-50 border border-emerald-200 text-emerald-700",
+      icon: <CheckCircle2 className="w-[14px] h-[14px]" />,
       progressBar: "bg-emerald-500",
       actionText: "Dismiss",
       actionSecondary: null,
     },
     error: {
-      ring: "ring-4 ring-rose-50",
-      iconBg: "bg-rose-50 border border-rose-100 text-rose-600",
-      icon: <AlertCircle className="w-4 h-4 stroke-[2.5]" />,
+      ring: "",
+      iconBg: "bg-rose-50 border border-rose-200 text-rose-700",
+      icon: <AlertCircle className="w-[14px] h-[14px]" />,
       progressBar: "bg-rose-500",
       actionText: "Dismiss",
       actionSecondary: null,
     },
     "wifi-error": {
-      ring: "ring-4 ring-amber-50",
-      iconBg: "bg-amber-50 border border-amber-100 text-amber-600",
-      icon: <WifiOff className="w-4 h-4 stroke-[2.5]" />,
+      ring: "",
+      iconBg: "bg-amber-50 border border-amber-200 text-amber-700",
+      icon: <WifiOff className="w-[14px] h-[14px]" />,
       progressBar: "bg-amber-500",
       actionText: "Dismiss",
       actionSecondary: "Office Wi-Fi Required",
     },
     loading: {
-      ring: "ring-4 ring-indigo-50",
-      iconBg: "bg-indigo-50 border border-indigo-100 text-indigo-600",
-      icon: <Loader2 className="w-4 h-4 animate-spin stroke-[2.5]" />,
+      ring: "",
+      iconBg: "bg-indigo-50 border border-indigo-200 text-indigo-700",
+      icon: <Loader2 className="w-[14px] h-[14px] animate-spin" />,
       progressBar: "bg-indigo-500",
       actionText: null,
       actionSecondary: null,
     },
     blank: {
-      ring: "ring-4 ring-gray-50",
-      iconBg: "bg-gray-50 border border-gray-200 text-gray-600",
-      icon: <Info className="w-4 h-4 stroke-[2.5]" />,
+      ring: "",
+      iconBg: "bg-surface-sunken border border-line text-ink",
+      icon: <Info className="w-[14px] h-[14px]" />,
       progressBar: "bg-gray-400",
       actionText: "Dismiss",
       actionSecondary: null,
@@ -141,7 +141,7 @@ function ToastCard({ t, index, isExpanded, isHovered, onHeightChange }) {
       return (
         <span>
           {parts[0]}
-          <span className="inline-flex items-center px-1.5 py-0.2 mx-0.5 font-mono text-[11px] font-semibold rounded bg-gray-100 text-gray-800 border border-gray-200">
+          <span className="inline-flex items-center px-1.5 py-0.2 mx-0.5 font-mono text-[11px] font-semibold rounded-md bg-surface-head text-ink border border-line">
             {ipMatch[1]}
           </span>
           {parts[1]}
@@ -185,15 +185,15 @@ function ToastCard({ t, index, isExpanded, isHovered, onHeightChange }) {
         transformOrigin: "bottom center",
       }}
       className={`
-        relative w-full max-w-[390px] p-4 bg-white border border-gray-200/90 rounded-xl
-        shadow-lg shadow-gray-900/5 overflow-hidden transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]
+        relative w-full max-w-[390px] p-4 bg-white border border-line rounded-2xl
+        shadow-pop overflow-hidden transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]
       `}
     >
       <div className="flex items-start gap-3.5">
         {/* Double-Ring Icon Container */}
         <div className="shrink-0 pt-0.5">
           <div
-            className={`w-8 h-8 rounded-full flex items-center justify-center ${style.ring} ${style.iconBg}`}
+            className={`w-[30px] h-[30px] rounded-full flex items-center justify-center ${style.ring} ${style.iconBg}`}
           >
             {style.icon}
           </div>
@@ -201,10 +201,10 @@ function ToastCard({ t, index, isExpanded, isHovered, onHeightChange }) {
 
         {/* Content Area */}
         <div className="flex-1 min-w-0">
-          <h4 className="text-sm font-semibold text-gray-900 leading-5">
+          <h4 className="text-[13px] font-semibold text-ink leading-snug">
             {title}
           </h4>
-          <div className="text-sm text-gray-500 mt-1 leading-5 font-normal">
+          <div className="text-[12.5px] text-muted mt-0.5 leading-snug font-normal">
             {renderFormattedDescription(description)}
           </div>
 
@@ -214,12 +214,12 @@ function ToastCard({ t, index, isExpanded, isHovered, onHeightChange }) {
               <button
                 type="button"
                 onClick={() => toast.dismiss(t.id)}
-                className="text-xs font-semibold text-gray-600 hover:text-gray-900 transition-colors cursor-pointer"
+                className="text-[11.5px] font-semibold text-brand-dark hover:underline transition-colors cursor-pointer"
               >
                 {style.actionText}
               </button>
               {style.actionSecondary && (
-                <span className="text-xs font-semibold text-indigo-600 hover:text-indigo-700 cursor-pointer">
+                <span className="text-[11.5px] font-semibold text-[#6B4100]">
                   {style.actionSecondary}
                 </span>
               )}
@@ -234,7 +234,7 @@ function ToastCard({ t, index, isExpanded, isHovered, onHeightChange }) {
             e.stopPropagation();
             toast.dismiss(t.id);
           }}
-          className="shrink-0 p-1 -mr-1 -mt-1 text-gray-400 hover:text-gray-600 rounded-lg hover:bg-gray-100 transition-colors cursor-pointer"
+          className="shrink-0 p-1 -mr-1 -mt-1 text-muted hover:text-ink rounded-lg hover:bg-surface-head transition-colors cursor-pointer"
           title="Dismiss"
           aria-label="Dismiss notification"
         >
@@ -244,7 +244,7 @@ function ToastCard({ t, index, isExpanded, isHovered, onHeightChange }) {
 
       {/* Countdown Loading Line */}
       {t.type !== "loading" && toastDuration !== Infinity && (
-        <div className="absolute bottom-0 left-0 right-0 h-[3px] bg-gray-100 overflow-hidden">
+        <div className="absolute bottom-0 left-0 right-0 h-[3px] bg-[#E0E4EF] overflow-hidden">
           <div
             key={`${t.id}-${t.createdAt || 0}`}
             className={`h-full ${style.progressBar}`}

@@ -1,7 +1,7 @@
 import {
   LayoutGrid,
   FolderKanban,
-  CalendarDays,
+  Calendar,
   ClipboardList,
   Trophy,
   Rocket,
@@ -23,7 +23,7 @@ export const employeeNavigationGroups = [
     items: [
       { name: "Dashboard", href: "/employee/dashboard", icon: LayoutGrid },
       { name: "My Projects", href: "/employee/projects", icon: FolderKanban },
-      { name: "Leaves", href: "/employee/leaves", icon: CalendarDays },
+      { name: "Leaves", href: "/employee/leaves", icon: Calendar },
     ],
   },
   {

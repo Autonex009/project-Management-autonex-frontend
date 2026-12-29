@@ -2,7 +2,7 @@ import React from "react";
 
 const AnalyticsTabNav = ({ tabs, activeTab, onChange }) => {
   return (
-    <div className="flex items-center gap-1 p-1 bg-slate-100/90 rounded-xl border border-slate-200/80 w-fit select-none">
+    <div className="seg flex items-center gap-1 bg-slate-100/90 w-fit select-none">
       {tabs.map((tab) => {
         const isActive = activeTab === tab.id;
         const Icon = tab.icon;

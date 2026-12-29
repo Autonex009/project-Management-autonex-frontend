@@ -1,4 +1,5 @@
-import React, { useState, useMemo } from "react";
+/* eslint-disable react/prop-types */
+import { useState, useMemo } from "react";
 import {
   Zap,
   Calendar,
@@ -9,12 +10,12 @@ import {
   Check,
   X,
   Bell,
-  Siren,
-  AlertTriangle,
 } from "lucide-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { leaveApi, wfhApi, signupRequestApi, checkinApi } from "../../services/api";
+import CardHead from "./CardHead";
+import IconButton from "../ui/IconButton";
 import { formatDisplayName } from "../../utils/displayName";
 
 const SAMPLE_LEAVES = [
@@ -277,342 +278,159 @@ export default function NeedsActionCard({
       ? signupItems
       : checkinItems;
 
+  // Approve and reject act on whichever kind of request is showing.
+  const review = {
+    leaves: { noun: "leave", approve: approveLeaveMutation, reject: rejectLeaveMutation, desk: "Leave%20List" },
+    wfh: { noun: "WFH", approve: approveWfhMutation, reject: rejectWfhMutation, desk: "WFH%20Requests" },
+    signup: { noun: "signup request", approve: approveSignupMutation, reject: rejectSignupMutation },
+  }[activeTab];
+
+  const summaryRows = [
+    { id: "leaves", icon: Calendar, color: "#D12F49", label: "Leaves to review", today: todayLeaves.length, todayTone: "border-[#A3142D]/30 bg-rose-50 text-[#A3142D]", count: leavesToReview },
+    { id: "wfh", icon: Home, color: "#6D45DB", label: "WFH to review", today: todayWfh.length, todayTone: "border-[#2733C2]/30 bg-[#EEF0FC] text-brand-dark", count: wfhToReview },
+    { id: "signup", icon: UserPlus, color: "#3442D9", label: "Signup requests", count: signupRequests },
+    { id: "checkin", icon: Clock, color: "#9A5B00", label: "Check-in pending", count: checkinPending },
+  ];
+
+  const [ItemIcon, itemTile] = {
+    leaves: [Calendar, "bg-rose-50 text-[#B01732]"],
+    wfh: [Home, "bg-violet-50 text-[#5230B0]"],
+    signup: [UserPlus, "bg-brand-soft text-brand-dark"],
+    checkin: [Clock, "bg-amber-50 text-[#8F5200]"],
+  }[activeTab];
+
   return (
-    <div className={`flex flex-col rounded-2xl border border-stone-200 bg-white p-3.5 shadow-[0_1px_3px_rgba(28,25,23,0.05)] h-full gap-2.5 ${className}`}>
-      {/* Header matching design */}
-      <div>
-        <div className="flex items-center gap-2 pb-1.5">
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-amber-200/90 bg-amber-50/80 text-amber-600 shadow-2xs">
-            <Zap className="h-3.5 w-3.5" />
-          </span>
-          <div>
-            <h3 className="text-[13.5px] font-bold text-slate-900 leading-tight">
-              Needs your action
-            </h3>
-            <p className="font-mono text-[11px] text-slate-400 font-medium leading-tight">
-              Pending review
-            </p>
-          </div>
-        </div>
+    <section
+      className={`animate-rise flex h-full min-w-0 flex-col gap-[11px] rounded-[14px] border border-line bg-white p-[14px] text-ink ${className}`}
+    >
+      <CardHead
+        icon={Zap}
+        tone="amber"
+        tileClassName="!bg-[#F2A51F] !text-[#2E1D00]"
+        title="Needs your action"
+        subtitle="Pending review"
+      />
 
-        {/* 4 Summary Action Rows */}
-        <div className="space-y-0.5 pt-1">
-          {/* 1. Leaves to review */}
-          <div
-            onClick={() => setActiveTab("leaves")}
-            className={`flex items-center justify-between p-1.5 rounded-lg transition-colors cursor-pointer group ${
-              activeTab === "leaves" ? "bg-slate-100/70" : "hover:bg-slate-50"
+      <div className="flex flex-col border-b border-line pb-2">
+        {summaryRows.map((row) => (
+          <button
+            key={row.id}
+            type="button"
+            onClick={() => setActiveTab(row.id)}
+            className="flex min-h-[32px] w-full cursor-pointer items-center gap-2 rounded-md px-1.5 text-left transition-colors hover:bg-surface"
+          >
+            <row.icon className="h-[14px] w-[14px] shrink-0" style={{ color: row.color }} strokeWidth={2} aria-hidden="true" />
+            <span className="w-[104px] shrink-0 whitespace-nowrap text-[12px]">{row.label}</span>
+            {row.today > 0 && (
+              <span className={`min-w-[54px] whitespace-nowrap rounded-full border px-1.5 py-px text-center text-[10.5px] font-semibold ${row.todayTone}`}>
+                {row.today} today
+              </span>
+            )}
+            <strong className="ml-auto min-w-[26px] rounded-[5px] border border-line bg-surface-sunken px-1.5 py-[2px] text-center font-mono text-[10.5px] font-bold">
+              {row.count}
+            </strong>
+          </button>
+        ))}
+      </div>
+
+      <div className="seg seg-sm grid grid-cols-4 bg-surface-track">
+        {tabDefs.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            aria-pressed={activeTab === tab.id}
+            onClick={() => setActiveTab(tab.id)}
+            className={`h-[26px] cursor-pointer whitespace-nowrap px-[3px] text-[11.5px] font-semibold transition-colors ${
+              activeTab === tab.id ? "bg-white text-ink" : "text-muted hover:text-ink"
             }`}
           >
-            <div className="flex items-center gap-2">
-              <Calendar className="h-3.5 w-3.5 text-slate-500" />
-              <span className="text-[12px] font-medium text-slate-800 group-hover:text-blue-600 transition-colors">
-                Leaves to review
-              </span>
-              <span className="rounded-full border border-rose-200/80 bg-rose-50/90 px-1.5 py-0.2 text-[9.5px] font-semibold text-rose-600">
-                {todayLeaves.length || 3} today
-              </span>
-            </div>
-            <span className="min-w-[26px] text-center rounded border border-amber-200/80 bg-amber-50/90 px-1.5 py-0.2 font-mono text-[11px] font-bold text-amber-800">
-              {leavesToReview || 76}
-            </span>
-          </div>
+            {tab.label} ({tab.count})
+          </button>
+        ))}
+      </div>
 
-          {/* 2. WFH to review */}
-          <div
-            onClick={() => setActiveTab("wfh")}
-            className={`flex items-center justify-between p-1.5 rounded-lg transition-colors cursor-pointer group ${
-              activeTab === "wfh" ? "bg-slate-100/70" : "hover:bg-slate-50"
-            }`}
-          >
-            <div className="flex items-center gap-2">
-              <Home className="h-3.5 w-3.5 text-slate-500" />
-              <span className="text-[12px] font-medium text-slate-800 group-hover:text-blue-600 transition-colors">
-                WFH to review
+      <div className="flex max-h-[290px] min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto">
+        {currentTabItems.length === 0 ? (
+          <p className="py-8 text-center text-[11.5px] text-muted">No pending items to review</p>
+        ) : (
+          currentTabItems.map((item, idx) => (
+            <div
+              key={item.id ?? idx}
+              className="flex shrink-0 items-center gap-2.5 rounded-[10px] border border-line px-2 py-[9px]"
+            >
+              <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-[7px] ${itemTile}`}>
+                <ItemIcon className="h-[14px] w-[14px]" strokeWidth={2} aria-hidden="true" />
               </span>
-              <span className="rounded-full border border-blue-200/80 bg-blue-50/90 px-1.5 py-0.2 text-[9.5px] font-semibold text-blue-600">
-                {todayWfh.length || 3} today
-              </span>
-            </div>
-            <span className="min-w-[26px] text-center rounded border border-amber-200/80 bg-amber-50/90 px-1.5 py-0.2 font-mono text-[11px] font-bold text-amber-800">
-              {wfhToReview || 98}
-            </span>
-          </div>
+              <div className="flex min-w-0 flex-1 flex-col leading-[1.4]">
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <strong className="truncate text-[12px] font-semibold" title={item.name}>
+                    {formatDisplayName(item.name)}
+                  </strong>
+                  {activeTab === "leaves" && item.isEmergency && (
+                    <span className="shrink-0 rounded-[8px] bg-[#D12F49] px-1.5 text-[10.5px] font-semibold text-white">
+                      Emergency
+                    </span>
+                  )}
+                  {activeTab === "wfh" && item.flagged && (
+                    <span className="shrink-0 rounded-[8px] border border-amber-200 bg-amber-100 px-1.5 text-[10.5px] font-semibold text-[#6B4100]">
+                      Over limit
+                    </span>
+                  )}
+                </div>
+                <span className="truncate font-mono text-[10.5px] text-muted">{item.meta}</span>
+              </div>
 
-          {/* 3. Signup requests */}
-          <div
-            onClick={() => setActiveTab("signup")}
-            className={`flex items-center justify-between p-1.5 rounded-lg transition-colors cursor-pointer group ${
-              activeTab === "signup" ? "bg-slate-100/70" : "hover:bg-slate-50"
-            }`}
-          >
-            <div className="flex items-center gap-2">
-              <UserPlus className="h-3.5 w-3.5 text-slate-500" />
-              <span className="text-[12px] font-medium text-slate-800 group-hover:text-blue-600 transition-colors">
-                Signup requests
-              </span>
-            </div>
-            <span className="min-w-[26px] text-center rounded border border-blue-200/80 bg-blue-50/90 px-1.5 py-0.2 font-mono text-[11px] font-bold text-blue-700">
-              {signupRequests || 4}
-            </span>
-          </div>
-
-          {/* 4. Check-in pending */}
-          <div
-            onClick={() => setActiveTab("checkin")}
-            className={`flex items-center justify-between p-1.5 rounded-lg transition-colors cursor-pointer group ${
-              activeTab === "checkin" ? "bg-slate-100/70" : "hover:bg-slate-50"
-            }`}
-          >
-            <div className="flex items-center gap-2">
-              <Clock className="h-3.5 w-3.5 text-slate-500" />
-              <span className="text-[12px] font-medium text-slate-800 group-hover:text-blue-600 transition-colors">
-                Check-in pending
-              </span>
-            </div>
-            <span className="min-w-[26px] text-center rounded border border-rose-200/80 bg-rose-50/90 px-1.5 py-0.2 font-mono text-[11px] font-bold text-rose-700">
-              {checkinPending || 25}
-            </span>
-          </div>
-        </div>
-
-        {/* Native Segmented Tabs Navbar matching other pages (LeavesPage, CheckinPulse) */}
-        <div className="border-t border-stone-100 pt-2.5 mt-1.5">
-          <div className="inline-flex items-center w-full rounded-lg border border-slate-200 bg-slate-50/90 p-0.5 shadow-2xs">
-            {tabDefs.map((tab) => {
-              const isActive = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`flex-1 inline-flex items-center justify-center gap-1 px-1.5 py-1 text-[11px] font-semibold rounded-md transition-all whitespace-nowrap cursor-pointer ${
-                    isActive
-                      ? "bg-white text-slate-900 shadow-xs ring-1 ring-slate-200/70"
-                      : "text-slate-500 hover:text-slate-800"
-                  }`}
-                >
-                  <span>{tab.label}</span>
-                  <span
-                    className={`text-[10px] font-bold ${
-                      isActive ? "text-slate-700" : "text-slate-400"
+              <div className="flex shrink-0 gap-[5px]">
+                {review ? (
+                  <>
+                    <IconButton
+                      icon={Check}
+                      size="md"
+                      variant="approveSolid"
+                      label={`Approve ${review.noun} for ${item.name}`}
+                      disabled={review.approve.isPending}
+                      onClick={() => review.approve.mutate(item.id)}
+                    />
+                    <IconButton
+                      icon={X}
+                      size="md"
+                      variant="rejectSolid"
+                      label={`Reject ${review.noun} for ${item.name}`}
+                      disabled={review.reject.isPending}
+                      onClick={() => review.reject.mutate(item.id)}
+                    />
+                    {review.desk && (
+                      <IconButton
+                        icon={ChevronRight}
+                        size="md"
+                        label={`Open request from ${item.name}`}
+                        onClick={() =>
+                          onNavigate?.(`${routePrefix}/leaves?tab=${review.desk}&q=${encodeURIComponent(item.name)}`)
+                        }
+                      />
+                    )}
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    title="Send check-in reminder via Slack"
+                    onClick={() => nudgeMutation.mutate(item.id)}
+                    disabled={nudgeMutation.isPending || nudgedMap[item.id]}
+                    className={`flex h-[29px] items-center gap-[5px] rounded-control-sm border px-2.5 text-[11.5px] font-semibold transition-colors ${
+                      nudgedMap[item.id]
+                        ? "cursor-default border-emerald-200 bg-emerald-100 text-emerald-800"
+                        : "cursor-pointer border-line bg-white text-brand-dark hover:bg-brand-soft"
                     }`}
                   >
-                    ({tab.count})
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-
-      {/* Review List: 4 items + below gap utilized, rest on internal scroll */}
-      <div
-        className="space-y-1.5 flex-1 min-h-0 max-h-[265px] overflow-y-auto pr-1 slick-scrollbar"
-        style={{ maxHeight: "265px" }}
-      >
-        {currentTabItems.length === 0 ? (
-          <div className="py-8 text-center text-xs text-slate-400 font-medium">
-            No pending items to review
-          </div>
-        ) : (
-          currentTabItems.map((item, idx) => {
-            let tileBg = "border-rose-200/80 bg-rose-50/80 text-rose-600";
-            let ItemIcon = Calendar;
-            if (activeTab === "wfh") {
-              tileBg = "border-indigo-200/80 bg-indigo-50/80 text-indigo-600";
-              ItemIcon = Home;
-            } else if (activeTab === "signup") {
-              tileBg = "border-blue-200/80 bg-blue-50/80 text-blue-600";
-              ItemIcon = UserPlus;
-            } else if (activeTab === "checkin") {
-              // Light red tile matching image copy 21.png
-              tileBg = "border-rose-200/80 bg-rose-50/80 text-rose-500";
-              ItemIcon = Clock;
-            }
-
-            return (
-              <div
-                key={item.id ?? idx}
-                className="flex items-center justify-between p-2 rounded-xl border border-stone-200/80 bg-white hover:border-blue-300 shadow-2xs transition-all group"
-              >
-                {/* Employee / Item Info */}
-                <div className="flex items-center gap-2.5 min-w-0 flex-1 mr-2">
-                  <span
-                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border shadow-2xs ${tileBg}`}
-                  >
-                    <ItemIcon className="h-3.5 w-3.5" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5 flex-nowrap min-w-0">
-                      <p
-                        className="text-[12.5px] font-semibold text-slate-800 truncate"
-                        title={item.name}
-                      >
-                        {formatDisplayName(item.name)}
-                      </p>
-                      {/* Emergency indicator for leaves matching dedicated page */}
-                      {activeTab === "leaves" && item.isEmergency && (
-                        <span className="inline-flex items-center gap-0.5 rounded-full bg-rose-50 text-rose-700 px-1.5 py-0.2 text-[9px] font-bold border border-rose-200 shrink-0">
-                          <Siren className="h-2.5 w-2.5 text-rose-600 animate-pulse" />
-                          <span>Emergency</span>
-                        </span>
-                      )}
-                      {/* Over limit indicator for WFH matching dedicated page */}
-                      {activeTab === "wfh" && item.flagged && (
-                        <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-50 text-amber-800 px-1.5 py-0.2 text-[9px] font-bold border border-amber-200 shrink-0">
-                          <AlertTriangle className="h-2.5 w-2.5 text-amber-600" />
-                          <span>Over limit</span>
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-[10.5px] font-mono text-slate-400 truncate">
-                      {item.meta}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Inline Action Buttons per Tab */}
-                <div className="flex items-center gap-1 shrink-0">
-                  {/* Leaves: Inline Tick + Cross + View Arrow */}
-                  {activeTab === "leaves" && (
-                    <>
-                      <button
-                        type="button"
-                        title="Approve Leave"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          approveLeaveMutation.mutate(item.id);
-                        }}
-                        disabled={approveLeaveMutation.isPending}
-                        className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-emerald-600 shadow-2xs hover:bg-emerald-50 hover:border-emerald-300 transition-colors cursor-pointer disabled:opacity-50"
-                      >
-                        <Check className="h-3.5 w-3.5 stroke-[2.5]" />
-                      </button>
-                      <button
-                        type="button"
-                        title="Reject Leave"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          rejectLeaveMutation.mutate(item.id);
-                        }}
-                        disabled={rejectLeaveMutation.isPending}
-                        className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-rose-500 shadow-2xs hover:bg-rose-50 hover:border-rose-300 transition-colors cursor-pointer disabled:opacity-50"
-                      >
-                        <X className="h-3.5 w-3.5 stroke-[2.5]" />
-                      </button>
-                      <button
-                        type="button"
-                        title="View in Leave Desk"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onNavigate?.(`${routePrefix}/leaves?tab=Leave%20List&q=${encodeURIComponent(item.name)}`);
-                        }}
-                        className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-400 hover:text-blue-600 hover:border-blue-200 hover:bg-blue-50/50 shadow-2xs transition-colors cursor-pointer"
-                      >
-                        <ChevronRight className="h-3.5 w-3.5" />
-                      </button>
-                    </>
-                  )}
-
-                  {/* WFH: Inline Tick + Cross + View Arrow */}
-                  {activeTab === "wfh" && (
-                    <>
-                      <button
-                        type="button"
-                        title="Approve WFH"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          approveWfhMutation.mutate(item.id);
-                        }}
-                        disabled={approveWfhMutation.isPending}
-                        className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-emerald-600 shadow-2xs hover:bg-emerald-50 hover:border-emerald-300 transition-colors cursor-pointer disabled:opacity-50"
-                      >
-                        <Check className="h-3.5 w-3.5 stroke-[2.5]" />
-                      </button>
-                      <button
-                        type="button"
-                        title="Reject WFH"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          rejectWfhMutation.mutate(item.id);
-                        }}
-                        disabled={rejectWfhMutation.isPending}
-                        className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-rose-500 shadow-2xs hover:bg-rose-50 hover:border-rose-300 transition-colors cursor-pointer disabled:opacity-50"
-                      >
-                        <X className="h-3.5 w-3.5 stroke-[2.5]" />
-                      </button>
-                      <button
-                        type="button"
-                        title="View in WFH Requests"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onNavigate?.(`${routePrefix}/leaves?tab=WFH%20Requests&q=${encodeURIComponent(item.name)}`);
-                        }}
-                        className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-400 hover:text-blue-600 hover:border-blue-200 hover:bg-blue-50/50 shadow-2xs transition-colors cursor-pointer"
-                      >
-                        <ChevronRight className="h-3.5 w-3.5" />
-                      </button>
-                    </>
-                  )}
-
-                  {/* Signup: Inline Tick + Cross matching image copy 20.png */}
-                  {activeTab === "signup" && (
-                    <>
-                      <button
-                        type="button"
-                        title="Approve Signup Request"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          approveSignupMutation.mutate(item.id);
-                        }}
-                        disabled={approveSignupMutation.isPending}
-                        className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-emerald-600 shadow-2xs hover:bg-emerald-50 hover:border-emerald-300 transition-colors cursor-pointer disabled:opacity-50"
-                      >
-                        <Check className="h-3.5 w-3.5 stroke-[2.5]" />
-                      </button>
-                      <button
-                        type="button"
-                        title="Reject Signup Request"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          rejectSignupMutation.mutate(item.id);
-                        }}
-                        disabled={rejectSignupMutation.isPending}
-                        className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-rose-500 shadow-2xs hover:bg-rose-50 hover:border-rose-300 transition-colors cursor-pointer disabled:opacity-50"
-                      >
-                        <X className="h-3.5 w-3.5 stroke-[2.5]" />
-                      </button>
-                    </>
-                  )}
-
-                  {/* Check-in: Inline Nudge button matching image copy 21.png */}
-                  {activeTab === "checkin" && (
-                    <button
-                      type="button"
-                      title="Send check-in reminder via Slack"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        nudgeMutation.mutate(item.id);
-                      }}
-                      disabled={nudgeMutation.isPending || nudgedMap[item.id]}
-                      className={`flex items-center gap-1.5 h-7 px-2.5 rounded-lg border shadow-2xs text-[11.5px] font-semibold transition-all cursor-pointer ${
-                        nudgedMap[item.id]
-                          ? "border-emerald-200 bg-emerald-50 text-emerald-700 cursor-default"
-                          : "border-slate-200 bg-white text-blue-600 hover:bg-blue-50/60 hover:border-blue-200"
-                      }`}
-                    >
-                      <Bell className={`h-3 w-3 ${nudgedMap[item.id] ? "text-emerald-600" : "text-blue-600"}`} />
-                      <span>{nudgedMap[item.id] ? "Nudged" : "Nudge"}</span>
-                    </button>
-                  )}
-                </div>
+                    <Bell className="h-3 w-3" strokeWidth={2} aria-hidden="true" />
+                    {nudgedMap[item.id] ? "Nudged" : "Nudge"}
+                  </button>
+                )}
               </div>
-            );
-          })
+            </div>
+          ))
         )}
       </div>
-    </div>
+    </section>
   );
 }

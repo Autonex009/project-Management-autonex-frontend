@@ -21,7 +21,10 @@ const Dropdown = ({
   searchPlaceholder = "Search...",
   // 'auto' | 'top' | 'bottom' — auto flips upwards if space below the trigger is limited
   placement = "auto",
+  icon: Icon, // optional leading icon, shown in brand blue
+  size = "md", // "md" 46px | "sm" 40px
 }) => {
+  const sizeClass = size === "sm" ? "h-8 px-3 text-[12.5px] rounded-control-sm" : "h-[37px] px-[12px] text-[13px] rounded-control";
   const [open, setOpen] = useState(defaultOpen);
   const [openUpwards, setOpenUpwards] = useState(false);
   const [searchText, setSearchText] = useState("");
@@ -154,7 +157,7 @@ const Dropdown = ({
               inputRef.current?.focus();
             }
           }}
-          className="w-full flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-sm transition-colors hover:border-slate-300 cursor-text"
+          className={`w-full flex items-center gap-1.5 border border-line bg-white transition-colors focus-within:border-brand focus-within:ring-[3px] focus-within:ring-brand/20 cursor-text ${sizeClass}`}
         >
           <input
             ref={inputRef}
@@ -174,7 +177,7 @@ const Dropdown = ({
             }}
             onFocus={() => setOpen(true)}
             disabled={disabled}
-            className="flex-1 outline-none bg-transparent text-slate-700 placeholder:text-slate-400"
+            className="min-w-0 flex-1 outline-none focus-visible:outline-none bg-transparent text-ink"
           />
           {displayText && (
             <button
@@ -184,7 +187,7 @@ const Dropdown = ({
                 onChange("");
                 setSearchText("");
               }}
-              className="p-0.5 text-slate-400 hover:text-slate-600"
+              aria-label="Clear" className="p-0.5 text-muted hover:text-ink"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -199,13 +202,13 @@ const Dropdown = ({
             className="p-0.5 flex-shrink-0 focus:outline-none"
           >
             <ChevronDown
-              className={`w-3.5 h-3.5 text-slate-400 transition-transform ${open ? "rotate-180" : ""}`}
+              className={`w-[14px] h-[14px] text-muted transition-transform ${open ? "rotate-180" : ""}`}
             />
           </button>
         </div>
         {open && !disabled && (
           <div
-            className={`absolute left-0 ${positionClass} z-[9999] ${optionsClassName} bg-white border border-slate-200 rounded-xl shadow-lg py-1 overflow-hidden max-h-64 overflow-y-auto`}
+            className={`absolute left-0 ${positionClass} z-[9999] ${optionsClassName} bg-white border border-line rounded-control shadow-pop p-1 max-h-72 overflow-y-auto`}
           >
             {filteredOptions.length > 0 ? (
               filteredOptions.map((opt) => {
@@ -223,10 +226,10 @@ const Dropdown = ({
                       setSearchText("");
                       setOpen(false);
                     }}
-                    className={`block w-full text-left px-3 py-1.5 text-sm whitespace-normal transition-colors ${
+                    className={`block w-full text-left rounded-option px-3 py-2 text-[12.5px] leading-snug whitespace-normal transition-colors ${
                       optValue === value
-                        ? "bg-indigo-50 text-indigo-700 font-medium"
-                        : "text-slate-700 hover:bg-slate-50"
+                        ? "bg-brand-soft text-brand-dark font-semibold"
+                        : "text-ink hover:bg-surface-head"
                     }`}
                   >
                     {optLabel}
@@ -244,17 +247,17 @@ const Dropdown = ({
                     setSearchText("");
                     setOpen(false);
                   }}
-                  className="w-full text-left px-3 py-2 text-sm text-indigo-600 hover:bg-indigo-50 transition-colors"
+                  className="w-full text-left rounded-option px-3 py-2 text-[12.5px] font-semibold text-brand-dark hover:bg-brand-soft transition-colors"
                 >
                   Create "{searchText}"
                 </button>
               ) : (
-                <div className="px-3 py-2 text-sm text-slate-400">
+                <div className="px-3 py-2 text-[12.5px] text-muted">
                   No matches found
                 </div>
               )
             ) : (
-              <div className="px-3 py-2 text-sm text-slate-400">No options</div>
+              <div className="px-3 py-2 text-[12.5px] text-muted">No options</div>
             )}
           </div>
         )}
@@ -272,23 +275,27 @@ const Dropdown = ({
           !disabled && setOpen((o) => !o);
         }}
         disabled={disabled}
-        className={`w-full flex items-center justify-between gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-sm text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition-colors ${
-          disabled ? "opacity-50 cursor-not-allowed" : "cursor-pointer"
+        aria-expanded={open}
+        className={`w-full flex items-center justify-between gap-2 border bg-white text-ink transition-colors ${open ? "border-brand" : "border-line hover:bg-surface"} ${sizeClass} ${
+          disabled ? "opacity-60 cursor-not-allowed" : "cursor-pointer"
         }`}
       >
-        <span className="truncate whitespace-nowrap">{displayValue}</span>
+        <span className="flex min-w-0 items-center gap-2">
+          {Icon && <Icon className="h-[14px] w-[14px] shrink-0 text-brand" strokeWidth={2} aria-hidden="true" />}
+          <span className="truncate whitespace-nowrap">{displayValue}</span>
+        </span>
         <ChevronDown
-          className={`w-3.5 h-3.5 text-slate-400 transition-transform shrink-0 pointer-events-none ${open ? "rotate-180" : ""}`}
+          className={`w-[14px] h-[14px] text-ink transition-transform shrink-0 pointer-events-none ${open ? "rotate-180" : ""}`}
         />
       </button>
       {open && !disabled && (
         <div
-          className={`absolute left-0 ${positionClass} z-[9999] ${optionsClassName} bg-white border border-slate-200 rounded-xl shadow-lg overflow-hidden`}
+          className={`absolute left-0 ${positionClass} z-[9999] ${optionsClassName} bg-white border border-line rounded-control shadow-pop overflow-hidden`}
         >
           {searchable && (
-            <div className="border-b border-slate-100 p-1.5">
-              <div className="flex items-center gap-1.5 rounded-lg bg-slate-50 px-2 py-1.5">
-                <Search className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+            <div className="border-b border-line-soft p-1.5">
+              <div className="flex items-center gap-1.5 rounded-md bg-surface-sunken px-2 py-2">
+                <Search className="h-[13px] w-[13px] shrink-0 text-muted" />
                 <input
                   ref={searchRef}
                   type="text"
@@ -302,7 +309,7 @@ const Dropdown = ({
                       setOpen(false);
                     }
                   }}
-                  className="w-full bg-transparent text-sm text-slate-700 outline-none placeholder:text-slate-400"
+                  className="w-full bg-transparent text-[12.5px] text-ink outline-none focus-visible:outline-none"
                 />
                 {searchText && (
                   <button
@@ -312,7 +319,7 @@ const Dropdown = ({
                       setSearchText("");
                       searchRef.current?.focus();
                     }}
-                    className="p-0.5 text-slate-400 hover:text-slate-600"
+                    aria-label="Clear" className="p-0.5 text-muted hover:text-ink"
                   >
                     <X className="h-3 w-3" />
                   </button>
@@ -320,9 +327,9 @@ const Dropdown = ({
               </div>
             </div>
           )}
-          <div className="max-h-64 overflow-y-auto py-1">
+          <div className="max-h-72 overflow-y-auto p-1.5">
             {searchedOptions.length === 0 ? (
-              <div className="px-3 py-2 text-sm text-slate-400">
+              <div className="px-3 py-2 text-[12.5px] text-muted">
                 {query ? "No matches" : "No options"}
               </div>
             ) : (
@@ -340,10 +347,10 @@ const Dropdown = ({
                       setSearchText("");
                       setOpen(false);
                     }}
-                    className={`block w-full text-left px-3 py-1.5 text-sm whitespace-normal transition-colors ${
+                    className={`block w-full text-left rounded-option px-3 py-2 text-[12.5px] leading-snug whitespace-normal transition-colors ${
                       optValue === value
-                        ? "bg-indigo-50 text-indigo-700 font-medium"
-                        : "text-slate-700 hover:bg-slate-50"
+                        ? "bg-brand-soft text-brand-dark font-semibold"
+                        : "text-ink hover:bg-surface-head"
                     }`}
                   >
                     {optLabel}

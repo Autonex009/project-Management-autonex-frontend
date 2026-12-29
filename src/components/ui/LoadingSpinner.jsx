@@ -20,14 +20,14 @@ const Spinner = ({
   };
 
   const borderColorClasses = {
-    indigo: "border-indigo-600",
+    indigo: "border-brand",
     white: "border-white",
     slate: "border-slate-400",
     emerald: "border-emerald-600",
   };
 
   const bgColorClasses = {
-    indigo: "bg-indigo-600",
+    indigo: "bg-brand",
     white: "bg-white",
     slate: "bg-slate-400",
     emerald: "bg-emerald-600",
@@ -65,10 +65,10 @@ const Spinner = ({
 
   if (fullScreen) {
     return (
-      <div className="fixed inset-0 flex items-center justify-center bg-white/80 backdrop-blur-sm z-50">
+      <div className="fixed inset-0 flex items-center justify-center bg-page/90 z-50">
         <div className="flex flex-col items-center gap-3">
           {spinnerEl}
-          {text && <p className="text-slate-600 text-sm font-medium">{text}</p>}
+          {text && <p className="text-muted text-[13px] font-semibold">{text}</p>}
         </div>
       </div>
     );
@@ -78,7 +78,7 @@ const Spinner = ({
     return (
       <div className="flex items-center gap-2">
         {spinnerEl}
-        <span className="text-sm">{text}</span>
+        <span>{text}</span>
       </div>
     );
   }

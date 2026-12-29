@@ -14,7 +14,7 @@ export default function PayrollWeeklyCompCard({
   const compPct = Math.min(100, Math.round((weeklyCompApproved / (weeklyCompTotal || 1)) * 100));
 
   return (
-    <div className="flex flex-col justify-between rounded-2xl border border-stone-200 bg-white shadow-[0_1px_4px_rgba(28,25,23,0.06)] p-3.5 h-full">
+    <div className="flex flex-col justify-between rounded-2xl border border-stone-200 bg-white p-3.5 h-full">
       {/* Header */}
       <div>
         <div className="flex items-center justify-between">

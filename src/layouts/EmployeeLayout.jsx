@@ -196,8 +196,8 @@ const EmployeeLayout = () => {
         filterDashboardCrumb={false}
         normalizeLightMode={false}
         // chatRole omitted → <ChatWidget /> with no role (same as today)
-        outerBgClass="bg-[#f4f5f7]"
         contentWrapperClass="w-full h-full"
+        sidebarWidth={isPm ? undefined : 193}
       />
     </>
   );

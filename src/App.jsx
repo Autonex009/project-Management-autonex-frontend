@@ -285,7 +285,7 @@ function App() {
                 <Route path="training-reports" element={<AdminOverallReportsPage />} />
                 {/* <Route path="onboarding-team" element={<AdminTeamPage />} /> */}
                 <Route path="onboarding-reports" element={<AdminReportsPage />} />
-                <Route path="newly-onboarded" element={<NewlyOnboardedPage />} />
+                <Route path="newly-onboarded" element={<Navigate to="/hr/newly-onboarded" replace />} />
                 <Route
                   path="company-settings"
                   element={<AdminCompanySettingsPage />}
@@ -306,6 +306,7 @@ function App() {
                 <Route index element={<Navigate to="/hr/dashboard" replace />} />
                 <Route path="dashboard" element={<HRDashboard />} />
                 <Route path="onboarding-pipeline" element={<OnboardingPipelinePage />} />
+                <Route path="newly-onboarded" element={<NewlyOnboardedPage />} />
                 <Route path="signup-requests" element={<SignupRequestsPage />} />
                 <Route path="employees" element={<EmployeesPage />} />
                 <Route path="leaves" element={<LeavesPage />} />

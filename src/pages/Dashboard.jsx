@@ -286,16 +286,13 @@ export default function Dashboard() {
       />
 
       {/* 2. Middle Row: Encord Activity (50%) + Check-in summary (50%) */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5 items-stretch">
+      <div className="grid items-stretch gap-2.5 [grid-template-columns:repeat(auto-fit,minmax(min(432px,100%),1fr))]">
         {/* Encord Activity Card */}
         <EncordActivityCard
           overview={autonexOverview}
           daily={autonexDaily}
           onViewAnalytics={() => goFromKpi(`${routePrefix}/analytics`)}
           // Temporarily disabled: onViewLeaderboard={() => goFromKpi(`${routePrefix}/leaderboard`)}
-          onOpenProject={(projectId) =>
-            goFromKpi(`${routePrefix}/analytics/${projectId}`)
-          }
         />
 
         {/* Check-in Summary / Pulse */}
@@ -303,9 +300,9 @@ export default function Dashboard() {
       </div>
 
       {/* 3. Bottom Row: 2/3 (Projects) + 1/3 (Needs your action) */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-2.5 items-stretch">
+      <div className="grid grid-cols-1 items-stretch gap-2.5 xl:grid-cols-[minmax(0,1fr)_400px]">
         {/* Left Column (2/3 width) - Projects Status Summary */}
-        <div className="lg:col-span-2 h-full flex flex-col">
+        <div className="flex h-full min-w-0 flex-col">
           <ProjectsSummaryCard
             projects={projectAnalyses}
             totalProjects={totalProjects}
@@ -343,7 +340,7 @@ export default function Dashboard() {
         </div>
 
         {/* Right Column (1/3 width) - Needs your action with equal height */}
-        <div className="lg:col-span-1 h-full flex flex-col">
+        <div className="flex h-full min-w-0 flex-col">
           <NeedsActionCard
             leavesToReview={dashboardKpis?.leaves?.to_review ?? leaveDesk.pendingCount}
             wfhToReview={dashboardKpis?.wfh?.to_review ?? wfhDesk.pendingCount}

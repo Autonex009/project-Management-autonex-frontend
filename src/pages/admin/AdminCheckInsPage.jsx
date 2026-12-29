@@ -4,7 +4,7 @@ import {
   Building2,
   Home,
   CheckCircle2,
-  CircleDashed,
+  Clock,
   ShieldCheck,
   AlertTriangle,
   Smile,
@@ -13,6 +13,7 @@ import {
   Zap,
   RotateCcw,
   BarChart3,
+  Users,
 } from "lucide-react";
 import ExportButton from "../../components/ui/ExportButton";
 import { downloadExcelFile } from "../../utils/excelDownload";
@@ -20,46 +21,51 @@ import { checkinApi, subProjectApi } from "../../services/api";
 import Table from "../../components/ui/Table";
 import Button from "../../components/ui/Button";
 import UserAvatar from "../../components/ui/UserAvatar";
+import Badge from "../../components/ui/Badge";
+import Tabs from "../../components/ui/Tabs";
+import Toolbar from "../../components/ui/Toolbar";
+import KpiCard, { KpiGrid, KpiRows, KpiTiles, KpiBars, KpiFaces } from "../../components/ui/KpiCard";
 import CheckinFilterDropdown from "../../components/checkin/CheckinFilterDropdown";
 import CompanySentimentsModal from "../../components/checkin/CompanySentimentsModal";
-import StatCard from "../../components/dashboard/StatCard";
 import SearchBar from "../../components/ui/SearchBar";
 import HistoryMatrix from "../../components/checkin/HistoryMatrix";
-import MetricDots from "../../components/ui/MetricDots";
 import { formatDisplayName } from "../../utils/displayName";
 
 const fmtTime = (v) =>
   v
-    ? new Date(v).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })
-    : "—";
+    ? new Date(v)
+        .toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true })
+        .toLowerCase()
+    : null;
 
-const WorkModePill = ({ mode }) =>
-  mode ? (
-    <span
-      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${mode === "WFH" ? "bg-sky-50 text-sky-700" : "bg-indigo-50 text-indigo-700"}`}
-    >
-      {mode === "WFH" ? <Home className="h-3 w-3" /> : <Building2 className="h-3 w-3" />}
-      {mode}
+const WorkModeCell = ({ mode }) => {
+  if (!mode) return <span className="text-[13px] text-faint">None</span>;
+  const isWfh = mode === "WFH";
+  return (
+    <span className={`inline-flex items-center gap-1.5 text-[13px] font-medium ${isWfh ? "text-brand-dark" : "text-ink"}`}>
+      {isWfh ? (
+        <Home className="h-3.5 w-3.5 text-brand shrink-0" strokeWidth={2} />
+      ) : (
+        <Building2 className="h-3.5 w-3.5 text-navy shrink-0" strokeWidth={2} />
+      )}
+      <span>{mode}</span>
     </span>
-  ) : (
-    <span className="text-xs text-slate-400">—</span>
   );
+};
 
 const SentimentPill = ({ mood }) => {
-  if (!mood) return <span className="text-xs text-slate-400">—</span>;
+  if (!mood) return <span className="text-[13px] text-faint">None</span>;
   const config = {
-    great: { label: "Great", icon: Zap, bg: "bg-emerald-50 text-emerald-700 border-emerald-200" },
-    okay: { label: "Okay", icon: Smile, bg: "bg-sky-50 text-sky-700 border-sky-200" },
-    low: { label: "Low", icon: Meh, bg: "bg-amber-50 text-amber-700 border-amber-200" },
-    stressed: { label: "Stressed", icon: Frown, bg: "bg-rose-50 text-rose-700 border-rose-200" },
+    great: { label: "Great", icon: Zap, tone: "green" },
+    okay: { label: "Okay", icon: Smile, tone: "blue" },
+    low: { label: "Low", icon: Meh, tone: "amber" },
+    stressed: { label: "Stressed", icon: Frown, tone: "red" },
   };
-  const item = config[mood.toLowerCase()] || { label: mood, icon: Meh, bg: "bg-slate-50 text-slate-700 border-slate-200" };
-  const Icon = item.icon;
+  const item = config[mood.toLowerCase()] || { label: mood, icon: Meh, tone: "neutral" };
   return (
-    <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border text-xs font-medium ${item.bg}`}>
-      <Icon className="w-3.5 h-3.5 shrink-0" />
-      <span>{item.label}</span>
-    </span>
+    <Badge tone={item.tone} icon={item.icon} size="md">
+      {item.label}
+    </Badge>
   );
 };
 
@@ -202,21 +208,21 @@ const AdminCheckInsPage = () => {
     {
       key: "employee",
       label: "Employee",
-      width: "w-[24%]",
+      width: "w-[22%]",
       render: (_, row) => (
         <div className="flex min-w-0 items-center gap-2.5">
-          <UserAvatar src={row.avatar_url} name={row.name} size="w-8 h-8 text-[13px]" />
+          <UserAvatar src={row.avatar_url} name={row.name} size="w-8 h-8 text-[12px]" />
           <div className="min-w-0 flex items-center gap-2">
-            <div>
-              <p className="truncate font-medium text-slate-800 leading-tight">
+            <div className="min-w-0">
+              <p className="truncate font-semibold text-ink leading-tight text-[13.5px]">
                 {formatDisplayName(row.name)}
               </p>
               {row.designation && (
-                <p className="truncate text-xs text-slate-400 leading-tight mt-0.5">{row.designation}</p>
+                <p className="truncate text-[12px] text-muted leading-tight mt-0.5">{row.designation}</p>
               )}
             </div>
             {!row.is_officially_allocated && row.checked_in && (
-              <span title="Not officially allocated to this project" className="inline-flex items-center gap-1 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+              <span title="Not officially allocated to this project" className="inline-flex items-center gap-1 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 shrink-0">
                 <AlertTriangle className="w-3 h-3" /> Unallocated
               </span>
             )}
@@ -227,12 +233,15 @@ const AdminCheckInsPage = () => {
     {
       key: "projects",
       label: "Projects",
-      width: "w-[20%]",
-      render: (_, row) => (
-        <span className="block truncate text-slate-600">
-          {row.project_names.join(", ") || "—"}
-        </span>
-      ),
+      width: "w-[21%]",
+      render: (_, row) =>
+        row.project_names?.length ? (
+          <span className="block truncate text-[13px] text-ink">
+            {row.project_names.join(", ")}
+          </span>
+        ) : (
+          <span className="text-[13px] text-faint">None</span>
+        ),
     },
     {
       key: "status",
@@ -241,18 +250,21 @@ const AdminCheckInsPage = () => {
       render: (_, row) => {
         if (row.is_on_leave) {
           return (
-            <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700">
-              <CircleDashed className="h-3 w-3" /> On Leave
+            <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#C46A00]">
+              <Clock className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
+              <span>On leave</span>
             </span>
           );
         }
         return row.checked_in ? (
-          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700">
-            <CheckCircle2 className="h-3 w-3" /> Checked in
+          <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#0B7D62]">
+            <CheckCircle2 className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
+            <span>Checked in</span>
           </span>
         ) : (
-          <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500">
-            <CircleDashed className="h-3 w-3" /> Not yet
+          <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#C46A00]">
+            <Clock className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
+            <span>Not yet</span>
           </span>
         );
       },
@@ -261,349 +273,271 @@ const AdminCheckInsPage = () => {
       key: "mode",
       label: "Mode",
       width: "w-[8%]",
-      render: (_, row) => <WorkModePill mode={row.work_mode} />,
+      render: (_, row) => <WorkModeCell mode={row.work_mode} />,
     },
     {
       key: "sentiment",
       label: "Sentiment",
-      width: "w-[12%]",
+      width: "w-[11%]",
       render: (_, row) => <SentimentPill mood={row.mood} />,
     },
     {
       key: "floor",
       label: "Floor",
-      width: "w-[8%]",
-      render: (_, row) => (
-        <span className="text-slate-600 font-medium">{row.office_floor || "—"}</span>
-      ),
+      width: "w-[7%]",
+      render: (_, row) =>
+        row.office_floor ? (
+          <span className="text-[13px] font-medium text-ink tabular-nums">{row.office_floor}</span>
+        ) : (
+          <span className="text-[13px] text-faint">None</span>
+        ),
     },
     {
       key: "time",
       label: "Checked in",
-      width: "w-[10%]",
-      render: (_, row) => (
-        <span className="text-slate-500">{fmtTime(row.checked_in_at)}</span>
-      ),
+      width: "w-[9%]",
+      render: (_, row) => {
+        const formatted = fmtTime(row.checked_in_at);
+        return formatted ? (
+          <span className="text-[13px] font-semibold text-ink tabular-nums">{formatted}</span>
+        ) : (
+          <span className="text-[13px] text-faint">None</span>
+        );
+      },
     },
     {
       key: "confirmed",
       label: "Confirmed by PM",
-      align: "right",
-      width: "w-[12%]",
-      render: (_, row) =>
-        row.pm_confirmed_at ? (
-          <span className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600">
-            <ShieldCheck className="h-3.5 w-3.5" /> {fmtTime(row.pm_confirmed_at)}
+      width: "w-[10%]",
+      render: (_, row) => {
+        const confirmed = fmtTime(row.pm_confirmed_at);
+        if (confirmed) {
+          return (
+            <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-brand tabular-nums">
+              <Clock className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
+              <span>{confirmed}</span>
+            </span>
+          );
+        }
+        return (
+          <span className="text-[13px] text-faint">
+            {row.checked_in ? "Pending" : "None"}
           </span>
-        ) : (
-          <span className="text-xs text-slate-300">—</span>
-        ),
+        );
+      },
     },
   ];
 
+  const totalRoster = data?.kpi_total ?? 0;
   const approvedLeaveCount = data?.kpi_approved_leaves_count ?? 0;
   const pendingLeaveCount = data?.kpi_pending_leaves_count ?? 0;
   const totalOnLeave = approvedLeaveCount + pendingLeaveCount;
+  const expectedCount = Math.max(0, totalRoster - totalOnLeave);
+  const checkedInCount = data?.kpi_checked_in ?? 0;
+  const pmPendingCount = Math.max(0, checkedInCount - (data?.kpi_confirmed ?? 0));
+  const notYetCount = Math.max(0, expectedCount - checkedInCount);
+  const checkedInPct = expectedCount > 0 ? Math.round((checkedInCount / expectedCount) * 100) : 0;
+
+  const floorItems = [
+    { label: "F17", value: data?.kpi_floor_17 ?? 0 },
+    { label: "F15", value: data?.kpi_floor_15 ?? 0 },
+    { label: "F9", value: data?.kpi_floor_9 ?? 0 },
+    { label: "F7", value: data?.kpi_floor_7 ?? 0 },
+  ];
+  const busiestFloor = floorItems.reduce((best, cur) => (cur.value > (best?.value ?? 0) ? cur : best), null);
+
+  const moodGreat = data?.kpi_mood_great ?? 0;
+  const moodOkay = data?.kpi_mood_okay ?? 0;
+  const moodLow = data?.kpi_mood_low ?? 0;
+  const moodStressed = data?.kpi_mood_stressed ?? 0;
+  const totalMood = moodGreat + moodOkay + moodLow + moodStressed;
+  const positiveMoodPct = totalMood > 0 ? Math.round(((moodGreat + moodOkay) / totalMood) * 100) : 0;
 
   return (
     <div className="space-y-4">
-      {/* Tabs */}
-      <div className="flex border-b border-slate-200 -mt-0.5">
-        <button
-          className={`px-4 py-1.5 font-medium text-sm border-b-2 ${activeTab === 'today' ? 'border-indigo-500 text-indigo-600' : 'border-transparent text-slate-500 hover:text-slate-700'}`}
-          onClick={() => setActiveTab('today')}
-        >
-          Today's Roster
-        </button>
-        <button
-          className={`px-4 py-1.5 font-medium text-sm border-b-2 ${activeTab === 'history' ? 'border-indigo-500 text-indigo-600' : 'border-transparent text-slate-500 hover:text-slate-700'}`}
-          onClick={() => setActiveTab('history')}
-        >
-          Historical Matrix
-        </button>
-      </div>
+      <Tabs
+        items={[
+          { key: "today", label: "Today's roster" },
+          { key: "history", label: "Historical matrix" },
+        ]}
+        value={activeTab}
+        onChange={setActiveTab}
+      />
 
-      {activeTab === 'today' ? (
+      {activeTab === "today" ? (
         <>
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-2">
-            <div className="flex items-center gap-3 w-full sm:w-auto">
-              <CheckinFilterDropdown
-                projectIds={projectIds}
-                setProjectIds={(v) => { setProjectIds(v); setPage(1); }}
-                projectsList={projectsList}
-                statusFilters={statusFilters}
-                setStatusFilters={(v) => { setStatusFilters(v); setPage(1); }}
-                pmConfirmationFilters={pmConfirmationFilters}
-                setPmConfirmationFilters={(v) => { setPmConfirmationFilters(v); setPage(1); }}
-                timeFilters={timeFilters}
-                setTimeFilters={(v) => { setTimeFilters(v); setPage(1); }}
-                customTimeFrom={customTimeFrom}          
-                setCustomTimeFrom={setCustomTimeFrom}    
-                customTimeTo={customTimeTo}             
-                setCustomTimeTo={setCustomTimeTo}       
-                workModeFilters={workModeFilters}
-                setWorkModeFilters={(v) => { setWorkModeFilters(v); setPage(1); }}
-                officeFloorFilters={officeFloorFilters}
-                setOfficeFloorFilters={(v) => { setOfficeFloorFilters(v); setPage(1); }}
-                sentimentFilters={sentimentFilters}
-                setSentimentFilters={(v) => { setSentimentFilters(v); setPage(1); }}
-                onClearAll={clearAllFilters}
-              />
-
-              <ExportButton
-                size="md"
-                onClick={handleExportExcel}
-                isExporting={isExporting}
-                disabled={isLoading || totalCount === 0}
-                title="Download filtered check-ins as Excel (.xlsx)"
-                className="h-[38px]"
-              />
-
-              {hasActiveFilters && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={clearAllFilters}
-                  className="text-xs text-rose-600 hover:text-rose-700 border-rose-200 hover:bg-rose-50 flex items-center gap-1.5 cursor-pointer h-[38px] px-2.5"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" /> Clear Filters
-                </Button>
-              )}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
-              <SearchBar
-                value={search}
-                onChange={(v) => { setSearch(v); setPage(1); }}
-                placeholder="Search by employee name..."
-                className="w-full sm:w-64"
-              />
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setIsSentimentModalOpen(true)}
-                className="text-xs text-indigo-700 bg-indigo-50/70 hover:bg-indigo-100 border-indigo-200 flex items-center gap-1.5 cursor-pointer h-[38px] px-3 font-semibold shrink-0"
-              >
-                <BarChart3 className="w-4 h-4 text-indigo-600 shrink-0" />
-                <span>View Sentiments Analysis</span>
-              </Button>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
-            <StatCard
-              title="Active Employees"
-              value={data?.kpi_total ?? 0}
-              icon={Building2}
-              tone="indigo"
-              hint={
-                <MetricDots
-                  items={[
-                    {
-                      label: "On Leave",
-                      value: totalOnLeave,
-                      dot: "bg-amber-500",
-                      tone: "text-amber-600",
-                    },
-                    {
-                      label: "Approved",
-                      value: approvedLeaveCount,
-                      dot: "bg-emerald-500",
-                      tone: "text-emerald-600",
-                    },
-                    {
-                      label: "Pending",
-                      value: pendingLeaveCount,
-                      dot: "bg-amber-400",
-                      tone: "text-amber-600",
-                    },
+          <KpiGrid>
+            <KpiCard
+              icon={Users}
+              tone="brand"
+              title="Active employees"
+              value={totalRoster}
+              unit="people"
+              sub="on the roster"
+              loading={isLoading && !data}
+              onClick={clearAllFilters}
+              visual={
+                <KpiRows
+                  rows={[
+                    { label: "On leave", value: totalOnLeave, tone: "amber" },
+                    { label: "Approved", value: approvedLeaveCount, tone: "green" },
+                    { label: "Pending", value: pendingLeaveCount, tone: "neutral" },
                   ]}
                 />
               }
-              breakdown={[
-                {
-                  title: "Leave Summary",
-                  rows: [
-                    { label: "Approved Leaves", value: approvedLeaveCount },
-                    { label: "Pending Leaves", value: pendingLeaveCount },
-                  ]
-                },
-                ...((data?.kpi_approved_leaves_names || []).length > 0 ? [{
-                  title: `Approved (${data.kpi_approved_leaves_names.length})`,
-                  rows: data.kpi_approved_leaves_names.map(name => ({ label: formatDisplayName(name) }))
-                }] : []),
-                ...((data?.kpi_pending_leaves_names || []).length > 0 ? [{
-                  title: `Pending Approval (${data.kpi_pending_leaves_names.length})`,
-                  rows: data.kpi_pending_leaves_names.map(name => ({ label: formatDisplayName(name) }))
-                }] : [])
-              ]}
+              footer={
+                <>
+                  <b className="font-semibold text-ink">{expectedCount}</b> expected today
+                </>
+              }
             />
 
-            <StatCard
-              title="Checked In Today"
-              value={data?.kpi_checked_in ?? 0}
+            <KpiCard
               icon={CheckCircle2}
-              tone="emerald"
-              hint={
-                <MetricDots
-                  items={[
+              tone="green"
+              title="Checked in today"
+              value={checkedInCount}
+              unit={`of ${expectedCount}`}
+              sub="people expected"
+              loading={isLoading && !data}
+              onClick={() => applyStatusFilter("checked_in")}
+              visual={
+                <KpiTiles
+                  tiles={[
                     {
-                      label: "Pending PM",
-                      value: Math.max(0, (data?.kpi_checked_in ?? 0) - (data?.kpi_confirmed ?? 0)),
-                      dot: "bg-amber-500",
-                      tone: "text-amber-600",
+                      icon: ShieldCheck,
+                      value: pmPendingCount,
+                      label: "PM pending",
+                      tone: "amber",
                       onClick: () => applyPmConfirmationFilter("pending"),
                     },
                     {
-                      label: "Late",
+                      icon: Clock,
                       value: data?.kpi_late ?? 0,
-                      dot: "bg-rose-500",
-                      tone: "text-rose-600",
+                      label: "Late",
+                      tone: "red",
                       onClick: () => applyTimeFilter("after_11"),
                     },
                   ]}
                 />
               }
-              breakdown={[
-                {
-                  title: "Work Mode",
-                  rows: [
-                    { label: "WFO", value: data?.kpi_wfo ?? 0, onClick: () => applyWorkModeFilter("WFO") },
-                    { label: "WFH", value: data?.kpi_wfh ?? 0, onClick: () => applyWorkModeFilter("WFH") },
-                  ]
-                },
-                {
-                  title: "PM Confirmation",
-                  rows: [
-                    { label: "Confirmed by PM", value: data?.kpi_confirmed ?? 0, onClick: () => applyPmConfirmationFilter("confirmed") },
-                    { label: "Pending Confirmation", value: Math.max(0, (data?.kpi_checked_in ?? 0) - (data?.kpi_confirmed ?? 0)), onClick: () => applyPmConfirmationFilter("pending") },
-                  ]
-                },
-                {
-                  title: "Timing",
-                  rows: [
-                    { label: "Late (After 11 AM)", value: data?.kpi_late ?? 0, onClick: () => applyTimeFilter("after_11") },
-                  ]
-                }
-              ]}
+              footer={
+                <>
+                  <b className="font-semibold text-emerald-700">{checkedInPct}%</b> checked in,{" "}
+                  <b className="font-semibold text-ink">{notYetCount}</b> not yet
+                </>
+              }
             />
 
-            <StatCard
-              title="Office & Lunch"
-              value={data?.kpi_wfo ?? 0}
+            <KpiCard
               icon={Building2}
               tone="amber"
-              hint={
-                <MetricDots
+              title="Office and lunch"
+              value={data?.kpi_wfo ?? 0}
+              unit="people"
+              sub="in the office"
+              loading={isLoading && !data}
+              onClick={() => applyWorkModeFilter("WFO")}
+              visual={<KpiBars tone="amber" items={floorItems} />}
+              footer={
+                busiestFloor && busiestFloor.value > 0 ? (
+                  <>
+                    <b className="font-semibold text-ink">{busiestFloor.label}</b> is the busiest floor
+                  </>
+                ) : (
+                  "No floor check-ins yet"
+                )
+              }
+            />
+
+            <KpiCard
+              icon={Smile}
+              tone="red"
+              title="Company sentiment"
+              value={totalMood}
+              sub="responses"
+              loading={isLoading && !data}
+              onClick={() => setIsSentimentModalOpen(true)}
+              visual={
+                <KpiFaces
                   items={[
-                    {
-                      label: "F7",
-                      value: data?.kpi_floor_7 ?? 0,
-                      dot: "bg-indigo-400",
-                      tone: "text-indigo-700",
-                      onClick: () => applyFloorFilter("7"),
-                    },
-                    {
-                      label: "F9",
-                      value: data?.kpi_floor_9 ?? 0,
-                      dot: "bg-indigo-500",
-                      tone: "text-indigo-700",
-                      onClick: () => applyFloorFilter("9"),
-                    },
-                    {
-                      label: "F15",
-                      value: data?.kpi_floor_15 ?? 0,
-                      dot: "bg-indigo-500",
-                      tone: "text-indigo-700",
-                      onClick: () => applyFloorFilter("15"),
-                    },
-                    {
-                      label: "F17",
-                      value: data?.kpi_floor_17 ?? 0,
-                      dot: "bg-indigo-600",
-                      tone: "text-indigo-700",
-                      onClick: () => applyFloorFilter("17"),
-                    },
+                    { icon: Zap, value: moodGreat, label: "Great", tone: "green", onClick: () => applySentimentFilter("great") },
+                    { icon: Smile, value: moodOkay, label: "Okay", tone: "blue", onClick: () => applySentimentFilter("okay") },
+                    { icon: Meh, value: moodLow, label: "Low", tone: "amber", onClick: () => applySentimentFilter("low") },
+                    { icon: Frown, value: moodStressed, label: "Stressed", tone: "red", onClick: () => applySentimentFilter("stressed") },
                   ]}
                 />
               }
-              breakdown={[
-                {
-                  title: "Floors",
-                  rows: [
-                    { label: "Floor 7", value: data?.kpi_floor_7 ?? 0, onClick: () => applyFloorFilter("7") },
-                    { label: "Floor 9", value: data?.kpi_floor_9 ?? 0, onClick: () => applyFloorFilter("9") },
-                    { label: "Floor 15", value: data?.kpi_floor_15 ?? 0, onClick: () => applyFloorFilter("15") },
-                    { label: "Floor 17", value: data?.kpi_floor_17 ?? 0, onClick: () => applyFloorFilter("17") },
-                  ]
-                },
-                {
-                  title: "Lunch Prefs",
-                  rows: [
-                    { label: "Canteen", value: data?.kpi_canteen ?? 0, onClick: () => applyWorkModeFilter("WFO") },
-                    { label: "None", value: data?.kpi_lunch_none ?? 0, onClick: () => applyWorkModeFilter("WFO") },
-                  ]
-                }
-              ]}
-            />
-
-            <StatCard
-              title="Company Sentiments"
-              value={(data?.kpi_mood_great ?? 0) + (data?.kpi_mood_okay ?? 0) + (data?.kpi_mood_low ?? 0) + (data?.kpi_mood_stressed ?? 0)}
-              icon={Smile}
-              tone="rose"
-              hint={
-                <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px] w-full">
-                  <span
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      applySentimentFilter("great");
-                    }}
-                    className={`inline-flex items-center gap-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded-md font-semibold border border-emerald-100/80 cursor-pointer transition-all hover:scale-105 active:scale-95 select-none ${sentimentFilters.includes("great") ? "ring-2 ring-emerald-500 bg-emerald-100 font-bold" : ""}`}
-                    title="Filter by Great sentiment"
-                  >
-                    <Zap className="w-3 h-3 text-emerald-600" /> <span className="tabular-nums">{data?.kpi_mood_great ?? 0}</span>
-                  </span>
-                  <span
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      applySentimentFilter("okay");
-                    }}
-                    className={`inline-flex items-center gap-1 bg-sky-50 hover:bg-sky-100 text-sky-800 px-1.5 py-0.5 rounded-md font-semibold border border-sky-100/80 cursor-pointer transition-all hover:scale-105 active:scale-95 select-none ${sentimentFilters.includes("okay") ? "ring-2 ring-sky-500 bg-sky-100 font-bold" : ""}`}
-                    title="Filter by Okay sentiment"
-                  >
-                    <Smile className="w-3 h-3 text-sky-600" /> <span className="tabular-nums">{data?.kpi_mood_okay ?? 0}</span>
-                  </span>
-                  <span
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      applySentimentFilter("low");
-                    }}
-                    className={`inline-flex items-center gap-1 bg-amber-50 hover:bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded-md font-semibold border border-amber-100/80 cursor-pointer transition-all hover:scale-105 active:scale-95 select-none ${sentimentFilters.includes("low") ? "ring-2 ring-amber-500 bg-amber-100 font-bold" : ""}`}
-                    title="Filter by Low sentiment"
-                  >
-                    <Meh className="w-3 h-3 text-amber-600" /> <span className="tabular-nums">{data?.kpi_mood_low ?? 0}</span>
-                  </span>
-                  <span
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      applySentimentFilter("stressed");
-                    }}
-                    className={`inline-flex items-center gap-1 bg-rose-50 hover:bg-rose-100 text-rose-800 px-1.5 py-0.5 rounded-md font-semibold border border-rose-100/80 cursor-pointer transition-all hover:scale-105 active:scale-95 select-none ${sentimentFilters.includes("stressed") ? "ring-2 ring-rose-500 bg-rose-100 font-bold" : ""}`}
-                    title="Filter by Stressed sentiment"
-                  >
-                    <Frown className="w-3 h-3 text-rose-600" /> <span className="tabular-nums">{data?.kpi_mood_stressed ?? 0}</span>
-                  </span>
-                </div>
+              footer={
+                <>
+                  <b className="font-semibold text-emerald-700">{positiveMoodPct}%</b> feel great or okay
+                </>
               }
-              breakdown={[
-                { label: "Great", value: data?.kpi_mood_great ?? 0, onClick: () => applySentimentFilter("great") },
-                { label: "Okay", value: data?.kpi_mood_okay ?? 0, onClick: () => applySentimentFilter("okay") },
-                { label: "Low energy", value: data?.kpi_mood_low ?? 0, onClick: () => applySentimentFilter("low") },
-                { label: "Stressed", value: data?.kpi_mood_stressed ?? 0, onClick: () => applySentimentFilter("stressed") },
-              ]}
             />
-          </div>
+          </KpiGrid>
+
+          <Toolbar
+            right={
+              <>
+                {hasActiveFilters && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={clearAllFilters}
+                    className="h-[37px] rounded-control text-xs text-rose-600 hover:text-rose-700 border-rose-200 hover:bg-rose-50 flex items-center gap-1.5 cursor-pointer px-2.5"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" /> Clear
+                  </Button>
+                )}
+                <ExportButton
+                  variant="icon"
+                  size="md"
+                  onClick={handleExportExcel}
+                  isExporting={isExporting}
+                  disabled={isLoading || totalCount === 0}
+                  title="Download filtered check-ins as Excel (.xlsx)"
+                />
+                <CheckinFilterDropdown
+                  projectIds={projectIds}
+                  setProjectIds={(v) => { setProjectIds(v); setPage(1); }}
+                  projectsList={projectsList}
+                  statusFilters={statusFilters}
+                  setStatusFilters={(v) => { setStatusFilters(v); setPage(1); }}
+                  pmConfirmationFilters={pmConfirmationFilters}
+                  setPmConfirmationFilters={(v) => { setPmConfirmationFilters(v); setPage(1); }}
+                  timeFilters={timeFilters}
+                  setTimeFilters={(v) => { setTimeFilters(v); setPage(1); }}
+                  customTimeFrom={customTimeFrom}
+                  setCustomTimeFrom={setCustomTimeFrom}
+                  customTimeTo={customTimeTo}
+                  setCustomTimeTo={setCustomTimeTo}
+                  workModeFilters={workModeFilters}
+                  setWorkModeFilters={(v) => { setWorkModeFilters(v); setPage(1); }}
+                  officeFloorFilters={officeFloorFilters}
+                  setOfficeFloorFilters={(v) => { setOfficeFloorFilters(v); setPage(1); }}
+                  sentimentFilters={sentimentFilters}
+                  setSentimentFilters={(v) => { setSentimentFilters(v); setPage(1); }}
+                  onClearAll={clearAllFilters}
+                  align="right"
+                />
+              </>
+            }
+          >
+            <SearchBar
+              value={search}
+              onChange={(v) => { setSearch(v); setPage(1); }}
+              placeholder="Search employees..."
+              width="w-full sm:w-[250px]"
+            />
+            <button
+              type="button"
+              onClick={() => setIsSentimentModalOpen(true)}
+              className="inline-flex h-[37px] items-center gap-2 rounded-control bg-brand px-3.5 text-[13.5px] font-semibold text-white transition-colors hover:bg-brand-dark cursor-pointer whitespace-nowrap"
+            >
+              <BarChart3 className="h-4 w-4 shrink-0" strokeWidth={2} />
+              <span>Sentiment Analysis</span>
+            </button>
+          </Toolbar>
 
           {isError ? (
             <div className="rounded-3xl border border-dashed border-red-200 bg-red-50/40 p-12 text-center shadow-sm">

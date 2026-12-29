@@ -7,7 +7,7 @@ import {
   CalendarCheck2,
   UserPlus,
   Workflow,
-  CalendarDays,
+  Calendar,
   Target,
   IndianRupee,
   Trophy,
@@ -15,7 +15,6 @@ import {
   BookOpen,
   ShieldCheck,
   GraduationCap,
-  Sparkles,
   FileSpreadsheet,
   Settings,
   Award,
@@ -43,7 +42,7 @@ export const adminNavigationGroups = [
       { name: "Check-ins", href: "/admin/checkins", icon: CalendarCheck },
       { name: "Signup Requests", href: "/admin/signup-requests", icon: UserPlus },
       { name: "Allocations", href: "/admin/allocations", icon: Workflow },
-      { name: "Leaves", href: "/admin/leaves", icon: CalendarDays },
+      { name: "Leaves", href: "/admin/leaves", icon: Calendar },
     ],
   },
   {
@@ -71,7 +70,6 @@ export const adminNavigationGroups = [
     items: [
       { name: "Training and Development", href: "/admin/modules", icon: GraduationCap },
       { name: "Overall Reports", href: "/admin/training-reports", icon: Award },
-      { name: "Newly Onboarded", href: "/admin/newly-onboarded", icon: Sparkles },
       { name: "Progress Reports", href: "/admin/onboarding-reports", icon: FileSpreadsheet },
     ],
   },

@@ -16,32 +16,32 @@ const Button = ({
   ...props
 }) => {
   const base =
-    "inline-flex items-center justify-center transition-all duration-200 outline-none focus:outline-none focus:ring-0 focus-visible:outline-none focus-visible:ring-0 focus-visible:ring-offset-0 ring-0 disabled:opacity-60 disabled:cursor-not-allowed active:scale-[0.97] ";
+    "inline-flex items-center justify-center whitespace-nowrap font-semibold transition-[color,background-color,border-color,transform] duration-150 disabled:opacity-60 disabled:cursor-not-allowed active:scale-[0.97] disabled:active:scale-100 ";
 
   const sizes = {
-    sm: "px-3 py-1.5 text-xs rounded-lg gap-1",
-    md: "px-4 py-2.5 text-sm rounded-xl gap-2",
-    lg: "px-5 py-3 text-sm rounded-xl gap-2",
-    icon: "p-2 rounded-lg",
+    sm: "min-h-[29px] px-3 text-[11.5px] rounded-control-sm gap-[5px]",
+    md: "min-h-[34px] px-4 text-[12.5px] rounded-control gap-2",
+    lg: "min-h-[36px] px-[14px] text-[13.5px] rounded-control gap-[7px]",
+    icon: "h-8 w-8 rounded-control-sm",
   };
 
   const variants = {
     primary:
-      "bg-indigo-600 text-white hover:bg-indigo-700 focus:ring-indigo-500 shadow-sm hover:shadow",
+      "border border-brand bg-brand text-white hover:border-brand-dark hover:bg-brand-dark",
     secondary:
-      "bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 hover:text-slate-900 focus:ring-slate-200",
+      "bg-white text-ink border border-line hover:bg-surface-head",
     danger:
-      "bg-red-600 text-white hover:bg-red-700 focus:ring-red-500 shadow-sm",
+      "border border-[#D12F49] bg-[#D12F49] text-white hover:border-[#B01732] hover:bg-[#B01732]",
     success:
-      "bg-emerald-600 text-white hover:bg-emerald-700 focus:ring-emerald-500 shadow-sm",
+      "border border-[#0B7D62] bg-[#0B7D62] text-white hover:border-[#08664F] hover:bg-[#08664F]",
     warning:
-      "bg-amber-600 text-white hover:bg-amber-700 focus:ring-amber-500 shadow-sm",
-    blue: "bg-blue-600 text-white hover:bg-blue-700 focus:ring-blue-500 shadow-sm",
-    ghost: "text-slate-600 hover:bg-slate-100 hover:text-slate-900",
-    cancel: "text-slate-600 hover:bg-slate-100 hover:text-slate-800",
+      "border border-[#C46A00] bg-[#C46A00] text-white hover:border-[#8F5200] hover:bg-[#8F5200]",
+    blue: "border border-brand bg-brand text-white hover:border-brand-dark hover:bg-brand-dark",
+    ghost: "text-muted hover:bg-surface-head hover:text-ink",
+    cancel: "bg-white text-ink border border-line hover:bg-surface-head",
     outline:
-      "bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 hover:text-slate-900 focus:ring-slate-200 shadow-sm",
-    link: "whitespace-nowrap text-indigo-600 hover:underline focus:ring-indigo-200 p-0",
+      "bg-white text-ink border border-line hover:bg-surface-head",
+    link: "min-h-0 h-auto w-auto px-0 text-brand-dark underline-offset-[3px] hover:underline",
   };
 
   return (

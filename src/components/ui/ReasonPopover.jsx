@@ -1,152 +1,99 @@
-import { useState, useRef, useEffect } from "react";
+/* eslint-disable react/prop-types */
+import { createPortal } from "react-dom";
 import { MessageSquare } from "lucide-react";
+import { usePopoverPosition } from "../usePopoverPosition";
+import DynamicTooltip from "./DynamicTooltip";
+
+const WIDTH = 256;
 
 /**
  * The reason spelled out in the cell, cut to one line, with the rest on hover.
  *
- * For tables with a column to spare — reading the note without a click beats
- * hiding it behind [ReasonPopover]'s icon. The tooltip is suppressed when the
- * text already fits, so a short reason doesn't get a card that repeats it.
+ * For tables with a column to spare: reading the note without a click beats
+ * hiding it behind [ReasonPopover]'s icon. The tooltip only shows when the text
+ * is actually cut off, so a short reason doesn't get a card that repeats it.
  */
 export const ReasonText = ({ reason, openUpward = false }) => {
-  const [clipped, setClipped] = useState(false);
-  const textRef = useRef(null);
-
   const text = (reason || "").trim();
-  if (!text) return <span className="text-slate-300">—</span>;
+  if (!text) return <span className="text-muted">-</span>;
 
   return (
-    <div
-      className="group relative min-w-0"
-      // Measured on enter rather than on mount: the column is a percentage of the
-      // table, so whether a line fits changes with the window and there is no
-      // point tracking it until someone actually points at the cell.
-      onMouseEnter={() => {
-        const el = textRef.current;
-        if (el) setClipped(el.scrollWidth > el.clientWidth + 1);
-      }}
-    >
-      <p ref={textRef} className="truncate text-[13px] text-slate-600">
-        {text}
-      </p>
-      {clipped && (
-        <div
-          className={`pointer-events-none absolute left-0 z-50 hidden w-72 max-w-[80vw] whitespace-pre-wrap break-words rounded-xl border border-slate-200/80 bg-white p-3 text-left text-[12px] leading-relaxed text-slate-600 shadow-xl group-hover:block ${
-            openUpward ? "bottom-full mb-1.5" : "top-full mt-1.5"
-          }`}
-        >
-          {text}
-        </div>
-      )}
-    </div>
+    <DynamicTooltip
+      text={text}
+      placement={openUpward ? "top" : "bottom"}
+      maxWidth={WIDTH}
+      className="text-[12.5px] text-ink-soft"
+    />
   );
 };
 
 /**
  * Message-box icon for a table cell that reveals the note attached to that row
- * in a popover anchored to the icon itself — no modal, so the row stays in view.
+ * in a popover anchored to the icon itself: no modal, so the row stays in view.
  *
  * For a table with room to show the note inline, reach for [ReasonText] instead.
  *
- * Rows near the bottom of a table should pass `openUpward` so the card doesn't
- * hang off the end of the page.
+ * The card is drawn in a portal and picks the side with room, so a table that
+ * scrolls sideways cannot clip it. `openUpward` is accepted for older callers.
  */
-const ReasonPopover = ({ reason, title, subtitle, openUpward = false }) => {
-  const [isOpen, setIsOpen] = useState(false);
-  const wrapRef = useRef(null);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleClickOutside = (event) => {
-      if (wrapRef.current && !wrapRef.current.contains(event.target)) {
-        setIsOpen(false);
-      }
-    };
-    const handleEscape = (event) => {
-      if (event.key === "Escape") setIsOpen(false);
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    document.addEventListener("keydown", handleEscape);
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-      document.removeEventListener("keydown", handleEscape);
-    };
-  }, [isOpen]);
-
+const ReasonPopover = ({ reason, title, subtitle }) => {
   const text = (reason || "").trim();
+  const { open, setOpen, position, triggerRef, popoverRef } = usePopoverPosition({
+    width: WIDTH,
+    deps: [text],
+  });
 
   if (!text) {
     return (
       <span
-        className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-200"
+        className="inline-grid h-8 w-8 place-items-center rounded-lg text-[#A9B0C6]"
         title="No reason provided"
       >
-        <MessageSquare className="w-4 h-4" />
+        <MessageSquare className="h-[14px] w-[14px]" aria-hidden="true" />
       </span>
     );
   }
 
   return (
-    <div
-      className={`relative inline-block text-left ${isOpen ? "z-[100]" : ""}`}
-      ref={wrapRef}
-    >
+    <>
       <button
+        ref={triggerRef}
         type="button"
         onClick={(e) => {
           e.stopPropagation();
-          setIsOpen((prev) => !prev);
+          setOpen((prev) => !prev);
         }}
-        aria-expanded={isOpen}
+        aria-expanded={open}
+        aria-label="View reason"
         title="View reason"
-        className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border transition-colors ${
-          isOpen
-            ? "border-indigo-300 bg-indigo-100 text-indigo-700"
-            : "border-indigo-100 bg-indigo-50 text-indigo-600 hover:border-indigo-200 hover:bg-indigo-100"
+        className={`inline-grid h-8 w-8 cursor-pointer place-items-center rounded-control-sm border bg-brand-soft text-brand-dark transition-colors ${
+          open ? "border-brand" : "border-brand-line hover:border-brand"
         }`}
       >
-        <MessageSquare className="w-4 h-4" />
+        <MessageSquare className="h-[14px] w-[14px]" aria-hidden="true" />
       </button>
 
-      {isOpen && (
-        <div
-          // Centred on the icon, but nudged back inside the viewport on the right
-          // edge of the table by capping the width rather than shifting origin.
-          className={`absolute left-1/2 z-50 w-64 -translate-x-1/2 ${
-            openUpward ? "bottom-full mb-2" : "top-full mt-2"
-          } rounded-xl border border-slate-200/80 bg-white p-3 text-left shadow-xl`}
-          onClick={(e) => e.stopPropagation()}
-        >
-          {/* Caret, so the card reads as attached to the icon it came from. */}
-          <span
-            className={`absolute left-1/2 h-2 w-2 -translate-x-1/2 rotate-45 border-slate-200/80 bg-white ${
-              openUpward
-                ? "-bottom-1 border-b border-r"
-                : "-top-1 border-l border-t"
-            }`}
-          />
-          {title && (
-            <p className="truncate text-[13px] font-semibold text-slate-800">
-              {title}
-            </p>
-          )}
-          {subtitle && (
-            <p className="mt-0.5 truncate text-[11px] text-slate-400">
-              {subtitle}
-            </p>
-          )}
-          <p
-            className={`whitespace-pre-wrap break-words text-[12px] leading-relaxed text-slate-600 ${
-              title || subtitle
-                ? "mt-2 border-t border-slate-100 pt-2"
-                : ""
-            }`}
+      {open &&
+        createPortal(
+          <div
+            ref={popoverRef}
+            style={{ position: "fixed", top: position.top, left: position.left, width: WIDTH }}
+            className="z-[9999] rounded-[10px] border border-line bg-white p-[11px] text-left shadow-pop"
+            onClick={(e) => e.stopPropagation()}
           >
-            {text}
-          </p>
-        </div>
-      )}
-    </div>
+            {title && <p className="truncate text-[13px] font-semibold text-ink">{title}</p>}
+            {subtitle && <p className="truncate text-[11.5px] text-muted">{subtitle}</p>}
+            <p
+              className={`whitespace-pre-wrap break-words text-[12.5px] leading-normal text-ink-soft ${
+                title || subtitle ? "mt-1.5 border-t border-line-soft pt-1.5" : ""
+              }`}
+            >
+              {text}
+            </p>
+          </div>,
+          document.body,
+        )}
+    </>
   );
 };
 

@@ -610,7 +610,7 @@ export default function TestModulesTab({
               </div>
 
               {/* Exact UI from image copy 8.png */}
-              <div className="bg-white p-6 rounded-2xl shadow-[0_1px_3px_rgba(0,0,0,0.04)] border border-slate-200/60">
+              <div className="bg-white p-6 rounded-2xl border border-slate-200/60">
                 <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between pb-4 mb-4 border-b border-slate-100 gap-4">
                   <div className="flex items-center gap-2">
                     <BookOpen className="h-5 w-5 text-indigo-600" />
@@ -685,7 +685,7 @@ export default function TestModulesTab({
                       >
                         {!isSearchingCourses && (
                           <span
-                            className="cursor-grab active:cursor-grabbing text-slate-300 hover:text-slate-500 shrink-0"
+                            className="cursor-grab active:cursor-grabbing text-slate-400 hover:text-slate-500 shrink-0"
                             title="Drag to reorder"
                             onClick={(e) => e.stopPropagation()}
                           >

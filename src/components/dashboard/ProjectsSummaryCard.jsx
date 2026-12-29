@@ -1,6 +1,10 @@
+/* eslint-disable react/prop-types */
 import React, { useState, useMemo } from "react";
-import { FolderKanban, Search, ArrowUpRight, Zap, Minus, AlertCircle } from "lucide-react";
+import { FolderKanban, Search, ArrowUpRight } from "lucide-react";
 import Table from "../ui/Table";
+import Badge from "../ui/Badge";
+import DynamicTooltip from "../ui/DynamicTooltip";
+import IconTile from "../ui/IconTile";
 import { formatDisplayName } from "../../utils/displayName";
 
 const fmtHours = (h) =>
@@ -10,35 +14,12 @@ const fmtHours = (h) =>
 
 const SentimentBadge = ({ sentiment }) => {
   const norm = String(sentiment || "").trim().toUpperCase();
-  if (norm === "GOOD") {
-    return (
-      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200/90 bg-emerald-50/70 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-700">
-        <Zap className="h-2.5 w-2.5 fill-emerald-600 text-emerald-600" />
-        <span>Good</span>
-      </span>
-    );
-  }
-  if (norm === "AVG" || norm === "AVERAGE") {
-    return (
-      <span className="inline-flex items-center gap-1 rounded-full border border-amber-200/90 bg-amber-50/70 px-2.5 py-0.5 text-[10px] font-semibold text-amber-700">
-        <Minus className="h-2.5 w-2.5 stroke-[2.5] text-amber-600" />
-        <span>Avg</span>
-      </span>
-    );
-  }
-  if (norm === "POOR") {
-    return (
-      <span className="inline-flex items-center gap-1 rounded-full border border-rose-200/90 bg-rose-50/70 px-2.5 py-0.5 text-[10px] font-semibold text-rose-700">
-        <AlertCircle className="h-2.5 w-2.5 text-rose-600" />
-        <span>Poor</span>
-      </span>
-    );
-  }
+  const [tone, label] =
+    norm === "POOR" ? ["red", "Poor"] : norm === "AVG" || norm === "AVERAGE" ? ["amber", "Avg"] : ["green", "Good"];
   return (
-    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200/90 bg-emerald-50/70 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-700">
-      <Zap className="h-2.5 w-2.5 fill-emerald-600 text-emerald-600" />
-      <span>Good</span>
-    </span>
+    <Badge tone={tone} className="!px-2.5 !py-[2px] !text-[10.5px]">
+      {label}
+    </Badge>
   );
 };
 
@@ -81,24 +62,8 @@ const renderLeaderCell = (row, ...keys) => {
   const raw = extractNames(row, ...keys);
   const { display, full, isEmpty } = formatLeaders(raw);
 
-  if (isEmpty) {
-    return (
-      <span className="text-[12px] text-slate-400 font-normal select-none">
-        —
-      </span>
-    );
-  }
-
-  return (
-    <div className="group/tip relative min-w-0 py-0.5">
-      <div className="truncate text-[12px] font-medium text-slate-700">
-        {display}
-      </div>
-      <span className="pointer-events-none absolute left-0 top-full z-30 mt-1 hidden w-max max-w-[240px] whitespace-normal break-words rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-600 shadow-lg group-hover/tip:block">
-        {full}
-      </span>
-    </div>
-  );
+  if (isEmpty) return "—";
+  return <DynamicTooltip text={display} tooltip={full} placement="bottom" className="text-[11.5px]" />;
 };
 
 // Default fallback list exactly matching image copy 25.png and image.png
@@ -163,11 +128,11 @@ export default function ProjectsSummaryCard({
         render: (_, row) => {
           const project = row.project || row;
           return (
-            <div className="min-w-0 py-0.5">
-              <div className="truncate text-[12.5px] font-semibold text-slate-800 group-hover:text-blue-600 transition-colors leading-tight">
+            <div className="min-w-0 leading-[1.3]">
+              <div className="truncate text-[12px] font-semibold text-ink transition-colors group-hover:text-brand-dark">
                 {project.name}
               </div>
-              <div className="truncate text-[10.5px] font-normal text-slate-400 mt-0.5 leading-tight">
+              <div className="truncate text-[10.5px] text-muted">
                 {project.client || "Internal"}
               </div>
             </div>
@@ -199,13 +164,13 @@ export default function ProjectsSummaryCard({
           const hours = Number(row.autonexHours ?? row.hours ?? 0);
           const percent = hours > 0 ? Math.min(100, Math.max(5, (hours / maxHours) * 100)) : 2;
           return (
-            <div className="py-0.5 w-full max-w-[130px]">
-              <div className="font-mono text-[11.5px] font-medium text-emerald-600 tabular-nums leading-tight">
+            <div className="flex w-full flex-col gap-[3px]">
+              <div className="font-mono text-[10.5px] font-semibold text-brand-dark">
                 {fmtHours(hours)}
               </div>
-              <div className="mt-1 h-1 w-full bg-slate-100 rounded-full overflow-hidden">
+              <div className="h-1 w-full overflow-hidden rounded-full bg-[#E0E4EF]">
                 <div
-                  className="h-full bg-blue-600 rounded-full transition-all duration-300"
+                  className="h-full bg-brand rounded-full transition-all duration-300"
                   style={{ width: `${percent}%` }}
                 />
               </div>
@@ -223,7 +188,7 @@ export default function ProjectsSummaryCard({
           const annotators = row.annotators ?? project.autonex_annotators ?? 0;
           const reviewers = row.reviewers ?? project.autonex_reviewers ?? 0;
           return (
-            <span className="font-mono text-[11.5px] text-slate-600">
+            <span className="font-mono text-[10.5px]">
               {annotators} / {reviewers}
             </span>
           );
@@ -251,41 +216,35 @@ export default function ProjectsSummaryCard({
   const effectiveTotal = totalItems ?? totalProjects ?? 123;
 
   const headerTitle = (
-    <div className="flex items-center gap-2">
-      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-blue-200/90 bg-blue-50/80 text-blue-600 shadow-2xs">
-        <FolderKanban className="h-3.5 w-3.5" />
+    <div className="flex min-w-0 flex-wrap items-center gap-2">
+      <IconTile icon={FolderKanban} />
+      <h2 className="text-[13.5px] font-semibold text-ink">Projects</h2>
+      <span className="font-mono text-[10.5px] text-muted">
+        {effectiveTotal} total · top {pageSize} by hours
       </span>
-      <div className="flex items-baseline gap-1.5">
-        <h3 className="text-[13.5px] font-bold text-slate-900 leading-tight">
-          Projects
-        </h3>
-        <span className="font-mono text-[11px] text-slate-400 font-medium">
-          {effectiveTotal} total · top {pageSize} by hours
-        </span>
-      </div>
     </div>
   );
 
   const headerAction = (
-    <div className="flex items-center gap-2">
-      <div className="relative">
-        <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+    <div className="flex flex-wrap items-center gap-2">
+      <label className="flex h-[29px] w-[176px] items-center gap-[7px] rounded-control-sm border border-[#CDD1E6] bg-white px-2.5 text-muted focus-within:border-brand focus-within:ring-[3px] focus-within:ring-brand/20">
+        <Search className="h-[14px] w-[14px] shrink-0" strokeWidth={2} aria-hidden="true" />
         <input
-          type="text"
+          type="search"
+          aria-label="Search projects"
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
           placeholder="Search..."
-          className="h-7 w-36 sm:w-44 rounded-lg border border-slate-200/90 bg-white pl-8 pr-2.5 text-[11px] text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none transition-all"
+          className="min-w-0 flex-1 bg-transparent text-[11.5px] text-ink outline-none focus-visible:outline-none"
         />
-      </div>
-
+      </label>
       <button
         type="button"
         onClick={onViewAllProjects}
-        className="group inline-flex items-center gap-1 rounded-lg border border-slate-200/90 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 shadow-2xs transition-all hover:bg-slate-50 hover:text-slate-900 cursor-pointer"
+        className="flex h-[29px] cursor-pointer items-center gap-[5px] rounded-control-sm border border-line bg-white px-[11px] text-[11.5px] font-semibold text-brand-dark transition-colors hover:bg-surface-head"
       >
-        <span>View all</span>
-        <ArrowUpRight className="h-3.5 w-3.5 text-slate-400 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-slate-700" />
+        View all
+        <ArrowUpRight className="h-[11px] w-[11px]" strokeWidth={2} aria-hidden="true" />
       </button>
     </div>
   );
@@ -293,7 +252,8 @@ export default function ProjectsSummaryCard({
   return (
     <Table
       variant="dashboard"
-      className={className}
+      className={`animate-rise !rounded-[14px] ${className}`}
+      minWidth={690}
       title={headerTitle}
       headerAction={headerAction}
       columns={columns}

@@ -129,7 +129,7 @@ export default function ForcePasswordChangeModal() {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-400 uppercase tracking-wider mb-1.5">
               New Password
             </label>
             <div className="relative">
@@ -146,7 +146,7 @@ export default function ForcePasswordChangeModal() {
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors"
+                className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-400 transition-colors"
                 aria-label={showPassword ? "Hide password" : "Show password"}
               >
                 {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -155,7 +155,7 @@ export default function ForcePasswordChangeModal() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-400 uppercase tracking-wider mb-1.5">
               Confirm New Password
             </label>
             <div className="relative">
@@ -172,7 +172,7 @@ export default function ForcePasswordChangeModal() {
               <button
                 type="button"
                 onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors"
+                className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-400 transition-colors"
                 aria-label={showConfirmPassword ? "Hide password" : "Show password"}
               >
                 {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -182,19 +182,19 @@ export default function ForcePasswordChangeModal() {
 
           <div className="bg-slate-50 dark:bg-slate-800/40 rounded-xl p-3 text-xs text-slate-500 dark:text-slate-400 space-y-1">
             <div className="flex items-center gap-1.5">
-              <Check className={`w-3.5 h-3.5 ${newPassword.length >= 8 ? "text-emerald-500" : "text-slate-300 dark:text-slate-600"}`} />
+              <Check className={`w-3.5 h-3.5 ${newPassword.length >= 8 ? "text-emerald-500" : "text-slate-400 dark:text-slate-600"}`} />
               <span>Minimum 8 characters</span>
             </div>
             <div className="flex items-center gap-1.5">
-              <Check className={`w-3.5 h-3.5 ${/\d/.test(newPassword) ? "text-emerald-500" : "text-slate-300 dark:text-slate-600"}`} />
+              <Check className={`w-3.5 h-3.5 ${/\d/.test(newPassword) ? "text-emerald-500" : "text-slate-400 dark:text-slate-600"}`} />
               <span>At least 1 number</span>
             </div>
             <div className="flex items-center gap-1.5">
-              <Check className={`w-3.5 h-3.5 ${/[!@#$%^&*(),.?":{}|<>]/.test(newPassword) ? "text-emerald-500" : "text-slate-300 dark:text-slate-600"}`} />
+              <Check className={`w-3.5 h-3.5 ${/[!@#$%^&*(),.?":{}|<>]/.test(newPassword) ? "text-emerald-500" : "text-slate-400 dark:text-slate-600"}`} />
               <span>At least 1 special character</span>
             </div>
             <div className="flex items-center gap-1.5">
-              <Check className={`w-3.5 h-3.5 ${newPassword && newPassword === confirmPassword ? "text-emerald-500" : "text-slate-300 dark:text-slate-600"}`} />
+              <Check className={`w-3.5 h-3.5 ${newPassword && newPassword === confirmPassword ? "text-emerald-500" : "text-slate-400 dark:text-slate-600"}`} />
               <span>Passwords match</span>
             </div>
           </div>

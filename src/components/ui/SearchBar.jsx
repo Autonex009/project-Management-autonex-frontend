@@ -1,8 +1,9 @@
 import { Search, X } from "lucide-react";
 
 const SIZES = {
-  sm: "h-9 py-0 text-sm rounded-lg",
-  md: "py-2 text-sm rounded-xl",
+  sm: "h-8 text-[12.5px] rounded-control-sm",
+  md: "h-[37px] text-[13px] rounded-control",
+  lg: "h-[38px] text-[13.5px] rounded-control",
 };
 
 const SearchBar = ({
@@ -26,25 +27,25 @@ const SearchBar = ({
         .replace(/\s+/g, " ")
         .trim()}
     >
-      <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+      <Search className="absolute left-[12px] top-1/2 -translate-y-1/2 w-[14px] h-[14px] text-muted pointer-events-none" strokeWidth={2} aria-hidden="true" />
       <input
         type="text"
         value={value}
         placeholder={placeholder}
+        aria-label={placeholder.replace(/\.+$/, "")}
         onChange={(e) => onChange(e.target.value)}
         disabled={disabled}
         autoFocus={autoFocus}
         className={[
           "w-full",
           responsive ? "sm:w-64" : "",
-          "pl-9",
+          "pl-[35px]",
           clearable && value ? "pr-10" : "pr-4",
           sizeClass,
-          "bg-white border border-slate-200",
-          "placeholder:text-slate-400",
-          "outline-none focus:outline-none focus-visible:outline-none focus:ring-0 focus-visible:ring-0 focus:border-indigo-300",
-          "disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed",
-          "transition-all shadow-sm",
+          "bg-white border border-line text-ink",
+          "outline-none focus:border-brand focus:ring-[3px] focus:ring-brand/20 focus-visible:outline-none",
+          "disabled:bg-surface-sunken disabled:text-faint disabled:cursor-not-allowed",
+          "transition-colors",
         ]
           .filter(Boolean)
           .join(" ")}
@@ -53,7 +54,8 @@ const SearchBar = ({
         <button
           type="button"
           onClick={() => onChange("")}
-          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors"
+          aria-label="Clear search"
+          className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted transition-colors hover:bg-surface-head hover:text-ink"
         >
           <X className="w-4 h-4" />
         </button>

@@ -1,11 +1,13 @@
 import { createPortal } from "react-dom";
 import { X, AlertTriangle, Trash2, Info } from "lucide-react";
 import Button from "./Button";
+import IconButton from "./IconButton";
+import IconTile from "./IconTile";
 
 const VARIANTS = {
-  danger: { icon: Trash2, iconWrap: "bg-rose-50 text-rose-500" },
-  warning: { icon: AlertTriangle, iconWrap: "bg-amber-50 text-amber-500" },
-  info: { icon: Info, iconWrap: "bg-blue-50 text-blue-500" },
+  danger: { icon: Trash2, tone: "red" },
+  warning: { icon: AlertTriangle, tone: "amber" },
+  info: { icon: Info, tone: "brand" },
 };
 
 export default function ConfirmDialog({
@@ -23,51 +25,39 @@ export default function ConfirmDialog({
   if (!isOpen) return null;
 
   const styles = VARIANTS[variant] || VARIANTS.danger;
-  const Icon = styles.icon;
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm animate-fade-in"
+      className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-[rgba(13,18,48,.55)] animate-fade-in"
       onClick={isPending ? undefined : onClose}
     >
       <div
-        className="w-full max-w-md overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-2xl animate-scale-in"
+        className="w-full max-w-md overflow-hidden rounded-3xl bg-white shadow-dialog animate-scale-in"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
       >
         {/* Header */}
-        <div className="flex items-start justify-between border-b border-slate-100 px-6 py-5">
+        <div className="flex items-center justify-between gap-3 border-b border-line px-6 py-[14px]">
           <div className="flex items-center gap-3">
-            <div
-              className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full ${styles.iconWrap}`}
-            >
-              <Icon className="h-5 w-5" />
-            </div>
-            <h2 className="text-base font-semibold text-slate-800">{title}</h2>
+            <IconTile icon={styles.icon} tone={styles.tone} />
+            <h2 className="text-[15px] font-bold leading-[1.25] text-ink">{title}</h2>
           </div>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={onClose}
-            disabled={isPending}
-          >
-            <X className="h-5 w-5" />
-          </Button>
+          <IconButton icon={X} label="Close" title="" onClick={onClose} disabled={isPending} />
         </div>
 
         {/* Content */}
-        <div className="p-6">
+        <div className="px-6 pt-4">
           {message && (
-            <p className="text-sm leading-relaxed text-slate-600">{message}</p>
+            <p className="text-[13px] leading-normal text-ink-soft">{message}</p>
           )}
 
           {Array.isArray(details) && details.length > 0 && (
-            <dl className="mt-4 space-y-2 rounded-xl bg-slate-50 p-4">
+            <dl className="mt-4 space-y-2 rounded-[10px] border border-line bg-surface p-4">
               {details.map((row) => (
                 <div
                   key={row.label}
-                  className="flex items-center justify-between text-sm"
+                  className="flex items-center justify-between gap-[10px] text-[12.5px]"
                 >
                   <dt className="text-slate-500">{row.label}</dt>
                   <dd
@@ -81,13 +71,13 @@ export default function ConfirmDialog({
           )}
 
           {typeof details === "string" && details.trim().length > 0 && (
-            <p className="mt-3 text-xs leading-relaxed text-slate-500 bg-slate-50 p-3 rounded-xl border border-slate-100">
+            <p className="mt-3 text-[12.5px] leading-normal text-muted bg-surface p-[11px] rounded-[10px] border border-line">
               {details}
             </p>
           )}
 
           {/* Footer Actions */}
-          <div className="mt-6 flex justify-end gap-3 border-t border-slate-100 pt-4">
+          <div className="-mx-6 mt-6 flex flex-wrap justify-end gap-2 border-t border-line bg-surface px-6 py-[11px]">
             <Button
               type="button"
               variant="cancel"

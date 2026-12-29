@@ -17,20 +17,9 @@ import { downloadExcelFile } from "../utils/excelDownload";
 import {
   Plus,
   X,
-  UserCheck,
   Users,
-  ChevronDown,
   Settings,
-  UploadCloud,
-  FileText,
-  BarChart3,
   SlidersHorizontal,
-  Clock,
-  Smile,
-  PauseCircle,
-  CheckCircle2,
-  XCircle,
-  Info,
 } from "lucide-react";
 import ExportButton from "../components/ui/ExportButton";
 import { Link } from "react-router-dom";
@@ -59,7 +48,10 @@ import Dropdown from "../components/ui/Dropdown";
 import MultiSelect from "../components/ui/MultiSelect";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
 import Modal from "../components/ui/Modal";
-import StatCard from "../components/dashboard/StatCard";
+import Tabs from "../components/ui/Tabs";
+import FilterButton from "../components/ui/FilterButton";
+import Pagination from "../components/ui/Pagination";
+import ProjectKpis from "../components/projects/ProjectKpis";
 import useScrollStore from "../store/useScrollStore";
 import useProjectsStore from "../store/useProjectsStore";
 import { formatDisplayName } from "../utils/displayName";
@@ -78,93 +70,8 @@ import {
 } from "../utils/projectConstants";
 import ProjectCard from "../components/projects/ProjectCard";
 import DynamicTooltip from "../components/ui/DynamicTooltip";
-import DatePicker from "../components/ui/DatePicker";
-import { TeamLeadMultiSelect, PmMultiSelect } from "../components/projects/ProjectDropdowns";
+import ProjectFormModal from "../components/projects/ProjectFormModal";
 
-
-// ── Project form primitives ───────────────────────────────────────────────
-// Slate neutrals, one indigo accent, colour only where it carries meaning.
-const PF = {
-  label: "mb-1.5 block text-[13px] font-medium text-slate-700",
-  hint: "mt-1.5 text-xs text-slate-500",
-  req: "text-rose-500",
-  input:
-    "w-full h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 transition-colors hover:border-slate-300 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/15",
-  number:
-    "tabular-nums [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none",
-  suffix:
-    "pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400",
-  // Brings the shared pickers (Dropdown, PM / lead selects) to the same 36px control height.
-  control:
-    "[&_.cursor-text]:min-h-9 [&_button.justify-between]:min-h-9",
-};
-
-/** A form section: title and one-line purpose on the left, fields on the right. */
-function FormSection({ title, hint, aside, children }) {
-  return (
-    <section className="grid grid-cols-1 gap-4 py-6 md:grid-cols-[168px_minmax(0,1fr)] md:gap-8">
-      <div>
-        <h3 className="text-sm font-medium text-slate-900">{title}</h3>
-        {hint && <p className="mt-1 text-xs leading-relaxed text-slate-500">{hint}</p>}
-        {aside && <div className="mt-2">{aside}</div>}
-      </div>
-      <div className="min-w-0">{children}</div>
-    </section>
-  );
-}
-
-/** Single-choice segmented control with a meaning-carrying dot per option. */
-function Segmented({ value, onChange, options }) {
-  return (
-    <div role="radiogroup" className="inline-flex max-w-full flex-wrap gap-1 rounded-lg bg-slate-100 p-1">
-      {options.map((opt) => {
-        const on = value === opt.value;
-        return (
-          <button
-            key={opt.value || "none"}
-            type="button"
-            role="radio"
-            aria-checked={on}
-            onClick={() => onChange(opt.value)}
-            className={`inline-flex h-8 items-center gap-2 rounded-md px-3 text-[13px] whitespace-nowrap transition-colors ${
-              on
-                ? "bg-white font-medium text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.08)]"
-                : "text-slate-500 hover:text-slate-900"
-            }`}
-          >
-            <span className={`h-2 w-2 rounded-full ${opt.dot} ${on ? "" : "opacity-60"}`} />
-            {opt.label}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-/** Start date through the app's DatePicker; still submits `start_date` and stays required. */
-function StartDateField({ defaultValue }) {
-  const [value, setValue] = useState(defaultValue || "");
-  return (
-    <div className="relative [&_button]:min-h-9">
-      <DatePicker
-        name="start_date"
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
-        accentColor="indigo"
-        placeholder="Choose a date"
-      />
-      {/* Keeps the browser's required check, which a hidden input skips */}
-      <input
-        tabIndex={-1}
-        aria-hidden="true"
-        required
-        value={value}
-        onChange={() => {}}
-        className="pointer-events-none absolute bottom-0 left-4 h-px w-px opacity-0"
-      />
-    </div>
-  );
-}
 
 const ProjectsPage = () => {
   const queryClient = useQueryClient();
@@ -195,13 +102,7 @@ const ProjectsPage = () => {
   // live modal selection, not the saved project, so the field appears the moment
   // Development is picked rather than after a save.
   const isDevelopmentSelected = !!projectTypes[DEVELOPER_TYPE_KEY];
-  const [activeTypeTab, setActiveTypeTab] = useState(
-    PROJECT_TYPE_CATEGORIES[0].key,
-  );
-  const [typeTabTouched, setTypeTabTouched] = useState(false); // has the user clicked a type tab? (drives subtype auto-open)
   const [guidelineFiles, setGuidelineFiles] = useState([]);
-  const [isDragActive, setIsDragActive] = useState(false);
-  const fileInputRef = useRef(null);
   const [formMainProjectId, setFormMainProjectId] = useState("");
   const [formOrg, setFormOrg] = useState("");
   const [formPriority, setFormPriority] = useState("auto");
@@ -215,8 +116,6 @@ const ProjectsPage = () => {
 
   const [formProjectStatus, setFormProjectStatus] = useState("active");
   const [formSentiment, setFormSentiment] = useState("");
-  const [modalInfoTab, setModalInfoTab] = useState("status"); // Status | Client Sentiment
-  const [modalBuildTab, setModalBuildTab] = useState("types"); // Project Types | Team Composition
 
   const {
     selectedOrganization,
@@ -723,10 +622,7 @@ const ProjectsPage = () => {
     setSelectedSkills([]);
     setSelectedVendors([]);
     setProjectTypes({});
-    setActiveTypeTab(PROJECT_TYPE_CATEGORIES[0].key);
-    setTypeTabTouched(false);
     setGuidelineFiles([]);
-    setIsDragActive(false);
     setFormMainProjectId("");
     setFormOrg("");
     setFormPriority("auto");
@@ -734,8 +630,6 @@ const ProjectsPage = () => {
     setFormAutonexReviewers(0);
     setFormProjectStatus("active");
     setFormSentiment("");
-    setModalInfoTab("status");
-    setModalBuildTab("types");
     setSelectedTeamLeadIds([]);
   };
 
@@ -1469,8 +1363,6 @@ const ProjectsPage = () => {
     setSelectedSkills(project.required_expertise || []);
     setSelectedVendors(project.workforce_vendors || []);
     setProjectTypes(project.project_types || {});
-    setActiveTypeTab(PROJECT_TYPE_CATEGORIES[0].key);
-    setTypeTabTouched(false);
     setGuidelineFiles([]);
     setFormMainProjectId(String(project.main_project_id || ""));
     setFormOrg(orgOfMainProject(project.main_project_id));
@@ -1479,8 +1371,6 @@ const ProjectsPage = () => {
     setFormAutonexReviewers(project.autonex_reviewers ?? 0);
     setFormProjectStatus(project.project_status || "active");
     setFormSentiment(project.sentiment || "");
-    setModalInfoTab("status");
-    setModalBuildTab("types");
 
     // 1. Instant prefill from current data for 0ms visual open
     const demoted = demotedToLeadIds(project, null, employeeIndex);
@@ -1636,122 +1526,39 @@ const ProjectsPage = () => {
 
   return (
     <div className="space-y-4">
+      {/* Archived = Completed / On Hold / Cancelled; Development = projects with the
+          Developer type. */}
+      <Tabs
+        label="Project views"
+        value={projectView}
+        onChange={(key) => {
+          setProjectView(key);
+          setSelectedStatus("all");
+        }}
+        items={[
+          { key: "active", label: "Active Projects" },
+          { key: "archived", label: "Archived", count: tabCounts.archived },
+          { key: "development", label: "Development", count: tabCounts.development },
+        ]}
+      />
 
+      <ProjectKpis
+        view={projectView}
+        metrics={projectMetrics}
+        counts={tabCounts}
+        loading={!projectKpis}
+        onOpenAnalytics={() => navigate(`${prefix}/analytics`)}
+        onOpenAllocations={() => navigate(`${prefix}/allocations`)}
+        onShowActive={() => {
+          setProjectView("active");
+          setSelectedStatus("all");
+        }}
+      />
 
-      {/* Active / Archived / Development tabs. Archived = Completed /
- On Hold / Cancelled; Development = projects with the Developer type. */}
-      <div className="flex items-center justify-between border-b border-slate-200 pb-2">
-        <div className="flex items-center">
-          {[
-            {
-              key: "active",
-              label: "Active Projects",
-              count: tabCounts.active,
-            },
-            { key: "archived", label: "Archived", count: tabCounts.archived },
-            {
-              key: "development",
-              label: "Development",
-              count: tabCounts.development,
-            },
-          ].map((t) => {
-            const isActive = projectView === t.key;
-            return (
-              <button
-                key={t.key}
-                onClick={() => {
-                  setProjectView(t.key);
-                  setSelectedStatus("all");
-                }}
-                type="button"
-                className={`inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold border-b-2 -mb-px transition-colors ${isActive
-                  ? "border-indigo-600 text-indigo-600"
-                  : "border-transparent text-slate-500 hover:text-slate-700"
-                  }`}
-              >
-                {t.label}
-                {t.key !== "active" && (
-                  <span
-                    className={`inline-flex items-center justify-center h-5 min-w-[20px] px-1.5 rounded-full text-[11px] font-semibold ${isActive
-                      ? "bg-indigo-100 text-indigo-700"
-                      : "bg-slate-100 text-slate-500"
-                      }`}
-                  >
-                    {t.count}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        <StatCard
-          title="Total Projects"
-          value={projectMetrics.totalProjects}
-          icon={FileText}
-          tone="indigo"
-          hint="all projects"
-        />
-        {projectView === "archived" ? (
-          <>
-            <StatCard
-              title="On Hold"
-              value={projectMetrics.onHoldProjects}
-              icon={PauseCircle}
-              tone="amber"
-              hint="paused"
-            />
-            <StatCard
-              title="Completed"
-              value={projectMetrics.completedProjects}
-              icon={CheckCircle2}
-              tone="emerald"
-              hint="delivered"
-            />
-            <StatCard
-              title="Cancelled"
-              value={projectMetrics.cancelledProjects}
-              icon={XCircle}
-              tone="rose"
-              hint="cancelled"
-            />
-          </>
-        ) : (
-          <>
-            <StatCard
-              title="Active Projects"
-              value={projectMetrics.activeProjects}
-              icon={UserCheck}
-              tone="emerald"
-              hint={
-                tabCounts.development > 0
-                  ? `(${tabCounts.development} development project${tabCounts.development !== 1 ? "s" : ""})`
-                  : "currently active"
-              }
-            />
-            <StatCard
-              title="Overburdened"
-              value={projectMetrics.overburdenedProjects}
-              icon={BarChart3}
-              tone="rose"
-              hint="need staffing"
-            />
-            <StatCard
-              title="Balanced"
-              value={projectMetrics.balancedProjects}
-              icon={Settings}
-              tone="sky"
-              hint="well staffed"
-            />
-          </>
-        )}
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-[9px]">
         <SearchBar
           responsive
+          size="lg"
           value={subProjectSearch}
           onChange={setSubProjectSearch}
           placeholder="Search projects..."
@@ -1759,21 +1566,19 @@ const ProjectsPage = () => {
         {isScoped && (
           <Link
             to={`${prefix}/projects`}
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50 transition-colors"
+            className="inline-flex h-[37px] items-center gap-2 rounded-control border border-line bg-white px-[12px] text-[13.5px] text-ink transition-colors hover:bg-surface"
           >
-            <Settings className="w-4 h-4" />
+            <Settings className="h-[14px] w-[14px] text-brand" />
             Organizations
           </Link>
         )}
-        <button
-          type="button"
+        <Button
+          size="lg"
           onClick={() => {
             setEditingProject(null);
             setSelectedSkills([]);
             setSelectedVendors([]);
             setProjectTypes({});
-            setActiveTypeTab(PROJECT_TYPE_CATEGORIES[0].key);
-            setTypeTabTouched(false);
             setGuidelineFiles([]);
             setFormMainProjectId(filterMainProjectId || "");
             setFormOrg(
@@ -1784,8 +1589,6 @@ const ProjectsPage = () => {
             setFormAutonexReviewers(0);
             setFormProjectStatus("active");
             setFormSentiment("");
-            setModalInfoTab("status");
-            setModalBuildTab("types");
             setSelectedPmIds(isPm && pmEmployeeId ? [pmEmployeeId] : []);
             // A lead creating a project leads it — the server allocates them either way
             // (api/projects.py), so preselect it rather than letting the field imply
@@ -1795,17 +1598,16 @@ const ProjectsPage = () => {
             );
             setIsModalOpen(true);
           }}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-medium text-white shadow-sm hover:bg-indigo-700 transition-colors"
         >
-          <Plus className="w-4 h-4" />
+          <Plus className="h-[14px] w-[14px]" strokeWidth={2} />
           Add Project
-        </button>
+        </Button>
 
 
         {/* Right side: active chips + Filters dropdown */}
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {Array.isArray(selectedPriority) && selectedPriority.length > 0 && (
-            <span className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-xs font-medium text-indigo-700">
+            <span className="inline-flex min-h-[29px] items-center gap-1.5 rounded-full border border-brand-line bg-brand-soft px-[11px] text-[11.5px] font-semibold text-brand-dark">
               Priority: {selectedPriority.join(", ")}
               <button
                 type="button"
@@ -1817,7 +1619,7 @@ const ProjectsPage = () => {
             </span>
           )}
           {Array.isArray(selectedStatus) && selectedStatus.length > 0 && (
-            <span className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-xs font-medium text-indigo-700">
+            <span className="inline-flex min-h-[29px] items-center gap-1.5 rounded-full border border-brand-line bg-brand-soft px-[11px] text-[11.5px] font-semibold text-brand-dark">
               Status:{" "}
               {selectedStatus
                 .map((s) => (s === "active" ? "In Progress" : s === "poc" ? "POC" : s))
@@ -1832,7 +1634,7 @@ const ProjectsPage = () => {
             </span>
           )}
           {Array.isArray(selectedOrganization) && selectedOrganization.length > 0 && (
-            <span className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-xs font-medium text-indigo-700">
+            <span className="inline-flex min-h-[29px] items-center gap-1.5 rounded-full border border-brand-line bg-brand-soft px-[11px] text-[11.5px] font-semibold text-brand-dark">
               Org: {selectedOrganization.join(", ")}
               <button
                 type="button"
@@ -1844,7 +1646,7 @@ const ProjectsPage = () => {
             </span>
           )}
           {Array.isArray(selectedPm) && selectedPm.length > 0 && (
-            <span className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-xs font-medium text-indigo-700">
+            <span className="inline-flex min-h-[29px] items-center gap-1.5 rounded-full border border-brand-line bg-brand-soft px-[11px] text-[11.5px] font-semibold text-brand-dark">
               PM:{" "}
               {selectedPm
                 .map(
@@ -1862,7 +1664,7 @@ const ProjectsPage = () => {
             </span>
           )}
           {Array.isArray(selectedTeamLead) && selectedTeamLead.length > 0 && (
-            <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-medium text-emerald-700">
+            <span className="inline-flex min-h-[29px] items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-100 px-[11px] text-[11.5px] font-semibold text-emerald-800">
               Lead:{" "}
               {selectedTeamLead
                 .map(
@@ -1889,51 +1691,35 @@ const ProjectsPage = () => {
             title="Download filtered projects as Excel (.xlsx)"
           />
 
-          <button
-            type="button"
+          <FilterButton
+            icon={Users}
+            chevron={false}
+            active={autonexOnly}
+            aria-pressed={autonexOnly}
             onClick={() => setAutonexOnly((v) => !v)}
             title="Show only projects staffed with an Autonex employee"
-            className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium shadow-sm transition-colors ${autonexOnly
-              ? "border-indigo-600 bg-indigo-600 text-white"
-              : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-              }`}
           >
-            <Users className={`w-4 h-4 ${autonexOnly ? "text-white" : "text-slate-400"}`} />
             Autonex
-          </button>
+          </FilterButton>
 
           <div className="relative" ref={filtersRef}>
-            <button
-              type="button"
+            <FilterButton
+              icon={SlidersHorizontal}
+              open={filtersOpen}
+              count={
+                [selectedOrganization, selectedPm, selectedTeamLead, selectedStatus, selectedPriority].filter(
+                  (f) => Array.isArray(f) && f.length > 0,
+                ).length
+              }
               onClick={() => setFiltersOpen((o) => !o)}
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-600 shadow-sm hover:bg-slate-50 transition-colors cursor-pointer"
             >
-              <SlidersHorizontal className="w-4 h-4 text-slate-400" />
               Filters
-              {(selectedOrganization.length > 0 ||
-                selectedPm.length > 0 ||
-                selectedTeamLead.length > 0 ||
-                selectedStatus.length > 0 ||
-                selectedPriority.length > 0) && (
-                  <span className="ml-0.5 inline-flex items-center justify-center rounded-full bg-indigo-100 px-1.5 text-[10px] font-semibold text-indigo-700">
-                    {
-                      (selectedOrganization.length > 0 ? 1 : 0) +
-                      (selectedPm.length > 0 ? 1 : 0) +
-                      (selectedTeamLead.length > 0 ? 1 : 0) +
-                      (selectedStatus.length > 0 ? 1 : 0) +
-                      (selectedPriority.length > 0 ? 1 : 0)
-                    }
-                  </span>
-                )}
-              <ChevronDown
-                className={`w-4 h-4 text-slate-400 transition-transform ${filtersOpen ? "rotate-180" : ""}`}
-              />
-            </button>
+            </FilterButton>
 
             {filtersOpen && (
-              <div className={`absolute ${filterAlignClass} top-full z-50 mt-2 w-80 rounded-xl border border-slate-200 bg-white p-3.5 shadow-xl space-y-3.5`}>
+              <div className={`absolute ${filterAlignClass} top-full z-50 mt-2 w-80 max-w-[calc(100vw-32px)] space-y-3 rounded-xl border border-line bg-white p-3.5 shadow-pop`}>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-500">
+                  <label className="mb-1 block text-[11.5px] font-semibold text-ink">
                     Priority
                   </label>
                   <MultiSelect
@@ -1950,7 +1736,7 @@ const ProjectsPage = () => {
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-500">
+                  <label className="mb-1 block text-[11.5px] font-semibold text-ink">
                     Status
                   </label>
                   <MultiSelect
@@ -1981,7 +1767,7 @@ const ProjectsPage = () => {
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-500">
+                  <label className="mb-1 block text-[11.5px] font-semibold text-ink">
                     Organization
                   </label>
                   <MultiSelect
@@ -1998,7 +1784,7 @@ const ProjectsPage = () => {
                 </div>
                 {isAdmin && (
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-500">
+                    <label className="mb-1 block text-[11.5px] font-semibold text-ink">
                       Project Manager
                     </label>
                     <MultiSelect
@@ -2015,7 +1801,7 @@ const ProjectsPage = () => {
                   </div>
                 )}
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-500">
+                  <label className="mb-1 block text-[11.5px] font-semibold text-ink">
                     Team Lead
                   </label>
                   <MultiSelect
@@ -2111,17 +1897,17 @@ const ProjectsPage = () => {
       )}
 
       {(isLoading || isFetching) ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
+        <div className="grid gap-2.5 [grid-template-columns:repeat(auto-fill,minmax(min(352px,100%),1fr))]">
           {[...Array(6)].map((_, index) => (
             <div
               key={index}
-              className="flex flex-col justify-between rounded-lg border border-slate-200 bg-white p-5 shadow-xs min-h-[340px]"
+              className="flex min-h-[441px] flex-col gap-[13px] rounded-[10px] border border-line bg-white p-5"
             >
               {/* Header: Title Accent + Name/Org + Status Pills */}
               <div className="flex items-start justify-between gap-3">
                 <div className="flex min-w-0 flex-1 items-start gap-2.5">
                   {/* Left accent bar */}
-                  <span className="mt-0.5 h-9 w-1 shrink-0 rounded-full animate-shimmer" />
+                  <span className="h-9 w-1.5 shrink-0 rounded-[3px] animate-shimmer" />
                   <div className="min-h-[3.9rem] min-w-0 flex-1 space-y-2">
                     {/* Project name placeholder */}
                     <div className="h-3.5 w-3/4 rounded animate-shimmer" />
@@ -2192,7 +1978,7 @@ const ProjectsPage = () => {
           ))}
         </div>
       ) : totalItems === 0 ? (
-        <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center">
+        <div className="rounded-2xl border border-line bg-white p-12 text-center">
           <h3 className="text-lg font-semibold text-slate-800">
             {filterMainProjectId
               ? "No projects under this organization"
@@ -2208,7 +1994,7 @@ const ProjectsPage = () => {
           {/* Tighter gutter than the usual gap-4: every pixel taken back here
               goes to the cards, and the project name is the field that runs out
               of room first. */}
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
+          <div className="grid gap-2.5 [grid-template-columns:repeat(auto-fill,minmax(min(352px,100%),1fr))]">
             {filteredProjects
               .map((project) => {
                 const parentProject = visibleMainProjects.find(
@@ -2272,770 +2058,81 @@ const ProjectsPage = () => {
               })}
           </div>
 
-          {/* Pagination */}
-          {totalItems > 0 && (
-            <div className="flex items-center justify-between px-5 py-3 border-t border-slate-100 mt-4">
-              <p className="text-sm text-slate-500">
-                Showing{" "}
-                {totalItems === 0
-                  ? 0
-                  : (currentPage - 1) * PAGE_SIZE + 1}
-                –{Math.min(currentPage * PAGE_SIZE, totalItems)} of{" "}
-                {totalItems} items
-              </p>
-
-              <div className="flex items-center gap-1">
-                <button
-                  onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
-                  disabled={currentPage === 1}
-                  className="px-3 py-1.5 text-sm rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                >
-                  Previous
-                </button>
-
-                {Array.from(
-                  {
-                    length: Math.ceil(totalItems / PAGE_SIZE),
-                  },
-                  (_, i) => i + 1,
-                )
-                  .filter(
-                    (p) =>
-                      p === 1 ||
-                      p === Math.ceil(totalItems / PAGE_SIZE) ||
-                      Math.abs(p - currentPage) <= 1,
-                  )
-                  .reduce((acc, p, idx, arr) => {
-                    if (idx > 0 && p - arr[idx - 1] > 1) {
-                      acc.push("...");
-                    }
-
-                    acc.push(p);
-                    return acc;
-                  }, [])
-                  .map((p, idx) =>
-                    p === "..." ? (
-                      <span
-                        key={`ellipsis-${idx}`}
-                        className="px-2 text-slate-400 text-sm"
-                      >
-                        ...
-                      </span>
-                    ) : (
-                      <button
-                        key={p}
-                        onClick={() => setCurrentPage(p)}
-                        className={`px-3 py-1.5 text-sm rounded-lg border transition-colors ${currentPage === p
-                          ? "bg-indigo-600 border-indigo-600 text-white font-medium"
-                          : "border-slate-200 text-slate-600 hover:bg-slate-50"
-                          }`}
-                      >
-                        {p}
-                      </button>
-                    ),
-                  )}
-
-                <button
-                  onClick={() =>
-                    setCurrentPage(
-                      Math.min(
-                        Math.ceil(totalItems / PAGE_SIZE),
-                        currentPage + 1,
-                      ),
-                    )
-                  }
-                  disabled={
-                    currentPage ===
-                    Math.ceil(totalItems / PAGE_SIZE)
-                  }
-                  className="px-3 py-1.5 text-sm rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                >
-                  Next
-                </button>
-              </div>
-            </div>
-          )}
+          <Pagination
+            className="border-t border-line"
+            page={currentPage}
+            pageSize={PAGE_SIZE}
+            total={totalItems}
+            onChange={setCurrentPage}
+          />
         </>
       )}
 
-      <Modal.Compact
-        isOpen={isModalOpen}
-        onClose={resetModalState}
-        size="4xl"
-        maxHeight="92vh"
-      >
-        <Modal.Compact.Header onClose={resetModalState}>
-          <h2 className="text-base font-medium text-slate-900">
-            {editingProject
-              ? "Edit project"
-              : copyingProject
-                ? "Copy project"
-                : "New project"}
-          </h2>
-          <p className="mt-0.5 truncate text-[13px] text-slate-500">
-            {editingProject
-              ? [editingProject.name, formOrg].filter(Boolean).join(" · ")
-              : copyingProject
-                ? `Copying ${copyingProject.name}`
-                : "Set up the project, its people and its team"}
-          </p>
-        </Modal.Compact.Header>
-        <form
+      {isModalOpen && (
+        <ProjectFormModal
+          mode={editingProject ? "edit" : copyingProject ? "copy" : "new"}
+          project={editingProject || copyingProject}
+          onClose={resetModalState}
           onSubmit={handleSubmit}
-          className="flex-1 flex flex-col min-h-0"
-          id="project-form"
-        >
-          <Modal.Compact.Body className="!px-6 !py-0">
-            <div className="divide-y divide-slate-100">
-              {/* ── Project ─────────────────────────────── */}
-              <FormSection title="Project" hint="Name, client and where the data lives">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className={PF.label}>
-                      Name <span className={PF.req}>*</span>
-                    </label>
-                    <input
-                      type="text"
-                      name="name"
-                      required
-                      defaultValue={(editingProject || copyingProject)?.name}
-                      className={PF.input}
-                      placeholder="Gen2 import v1"
-                    />
-                  </div>
-
-                  <div className={PF.control}>
-                    <label className={PF.label}>
-                      Organisation <span className={PF.req}>*</span>
-                    </label>
-                    <input
-                      type="hidden"
-                      name="main_project_id"
-                      value={
-                        filterMainProjectId && !editingProject && !copyingProject
-                          ? filterMainProjectId
-                          : formMainProjectId
-                      }
-                    />
-                    <Dropdown
-                      editable={true}
-                      options={allOrganizations.map((org) => ({
-                        value: org,
-                        label: org,
-                      }))}
-                      value={formOrg}
-                      onChange={(val) => {
-                        setFormOrg(val);
-                        const projs = parentProjects.filter(
-                          (p) => clientOf(p) === val,
-                        );
-                        setFormMainProjectId(
-                          projs.length ? String(projs[projs.length - 1].id) : "",
-                        );
-                      }}
-                      placeholder="Choose or type a name"
-                      disabled={
-                        !!filterMainProjectId && !editingProject && !copyingProject
-                      }
-                    />
-                  </div>
-
-                  <div>
-                    <label className={PF.label}>
-                      Start date <span className={PF.req}>*</span>
-                    </label>
-                    <StartDateField
-                      defaultValue={(editingProject || copyingProject)?.start_date}
-                    />
-                  </div>
-
-                  <div>
-                    <label className={PF.label}>Encord project ID</label>
-                    <input
-                      type="text"
-                      name="encord_project_hash"
-                      defaultValue={
-                        (editingProject || copyingProject)?.encord_project_hash || ""
-                      }
-                      className={`${PF.input} tabular-nums`}
-                      placeholder="Paste the project hash"
-                    />
-                    <p className={PF.hint}>Turns on analytics for this project</p>
-                  </div>
-                </div>
-              </FormSection>
-
-              {/* ── Status ──────────────────────────────── */}
-              <FormSection title="Status" hint="Where the project stands and how the client feels">
-                {/* Submitted through these hidden inputs */}
-                <input type="hidden" name="project_status" value={formProjectStatus} />
-                <input type="hidden" name="sentiment" value={formSentiment} />
-
-                <div className="space-y-4">
-                  <div>
-                    <span className={PF.label}>Stage</span>
-                    <Segmented
-                      value={formProjectStatus}
-                      onChange={setFormProjectStatus}
-                      options={[
-                        { value: "poc", label: "POC", dot: "bg-sky-500" },
-                        { value: "active", label: "In progress", dot: "bg-indigo-500" },
-                        { value: "on-hold", label: "On hold", dot: "bg-amber-500" },
-                        { value: "completed", label: "Completed", dot: "bg-emerald-500" },
-                        { value: "cancelled", label: "Cancelled", dot: "bg-slate-400" },
-                      ]}
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_176px] gap-4">
-                    <div>
-                      <span className={PF.label}>Client sentiment</span>
-                      <Segmented
-                        value={formSentiment}
-                        onChange={setFormSentiment}
-                        options={[
-                          { value: "", label: "Not set", dot: "bg-slate-300" },
-                          { value: "GOOD", label: "Good", dot: "bg-emerald-500" },
-                          { value: "AVG", label: "Average", dot: "bg-amber-500" },
-                          { value: "Poor", label: "Poor", dot: "bg-rose-500" },
-                        ]}
-                      />
-                    </div>
-
-                    <div className={PF.control}>
-                      <div className="mb-1.5 flex items-center justify-between">
-                        <div className="flex items-center gap-1.5">
-                          <label className="text-[13px] font-medium text-slate-700">Priority</label>
-                          <DynamicTooltip
-                            placement="top"
-                            alwaysShow={true}
-                            maxWidth={290}
-                            tooltip={
-                              <div className="space-y-2 py-0.5 text-left">
-                                <div className="border-b border-slate-100 pb-1.5">
-                                  <div className="text-xs font-semibold text-slate-800">Priority calculation</div>
-                                  <div className="text-[11px] text-slate-500">
-                                    Derived from total team size (annotators + reviewers + leads)
-                                  </div>
-                                </div>
-
-                                <div className="space-y-1 font-normal">
-                                  <div
-                                    className={`flex items-center justify-between gap-3 rounded px-1.5 py-0.5 text-[11px] transition-colors ${
-                                      prioritySuggestion === "P0" ? "bg-slate-100/90 font-medium text-slate-900" : "text-slate-600"
-                                    }`}
-                                  >
-                                    <div className="flex items-center gap-1.5">
-                                      <span className="font-semibold text-rose-600">P0</span>
-                                      <span>Critical / High headcount</span>
-                                    </div>
-                                    <span className="tabular-nums text-slate-500">≥ 5 members</span>
-                                  </div>
-
-                                  <div
-                                    className={`flex items-center justify-between gap-3 rounded px-1.5 py-0.5 text-[11px] transition-colors ${
-                                      prioritySuggestion === "P1" ? "bg-slate-100/90 font-medium text-slate-900" : "text-slate-600"
-                                    }`}
-                                  >
-                                    <div className="flex items-center gap-1.5">
-                                      <span className="font-semibold text-indigo-600">P1</span>
-                                      <span>Standard delivery</span>
-                                    </div>
-                                    <span className="tabular-nums text-slate-500">1–4 members</span>
-                                  </div>
-
-                                  <div
-                                    className={`flex items-center justify-between gap-3 rounded px-1.5 py-0.5 text-[11px] transition-colors ${
-                                      prioritySuggestion === "P2" ? "bg-slate-100/90 font-medium text-slate-900" : "text-slate-600"
-                                    }`}
-                                  >
-                                    <div className="flex items-center gap-1.5">
-                                      <span className="font-semibold text-amber-600">P2</span>
-                                      <span>Leads only</span>
-                                    </div>
-                                    <span className="text-slate-500">0 annotators/rev</span>
-                                  </div>
-
-                                  <div
-                                    className={`flex items-center justify-between gap-3 rounded px-1.5 py-0.5 text-[11px] transition-colors ${
-                                      prioritySuggestion === "P3" ? "bg-slate-100/90 font-medium text-slate-900" : "text-slate-600"
-                                    }`}
-                                  >
-                                    <div className="flex items-center gap-1.5">
-                                      <span className="font-semibold text-slate-500">P3</span>
-                                      <span>Unassigned</span>
-                                    </div>
-                                    <span className="tabular-nums text-slate-500">0 members</span>
-                                  </div>
-                                </div>
-
-                                <div className="border-t border-slate-100 pt-1.5 text-[10.5px] text-slate-500">
-                                  Current: <span className="tabular-nums font-medium text-slate-700">{(formAutonexAnnotators || 0) + (formAutonexReviewers || 0) + selectedTeamLeadIds.length}</span> members ({(formAutonexAnnotators || 0)} ann, {(formAutonexReviewers || 0)} rev, {selectedTeamLeadIds.length} leads) → Suggesting <span className="font-semibold text-indigo-700">{prioritySuggestion}</span>
-                                </div>
-                              </div>
-                            }
-                          >
-                            <button
-                              type="button"
-                              className="inline-flex items-center justify-center rounded text-slate-400 hover:text-slate-600 focus:outline-none focus:ring-1 focus:ring-indigo-400/50 transition-colors"
-                              aria-label="How priority is calculated"
-                            >
-                              <Info className="h-3.5 w-3.5" />
-                            </button>
-                          </DynamicTooltip>
-                        </div>
-                      </div>
-                      <Dropdown
-                        value={formPriority}
-                        onChange={setFormPriority}
-                        options={[
-                          { value: "auto", label: `Auto (${prioritySuggestion})` },
-                          { value: "P0", label: "P0" },
-                          { value: "P1", label: "P1" },
-                          { value: "P2", label: "P2" },
-                          { value: "P3", label: "P3" },
-                          { value: "medium", label: "Medium (legacy)" },
-                        ]}
-                        className="w-full"
-                        optionsClassName="w-full"
-                      />
-                      <p className={PF.hint}>
-                        Suggested <span className="font-medium text-indigo-700">{prioritySuggestion}</span> from team size
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              </FormSection>
-
-              {/* ── People ──────────────────────────────── */}
-              {/* Shown to PMs as well as admins: a project takes several managers, so a PM
-                  needs this to add a co-manager to their own. They are still auto-assigned
-                  on create (api/projects.py) and PmMultiSelect refuses to let them remove
-                  themselves, so neither route can leave them without their own project. */}
-              <FormSection title="People" hint="Who manages and leads the work">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className={PF.control}>
-                    <div className="mb-1.5 flex items-center justify-between">
-                      <label className="text-[13px] font-medium text-slate-700">Program managers</label>
-                      {selectedPmIds.length > 0 && (
-                        <DynamicTooltip
-                          placement="top"
-                          alwaysShow={true}
-                          tooltip={
-                            <div className="space-y-1 py-0.5">
-                              {selectedPmIds.map((id, i) => {
-                                const emp = employees.find((e) => e.id === id);
-                                return (
-                                  <div key={id} className="flex items-center gap-2 whitespace-nowrap text-xs text-slate-700">
-                                    <span>{formatDisplayName(emp?.name) || "Unknown"}</span>
-                                    {i === 0 && <span className="text-slate-400">Primary</span>}
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          }
-                        >
-                          <span className="cursor-default text-xs tabular-nums text-slate-500">
-                            {selectedPmIds.length} selected
-                          </span>
-                        </DynamicTooltip>
-                      )}
-                    </div>
-                    <PmMultiSelect
-                      employees={pmEmployees}
-                      value={selectedPmIds}
-                      onChange={setSelectedPmIds}
-                      isPm={isPm}
-                      pmEmployeeId={pmEmployeeId}
-                    />
-                  </div>
-
-                  <div className={PF.control}>
-                    <div className="mb-1.5 flex items-center justify-between">
-                      <label className="text-[13px] font-medium text-slate-700">Team leads</label>
-                      {selectedTeamLeadIds.length > 0 ? (
-                        <DynamicTooltip
-                          placement="top"
-                          alwaysShow={true}
-                          tooltip={
-                            <div className="space-y-1 py-0.5">
-                              {selectedTeamLeadIds.map((id) => {
-                                const emp = employees.find((e) => e.id === id);
-                                return (
-                                  <div key={id} className="flex items-center gap-2 whitespace-nowrap text-xs text-slate-700">
-                                    <span>{formatDisplayName(emp?.name) || "Unknown"}</span>
-                                    {!isTeamLeadDesignation(emp?.designation) && (
-                                      <span className="text-amber-600">Temporary</span>
-                                    )}
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          }
-                        >
-                          <span className="cursor-default text-xs tabular-nums text-slate-500">
-                            {selectedTeamLeadIds.length} selected
-                          </span>
-                        </DynamicTooltip>
-                      ) : (
-                        <span className="inline-flex items-center gap-1.5 text-xs text-amber-700">
-                          <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
-                          No lead yet
-                        </span>
-                      )}
-                    </div>
-                    <TeamLeadMultiSelect
-                      employees={teamLeadEmployees}
-                      value={selectedTeamLeadIds}
-                      onChange={setSelectedTeamLeadIds}
-                      excludeIds={selectedPmIds}
-                      lockedId={isTeamLeadRole ? pmEmployeeId : null}
-                    />
-                  </div>
-                </div>
-              </FormSection>
-
-              {/* ── Effort ──────────────────────────────── */}
-              <FormSection title="Effort" hint="Time per task and the gearing ratio">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <div>
-                    <label className={PF.label}>
-                      Annotation <span className={PF.req}>*</span>
-                    </label>
-                    <div className="relative">
-                      <input
-                        type="number"
-                        name="estimated_time_per_task"
-                        required
-                        min="0.1"
-                        step="0.1"
-                        defaultValue={
-                          (editingProject || copyingProject)?.estimated_time_per_task
-                            ? parseFloat(
-                              (
-                                (editingProject || copyingProject)
-                                  .estimated_time_per_task * 60
-                              ).toFixed(1),
-                            )
-                            : ""
-                        }
-                        onWheel={(e) => e.target.blur()}
-                        className={`${PF.input} ${PF.number} pr-20`}
-                        placeholder="30"
-                      />
-                      <span className={PF.suffix}>min / task</span>
-                    </div>
-                  </div>
-                  <div>
-                    <label className={PF.label}>Review</label>
-                    <div className="relative">
-                      <input
-                        type="number"
-                        name="review_time_per_task"
-                        min="0.1"
-                        step="0.1"
-                        defaultValue={
-                          (editingProject || copyingProject)?.review_time_per_task
-                            ? parseFloat(
-                              (
-                                (editingProject || copyingProject)
-                                  .review_time_per_task * 60
-                              ).toFixed(1),
-                            )
-                            : ""
-                        }
-                        onWheel={(e) => e.target.blur()}
-                        className={`${PF.input} ${PF.number} pr-20`}
-                        placeholder="15"
-                      />
-                      <span className={PF.suffix}>min / task</span>
-                    </div>
-                  </div>
-                  <div>
-                    <label className={PF.label}>Gearing ratio</label>
-                    <input
-                      type="number"
-                      name="gearing_ratio"
-                      min="0"
-                      step="0.1"
-                      defaultValue={
-                        (editingProject || copyingProject)?.gearing_ratio ?? ""
-                      }
-                      onWheel={(e) => e.target.blur()}
-                      className={`${PF.input} ${PF.number}`}
-                      placeholder="3.1"
-                    />
-                  </div>
-                </div>
-              </FormSection>
-
-              {/* ── Project type ────────────────────────── */}
-              <FormSection
-                title="Project type"
-                hint="Pick a subtype in each category that applies"
-                aside={
-                  <span className="text-xs tabular-nums text-slate-500">
-                    {Object.keys(projectTypes).length} of {PROJECT_TYPE_CATEGORIES.length} set
-                  </span>
-                }
-              >
-                <div className="overflow-visible rounded-lg border border-slate-200 divide-y divide-slate-100">
-                  {PROJECT_TYPE_CATEGORIES.map((cat) => {
-                    const chosen = projectTypes[cat.key];
-                    return (
-                      <div
-                        key={cat.key}
-                        className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_260px] items-center gap-2 px-3 py-2"
-                      >
-                        <span className="flex items-center gap-2 text-sm text-slate-700">
-                          <span className={`h-1.5 w-1.5 rounded-full ${chosen ? "bg-indigo-500" : "bg-slate-200"}`} />
-                          {cat.label || cat.key}
-                        </span>
-                        <div className={PF.control}>
-                          <Dropdown
-                            options={[
-                              { value: "", label: "Not set" },
-                              ...cat.subtypes.map((s) => ({ value: s, label: s })),
-                            ]}
-                            value={chosen || ""}
-                            onChange={(val) =>
-                              setProjectTypes((prev) => {
-                                const next = { ...prev };
-                                if (val) next[cat.key] = val;
-                                else delete next[cat.key];
-                                return next;
-                              })
-                            }
-                            placeholder="Not set"
-                            className="w-full"
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </FormSection>
-
-              {/* ── Team ────────────────────────────────── */}
-              <FormSection title="Team" hint="Vendors and headcount by role">
-                <div className="space-y-4">
-                  <div className={PF.control}>
-                    <label className={PF.label}>Workforce vendors</label>
-                    <Dropdown
-                      editable={true}
-                      allowCreate={true}
-                      placeholder="Choose or add a vendor"
-                      value=""
-                      options={vendorsData
-                        .filter((v) => !selectedVendors.includes(v.name))
-                        .map((v) => ({ value: v.name, label: v.name }))}
-                      onChange={(val) => {
-                        const name = (val || "").trim();
-                        if (!name || selectedVendors.includes(name)) return;
-                        setSelectedVendors((prev) => [...prev, name]);
-                        if (
-                          !vendorsData.some(
-                            (v) => v.name.toLowerCase() === name.toLowerCase(),
-                          )
-                        ) {
-                          createVendorMutation.mutate(name);
-                        }
-                      }}
-                    />
-                    {selectedVendors.length > 0 && (
-                      <div className="mt-2 flex flex-wrap gap-1.5">
-                        {selectedVendors.map((name) => (
-                          <span
-                            key={name}
-                            className="inline-flex h-7 items-center gap-1.5 rounded-md border border-slate-200 bg-white pl-2.5 pr-1.5 text-[13px] text-slate-700"
-                          >
-                            {name}
-                            <button
-                              type="button"
-                              aria-label={`Remove ${name}`}
-                              onClick={() =>
-                                setSelectedVendors((prev) =>
-                                  prev.filter((v) => v !== name),
-                                )
-                              }
-                              className="rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors"
-                            >
-                              <X className="h-3.5 w-3.5" />
-                            </button>
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-4">
-                    {[
-                      ["annotators_total", "Total annotators"],
-                      ["autonex_annotators", "Autonex annotators"],
-                      ["autonex_reviewers", "Autonex reviewers"],
-                      ["others_count", "Others"],
-                      // Only for development projects: they are staffed with
-                      // engineers, not annotators, so the field would be dead
-                      // weight on every other project type.
-                      isDevelopmentSelected && ["developers_count", "Developers"],
-                    ]
-                      .filter(Boolean)
-                      .map(([field, label]) => {
-                        const isPriorityDriver =
-                          field === "autonex_annotators" ||
-                          field === "autonex_reviewers";
-                        return (
-                          <div key={field}>
-                            <label className={`${PF.label} truncate`}>{label}</label>
-                            <input
-                              type="number"
-                              name={field}
-                              min="0"
-                              {...(isPriorityDriver
-                                ? {
-                                  value:
-                                    field === "autonex_annotators"
-                                      ? formAutonexAnnotators
-                                      : formAutonexReviewers,
-                                  onChange: (e) => {
-                                    const n = parseInt(e.target.value, 10);
-                                    const next = Number.isFinite(n) ? n : 0;
-                                    if (field === "autonex_annotators") {
-                                      setFormAutonexAnnotators(next);
-                                    } else {
-                                      setFormAutonexReviewers(next);
-                                    }
-                                  },
-                                }
-                                : {
-                                  defaultValue:
-                                    (editingProject || copyingProject)?.[field] ?? "",
-                                })}
-                              onWheel={(e) => e.target.blur()}
-                              className={`${PF.input} ${PF.number}`}
-                              placeholder="0"
-                            />
-                          </div>
-                        );
-                      })}
-                    {/* Derived from the two pickers above rather than typed. They were
-                        editable numbers that could disagree with the people actually
-                        chosen — a project could name three leads and claim one. */}
-                    {[
-                      ["Managers", selectedPmIds.length, "Program managers"],
-                      ["Team leads", selectedTeamLeadIds.length, "Team leads"],
-                    ].map(([label, value, source]) => (
-                      <div key={label}>
-                        <span className={`${PF.label} truncate`}>{label}</span>
-                        <div
-                          className="flex h-9 items-center justify-between rounded-lg bg-slate-50 px-3 text-sm tabular-nums text-slate-700"
-                          title={`Counted from ${source} above`}
-                        >
-                          {value}
-                          <span className="text-xs text-slate-400">auto</span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-
-                  {/* Mirrors api/projects.py `_autonex_headcount`. "Total
-                      Annotators" is informational and deliberately not in the sum
-                      — it counts the vendor's people as well as ours. */}
-                  <p className="text-xs leading-relaxed text-slate-500">
-                    Required headcount counts Autonex annotators, reviewers, others, team leads and managers
-                    {isDevelopmentSelected ? ", and developers" : ""}. Total annotators is for reference and
-                    includes vendor staff.
-                  </p>
-                </div>
-              </FormSection>
-
-              {/* ── Guidelines ──────────────────────────── */}
-              <FormSection title="Guidelines" hint="Documents the team works from">
-                <div
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      fileInputRef.current?.click();
-                    }
-                  }}
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    setIsDragActive(true);
-                  }}
-                  onDragLeave={(e) => {
-                    e.preventDefault();
-                    setIsDragActive(false);
-                  }}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    setIsDragActive(false);
-                    addGuidelineFiles(e.dataTransfer.files);
-                  }}
-                  onClick={() => fileInputRef.current?.click()}
-                  className={`flex h-16 items-center justify-center gap-2 rounded-lg border border-dashed text-center cursor-pointer transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/20 ${isDragActive ? "border-indigo-500 bg-indigo-50/60" : "border-slate-300 hover:border-slate-400 hover:bg-slate-50"}`}
-                >
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    multiple
-                    className="hidden"
-                    onChange={(e) => {
-                      addGuidelineFiles(e.target.files);
-                      e.target.value = "";
-                    }}
-                  />
-                  <UploadCloud className="h-4 w-4 text-slate-400" strokeWidth={1.5} />
-                  <p className="text-[13px] text-slate-600">
-                    Drop files here or <span className="font-medium text-indigo-700">browse</span>
-                  </p>
-                </div>
-                {guidelineFiles.length > 0 && (
-                  <ul className="mt-2 divide-y divide-slate-100 rounded-lg border border-slate-200">
-                    {guidelineFiles.map((file) => (
-                      <li
-                        key={`${file.name}-${file.size}-${file.lastModified}`}
-                        className="flex h-10 items-center justify-between gap-3 px-3"
-                      >
-                        <div className="flex min-w-0 items-center gap-2">
-                          <FileText className="h-4 w-4 shrink-0 text-slate-400" strokeWidth={1.5} />
-                          <p className="truncate text-[13px] text-slate-700">{file.name}</p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            removeGuidelineFile(file);
-                          }}
-                          className="shrink-0 rounded-md px-2 py-1 text-xs text-slate-500 hover:bg-rose-50 hover:text-rose-600 transition-colors"
-                        >
-                          Remove
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </FormSection>
-            </div>
-          </Modal.Compact.Body>
-          <Modal.Compact.Footer>
-            <Button type="button" variant="cancel" onClick={resetModalState}>
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              form="project-form"
-              className="h-9 px-4 rounded-lg text-sm font-medium shadow-none"
-              disabled={createMutation.isPending || updateMutation.isPending}
-              isLoading={createMutation.isPending || updateMutation.isPending}
-            >
-              {!(createMutation.isPending || updateMutation.isPending) &&
-                (editingProject ? "Save changes" : copyingProject ? "Create copy" : "Create project")}
-            </Button>
-          </Modal.Compact.Footer>
-        </form>
-      </Modal.Compact>
+          saving={createMutation.isPending || updateMutation.isPending}
+          onTeam={
+            editingProject
+              ? getAllocatedManpower(editingProject) + (editingProject.temp_count || 0)
+              : null
+          }
+          client={formOrg}
+          mainProjectId={
+            filterMainProjectId && !editingProject && !copyingProject
+              ? filterMainProjectId
+              : formMainProjectId
+          }
+          clients={allOrganizations}
+          clientLocked={!!filterMainProjectId && !editingProject && !copyingProject}
+          onClient={(val) => {
+            setFormOrg(val);
+            const projs = parentProjects.filter((p) => clientOf(p) === val);
+            setFormMainProjectId(projs.length ? String(projs[projs.length - 1].id) : "");
+          }}
+          stage={formProjectStatus}
+          onStage={setFormProjectStatus}
+          sentiment={formSentiment}
+          onSentiment={setFormSentiment}
+          priority={formPriority}
+          suggested={prioritySuggestion}
+          onPriority={setFormPriority}
+          people={employees}
+          // Shown to PMs as well as admins: a project takes several managers, so a PM needs
+          // this to add a co-manager. They cannot remove themselves from their own project.
+          managers={pmEmployees}
+          managerIds={selectedPmIds}
+          onManagers={setSelectedPmIds}
+          lockedManagerId={isPm ? pmEmployeeId : null}
+          leads={teamLeadEmployees}
+          leadIds={selectedTeamLeadIds}
+          onLeads={setSelectedTeamLeadIds}
+          // The server allocates the lead who creates a project, so they stay on the list.
+          lockedLeadId={isTeamLeadRole ? pmEmployeeId : null}
+          annotators={formAutonexAnnotators}
+          onAnnotators={setFormAutonexAnnotators}
+          reviewers={formAutonexReviewers}
+          onReviewers={setFormAutonexReviewers}
+          types={projectTypes}
+          onTypes={setProjectTypes}
+          vendors={selectedVendors}
+          vendorOptions={vendorsData.map((v) => v.name)}
+          onAddVendor={(name) => {
+            if (selectedVendors.includes(name)) return;
+            setSelectedVendors((prev) => [...prev, name]);
+            if (!vendorsData.some((v) => v.name.toLowerCase() === name.toLowerCase())) {
+              createVendorMutation.mutate(name);
+            }
+          }}
+          onRemoveVendor={(name) => setSelectedVendors((prev) => prev.filter((v) => v !== name))}
+          files={guidelineFiles}
+          onAddFiles={addGuidelineFiles}
+          onRemoveFile={removeGuidelineFile}
+        />
+      )}
       <ConfirmDialog
         isOpen={deleteConfirm !== null}
         onClose={() => setDeleteConfirm(null)}

@@ -232,7 +232,7 @@ const OnboardingPipelinePage = () => {
   });
   const { data: poolCandidates = [], refetch: refetchPool } = useQuery({
     queryKey: ["onboarding_newly_onboarded"],
-    queryFn: async () => { const res = await api.get("/onboarding/newly-onboarded"); return res.data; }
+    queryFn: async () => { const res = await api.get("/onboarding/newly-onboarded", { params: { include_idle: true } }); return res.data; }
   });
   const { data: allEmployees = [] } = useQuery({
     queryKey: ["employees-all"],
@@ -462,7 +462,7 @@ const OnboardingPipelinePage = () => {
       {/* ── Timeline Modal ─────────────────────────────────────────────── */}
       {isTimelineModalOpen && rawTimeline && (
         <div className="fixed inset-0 z-[500] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" onClick={() => setIsTimelineModalOpen(false)} />
+          <div className="absolute inset-0 bg-[rgba(13,18,48,.55)]" onClick={() => setIsTimelineModalOpen(false)} />
           <div className="relative bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-4xl p-6 sm:p-8 animate-in fade-in zoom-in-95 duration-150">
             <div className="flex justify-between items-center pb-6 border-b border-slate-100">
               <div>
@@ -475,7 +475,7 @@ const OnboardingPipelinePage = () => {
               </div>
               <button
                 onClick={() => setIsTimelineModalOpen(false)}
-                className="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer"
+                className="w-8 h-8 rounded-control-sm text-slate-400 hover:text-slate-600 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -529,13 +529,13 @@ const OnboardingPipelinePage = () => {
       {/* ── Evaluation Modal ───────────────────────────────────────────── */}
       {isEvalModalOpen && (
         <div className="fixed inset-0 z-[500] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" onClick={() => setIsEvalModalOpen(false)} />
+          <div className="absolute inset-0 bg-[rgba(13,18,48,.55)]" onClick={() => setIsEvalModalOpen(false)} />
           <div className="relative bg-white rounded-2xl p-6 max-w-md w-full shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
               <h3 className="text-base font-bold text-slate-900">Day 5 Evaluation</h3>
               <button
                 onClick={() => setIsEvalModalOpen(false)}
-                className="w-7 h-7 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer"
+                className="w-7 h-7 rounded-control-sm text-slate-400 hover:text-slate-600 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -606,7 +606,7 @@ const OnboardingPipelinePage = () => {
       {/* ── How Onboarding Works Modal (HR Friendly Guide) ───────────── */}
       {isHowItWorksOpen && (
         <div className="fixed inset-0 z-[500] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-slate-900/50 backdrop-blur-xs" onClick={() => setIsHowItWorksOpen(false)} />
+          <div className="absolute inset-0 bg-[rgba(13,18,48,.55)]" onClick={() => setIsHowItWorksOpen(false)} />
           <div className="relative bg-white rounded-2xl max-w-3xl w-full max-h-[88vh] flex flex-col shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 duration-150 overflow-hidden">
             
             {/* Modal Header */}
@@ -622,7 +622,7 @@ const OnboardingPipelinePage = () => {
               </div>
               <button
                 onClick={() => setIsHowItWorksOpen(false)}
-                className="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer"
+                className="w-8 h-8 rounded-control-sm text-slate-400 hover:text-slate-600 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -655,7 +655,7 @@ const OnboardingPipelinePage = () => {
               {/* Step 2 */}
               <div className="p-4 rounded-xl border border-blue-100 bg-blue-50/40">
                 <div className="flex items-center gap-2 font-bold text-blue-950 text-sm mb-1.5">
-                  <div className="w-6 h-6 rounded-full bg-blue-600 text-white text-xs font-bold flex items-center justify-center shadow-xs">2</div>
+                  <div className="w-6 h-6 rounded-full bg-brand text-white text-xs font-bold flex items-center justify-center shadow-xs">2</div>
                   <span>Assigning Candidates & Starting Training</span>
                 </div>
                 <p className="text-slate-700 mb-2">

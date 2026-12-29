@@ -1,29 +1,19 @@
+/* eslint-disable react/prop-types */
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  Bookmark,
-  CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
-  Clock,
-  Eraser,
-  Eye,
-  Layers,
-  PanelLeft,
-  PanelLeftClose,
-  ShieldAlert,
+  BarChart2, Bookmark, BookOpen, Check, ChevronLeft, ChevronRight, Eraser, FileText, Layers, Mail, MessageSquare, Monitor, Send, Table2, Users2, X,
 } from "lucide-react";
 import Button from "../ui/Button";
+import { ExamBanner, ExamHeader } from "./ExamParts";
+import { plural } from "./trainingStyles";
 
 /**
- * The MCQ exam room, shared by the real candidate sitting (CandidateExamPage) and the admin
- * "Preview as candidate" (ProctoredTestRoomModal), so the two can never drift apart.
+ * The exam room for multiple choice tests, shared by the real test
+ * (CandidateExamPage) and the admin's "Preview as candidate"
+ * (ProctoredTestRoomModal), so the two always look the same.
  *
- * Purely presentational. Answers and the clock belong to the parent; this component owns only
- * navigation state (which question is open, which were visited, which are marked for review).
- *
- * Fixed-height test-platform layout: header on top; on the left the top-left section tabs, one
- * calm question sheet (fitting normal MCQs with no scroll) and a pinned action bar; on the right
- * the invigilator rail (camera, palette, submit).
+ * Answers and the clock belong to the parent. This component only knows which
+ * question is open, which were seen and which are marked.
  */
 
 /**
@@ -48,43 +38,59 @@ export function groupIntoSections(questions, sectionOrder) {
   return { sections, ordered };
 }
 
-export const formatClock = (totalSeconds) => {
-  const s = Math.max(0, Math.floor(totalSeconds || 0));
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const sec = s % 60;
-  const mm = String(m).padStart(2, "0");
-  const ss = String(sec).padStart(2, "0");
-  return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+// [words in the group's name, icon]
+const SECTION_ICONS = [
+  [/excel|chart|analy/i, BarChart2],
+  [/sheet|table/i, Table2],
+  [/doc|slide|presentation/i, Monitor],
+  [/mail|calendar/i, Mail],
+  [/slack|chat|message/i, MessageSquare],
+  [/english|writing|grammar|language|reading/i, BookOpen],
+  [/productiv|data/i, Layers],
+  [/role|team|lead|manager/i, Users2],
+];
+const sectionIcon = (name) => SECTION_ICONS.find(([words]) => words.test(name))?.[1] || FileText;
+
+/** "Gmail & Google Calendar" -> "Gmail & Calendar", "English & Professional Writing" -> "English". */
+const tabName = (name) => {
+  const short = name.split(":")[0].trim();
+  if (!short.includes(" & ")) return short;
+  const plain = short.replace(/\bGoogle /g, "");
+  return plain.length <= 18 ? plain : plain.split(" & ")[0];
 };
 
-// One meaning per colour: green answered, amber seen but skipped, indigo marked, grey untouched.
-const TONE = {
-  answered: "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100/70",
-  answeredMarked: "bg-indigo-600 text-white border-indigo-600 hover:bg-indigo-700",
-  marked: "bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100/70",
-  skipped: "bg-white text-slate-800 border-amber-300 hover:bg-amber-50/60",
-  fresh: "bg-white text-slate-500 border-slate-200 hover:bg-slate-50",
-};
+const isCode = (text) => /^\s*=/.test(String(text));
 
+const CELL = {
+  answered: "border-[#0B7D62] bg-[#0B7D62] text-white",
+  marked: "border-brand bg-brand text-white",
+  skipped: "border-[#C98A12] bg-[#FFF3DC] text-[#6B4100]",
+  fresh: "border-line bg-white text-ink hover:bg-surface-head",
+};
 const LEGEND = [
-  { key: "answered", label: "Answered", dot: "bg-emerald-500" },
-  { key: "skipped", label: "Not answered", dot: "bg-amber-400" },
-  { key: "marked", label: "Marked", dot: "bg-indigo-500" },
-  { key: "fresh", label: "Not visited", dot: "bg-slate-300" },
+  { key: "answered", label: "Answered", icon: Check },
+  { key: "skipped", label: "Not answered" },
+  { key: "marked", label: "Marked", icon: Bookmark },
+  { key: "fresh", label: "Not visited" },
 ];
 
-const KEYCAP =
-  "min-w-5 h-5 px-1 inline-flex items-center justify-center rounded border border-slate-200 bg-white text-[11px] text-slate-600";
+const KEYCAP = "grid h-[22px] min-w-[22px] place-items-center rounded-md border border-b-2 border-line bg-white px-1 font-mono text-[11px] font-bold text-ink";
+const COLUMN = "mx-auto w-full max-w-[752px]";
 
-// Shared horizontal measure for the question card inside the fluid workspace
-const COLUMN = "w-full max-w-3xl mx-auto";
+/** Scrolls only the box itself, never the page. */
+const keepInView = (box, item) => {
+  if (!box || !item) return;
+  const b = box.getBoundingClientRect();
+  const i = item.getBoundingClientRect();
+  if (i.left < b.left || i.right > b.right) box.scrollBy({ left: i.left - b.left - (b.width - i.width) / 2, behavior: "smooth" });
+  if (i.top < b.top || i.bottom > b.bottom) box.scrollBy({ top: i.top - b.top - (b.height - i.height) / 2, behavior: "smooth" });
+};
 
 export default function ExamRoom({
   title,
-  eyebrow,
+  badge,
+  details,
   chips = [],
-  previewBanner = "",
   questions,
   sectionOrder,
   answers,
@@ -96,18 +102,16 @@ export default function ExamRoom({
   secondsLeft,
   onSubmit,
   submitting = false,
-  submitLabel = "Submit test",
   banner = "",
   bannerTone = "warn",
   rail = null,
   onExit,
-  exitLabel = "Exit preview",
 }) {
   // Key on the order's content: callers often pass a fresh array each render
   const orderKey = (sectionOrder || []).join("\u0001");
   const { sections, ordered } = useMemo(
     () => groupIntoSections(questions, orderKey ? orderKey.split("\u0001") : undefined),
-    [questions, orderKey]
+    [questions, orderKey],
   );
   const total = ordered.length;
   const index = Math.min(Math.max(0, activeIndex || 0), Math.max(0, total - 1));
@@ -115,34 +119,22 @@ export default function ExamRoom({
 
   const [marked, setMarked] = useState(() => new Set());
   const [visited, setVisited] = useState(() => new Set());
-  const [showSidebar, setShowSidebar] = useState(false);
   const tabsRef = useRef(null);
-
-  const scrollTabs = (dir) => {
-    if (tabsRef.current) {
-      tabsRef.current.scrollBy({ left: dir === "left" ? -180 : 180, behavior: "smooth" });
-    }
-  };
+  const paletteRef = useRef(null);
 
   useEffect(() => {
     if (!current) return;
     setVisited((prev) => (prev.has(current.question_id) ? prev : new Set(prev).add(current.question_id)));
+    [tabsRef.current, paletteRef.current].forEach((box) => keepInView(box, box?.querySelector("[aria-current]")));
   }, [current]);
 
-  // Arrow keys move between questions (ignored while typing in a field)
+  // Arrow keys change the question, A to D (or 1 to 4) pick an answer
   useEffect(() => {
     const onKey = (e) => {
-      const tag = e.target?.tagName;
-      if (tag === "TEXTAREA" || tag === "INPUT") return;
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (["TEXTAREA", "INPUT"].includes(e.target?.tagName) || e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === "ArrowRight") onActiveIndexChange(Math.min(total - 1, index + 1));
       if (e.key === "ArrowLeft") onActiveIndexChange(Math.max(0, index - 1));
-      // A-D or 1-4 pick the matching option
-      const pos = /^[a-z]$/i.test(e.key)
-        ? e.key.toUpperCase().charCodeAt(0) - 65
-        : /^[1-9]$/.test(e.key)
-          ? Number(e.key) - 1
-          : -1;
+      const pos = /^[a-z]$/i.test(e.key) ? e.key.toUpperCase().charCodeAt(0) - 65 : /^[1-9]$/.test(e.key) ? Number(e.key) - 1 : -1;
       const q = ordered[index];
       if (q && pos >= 0 && pos < (q.options || []).length) onSelect(q.question_id, pos);
     };
@@ -150,520 +142,238 @@ export default function ExamRoom({
     return () => window.removeEventListener("keydown", onKey);
   }, [index, total, ordered, onSelect, onActiveIndexChange]);
 
-  const isAnswered = (q) => answers?.[q.question_id] !== undefined;
-  const stateOf = (q) => {
-    const answered = isAnswered(q);
-    const isMarked = marked.has(q.question_id);
-    if (answered && isMarked) return "answeredMarked";
-    if (isMarked) return "marked";
-    if (answered) return "answered";
-    if (visited.has(q.question_id)) return "skipped";
-    return "fresh";
-  };
-
-  const counts = useMemo(() => {
-    const c = { answered: 0, skipped: 0, marked: 0, fresh: 0 };
-    ordered.forEach((q) => {
-      const st = stateOf(q);
-      if (st === "answered") c.answered += 1;
-      else if (st === "answeredMarked") {
-        c.answered += 1;
-        c.marked += 1;
-      } else if (st === "marked") c.marked += 1;
-      else if (st === "skipped") c.skipped += 1;
-      else c.fresh += 1;
-    });
-    return c;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ordered, answers, marked, visited]);
-
   if (!current) return null;
 
+  const isAnswered = (q) => answers?.[q.question_id] !== undefined;
+  const stateOf = (q) =>
+    marked.has(q.question_id) ? "marked" : isAnswered(q) ? "answered" : visited.has(q.question_id) ? "skipped" : "fresh";
+
+  const done = ordered.filter(isAnswered).length;
+  // An answered question that is also marked counts as both.
+  const counts = {
+    answered: done,
+    marked: marked.size,
+    skipped: ordered.filter((q) => stateOf(q) === "skipped").length,
+    fresh: ordered.filter((q) => stateOf(q) === "fresh").length,
+  };
+  const questionsOf = (s) => ordered.slice(s.start, s.start + s.count);
+  const doneIn = (s) => questionsOf(s).filter(isAnswered).length;
+
   const section = sections.find((s) => s.name === current._section) || sections[0];
-  const go = (i) => onActiveIndexChange(Math.min(Math.max(0, i), total - 1));
+  const options = current.options || [];
   const isLast = index === total - 1;
   const isMarked = marked.has(current.question_id);
+  const go = (i) => onActiveIndexChange(Math.min(Math.max(0, i), total - 1));
 
-  const toggleMark = () =>
-    setMarked((prev) => {
-      const next = new Set(prev);
-      if (next.has(current.question_id)) next.delete(current.question_id);
-      else next.add(current.question_id);
-      return next;
-    });
-
-  const handleSaveAndNext = () => {
+  const saveAndNext = () => {
     onSaveAndNext?.();
     if (isLast) onSubmit?.();
     else go(index + 1);
   };
-
-  const handleMarkAndNext = () => {
-    setMarked((prev) => new Set(prev).add(current.question_id));
+  const mark = () => {
+    const next = new Set(marked);
+    if (isMarked) next.delete(current.question_id);
+    else next.add(current.question_id);
+    setMarked(next);
+    if (isMarked) return;
     onSaveAndNext?.();
     if (!isLast) go(index + 1);
   };
 
-  const urgent = typeof secondsLeft === "number" && secondsLeft <= 120;
-  const sectionAnswered = (s) =>
-    ordered.slice(s.start, s.start + s.count).filter(isAnswered).length;
-  const marks = Number(current.marks || 1);
-  const progressPct = total > 0 ? Math.round((counts.answered / total) * 100) : 0;
-
   return (
-    <div className="min-h-screen lg:h-[100dvh] bg-slate-50 flex flex-col lg:overflow-hidden text-slate-900">
-      {previewBanner ? (
-        <div className="shrink-0 h-7 px-6 bg-slate-100 border-b border-slate-200 text-slate-600 text-xs flex items-center justify-center gap-2">
-          <Eye className="h-3.5 w-3.5 text-slate-500" strokeWidth={1.5} />
-          <span>{previewBanner}</span>
-        </div>
-      ) : null}
+    <div className="flex min-h-screen flex-col bg-[#F4F5F9] text-ink lg:h-[100dvh] lg:overflow-hidden">
+      <ExamHeader
+        title={title}
+        badge={badge}
+        details={[details, `${plural(total, "question")} in ${plural(sections.length, "section")}`].filter(Boolean).join(", ")}
+        chips={chips}
+        progress={{ done, total }}
+        secondsLeft={secondsLeft}
+      >
+        {onExit && (
+          <Button variant="outline" className="!min-h-[37px]" onClick={onExit}>
+            <X className="h-[14px] w-[14px]" strokeWidth={2} aria-hidden="true" />
+            Exit preview
+          </Button>
+        )}
+      </ExamHeader>
+      <ExamBanner tone={bannerTone}>{banner}</ExamBanner>
 
-      {/* Header */}
-      <header className="shrink-0 bg-white border-b border-slate-200 h-14 px-6 flex items-center justify-between gap-4">
-        <div className="min-w-0 flex items-center gap-3">
-          <div className="min-w-0">
-            <h1 className="text-sm font-medium text-slate-900 truncate">{title}</h1>
-            <div className="flex items-center gap-2 text-xs text-slate-500">
-              <span>{eyebrow}</span>
-              {chips.map((chip) => (
-                <span
-                  key={chip.label}
-                  className={`inline-flex items-center gap-1.5 ${
-                    chip.tone === "ok"
-                      ? "text-emerald-600"
-                      : chip.tone === "danger"
-                        ? "text-rose-600 font-medium"
-                        : chip.tone === "warn"
-                          ? "text-amber-700 font-medium"
-                          : "text-slate-500"
-                  }`}
-                >
-                  <span className="text-slate-300">·</span>
-                  {chip.icon ? <chip.icon className="h-3.5 w-3.5" strokeWidth={1.5} /> : null}
-                  {chip.label}
-                </span>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-4 shrink-0">
-          {typeof secondsLeft === "number" && (
-            <div
-              className={`flex items-center gap-2 h-8 px-3 rounded-lg border transition-colors ${
-                urgent
-                  ? "bg-rose-50 border-rose-200 text-rose-700"
-                  : "border-transparent text-slate-900"
-              }`}
-              aria-label="Time left"
-            >
-              <Clock
-                className={`h-4 w-4 ${urgent ? "text-rose-600" : "text-slate-400"}`}
-                strokeWidth={1.5}
-              />
-              <div className="flex items-baseline gap-2">
-                <span className="text-xs text-slate-500 hidden sm:inline">Time left</span>
-                <span
-                  className={`text-[15px] font-medium tabular-nums ${
-                    urgent ? "text-rose-700" : "text-slate-900"
-                  }`}
-                >
-                  {formatClock(secondsLeft)}
-                </span>
-              </div>
-            </div>
-          )}
-          {onExit && (
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-8 px-3 rounded-lg shadow-none text-xs"
-              onClick={onExit}
-            >
-              {exitLabel}
-            </Button>
-          )}
-        </div>
-      </header>
-
-      {banner ? (
-        <div
-          className={`shrink-0 px-6 py-2 text-xs font-medium flex items-center justify-center gap-2 border-b ${
-            bannerTone === "info"
-              ? "bg-indigo-50 border-indigo-200 text-indigo-800"
-              : bannerTone === "danger"
-                ? "bg-rose-50 border-rose-200 text-rose-800"
-                : "bg-amber-50 border-amber-200 text-amber-800"
-          }`}
-        >
-          {bannerTone !== "info" && (
-            <ShieldAlert
-              className={`h-4 w-4 ${bannerTone === "danger" ? "text-rose-600" : "text-amber-600"}`}
-              strokeWidth={1.5}
-            />
-          )}
-          {banner}
-        </div>
-      ) : null}
-
-      <div className="flex-1 min-h-0 flex flex-col lg:flex-row">
-        {/* Optional Collapsible Left Sections Sidebar */}
-        {sections.length > 1 && showSidebar && (
-          <aside className="w-full lg:w-64 shrink-0 min-h-0 flex flex-col bg-white border-b lg:border-b-0 lg:border-r border-slate-200">
-            {/* Header */}
-            <div className="p-3.5 border-b border-slate-100 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <div className="h-7 w-7 rounded-md bg-blue-50 text-blue-600 flex items-center justify-center">
-                  <Layers className="h-4 w-4" />
-                </div>
-                <div>
-                  <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wide">Sections</h4>
-                  <p className="text-[11px] text-slate-400 tabular-nums">{sections.length} parts · {total} questions</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowSidebar(false)}
-                className="h-7 w-7 rounded-md text-slate-400 hover:text-slate-600 hover:bg-slate-100 flex items-center justify-center transition-colors"
-                title="Collapse sections sidebar"
-              >
-                <PanelLeftClose className="h-4 w-4" />
-              </button>
-            </div>
-
-            {/* List of sections */}
-            <div className="flex-1 min-h-0 overflow-y-auto p-2.5 space-y-1.5 [scrollbar-width:thin]">
+      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          {sections.length > 1 && (
+            <nav ref={tabsRef} aria-label="Sections" className="flex shrink-0 overflow-x-auto border-b border-line bg-white [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {sections.map((s) => {
                 const active = s.name === section.name;
-                const ansCount = sectionAnswered(s);
-                const isComplete = ansCount === s.count && s.count > 0;
-                const sPct = s.count > 0 ? Math.round((ansCount / s.count) * 100) : 0;
+                const answered = doneIn(s);
+                const full = answered === s.count;
+                const Icon = sectionIcon(s.name);
                 return (
                   <button
                     key={s.name}
                     type="button"
+                    title={s.name}
+                    aria-current={active ? "true" : undefined}
                     onClick={() => go(s.start)}
-                    className={`w-full text-left p-2.5 rounded-lg border transition-all ${
-                      active
-                        ? "bg-blue-50/70 border-blue-200 text-blue-950 font-semibold shadow-xs ring-1 ring-blue-500/10 border-l-4 border-l-blue-600"
-                        : "bg-white border-slate-200/80 text-slate-700 hover:border-slate-300 hover:bg-slate-50/60"
+                    className={`relative h-16 min-w-[122px] flex-1 cursor-pointer border-r border-line px-[11px] text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand/40 ${
+                      active ? "bg-[#F3F5FF] text-brand-dark" : "text-ink hover:bg-surface"
                     }`}
                   >
-                    <div className="flex items-start justify-between gap-2 mb-1.5">
-                      <span className={`text-xs leading-snug line-clamp-2 ${active ? "text-blue-900 font-semibold" : "text-slate-800 font-medium"}`}>
-                        {s.name}
+                    <span className="flex items-center gap-2 text-[12.5px] font-semibold">
+                      <Icon className="h-[13px] w-[13px] shrink-0" strokeWidth={2} aria-hidden="true" />
+                      <span className="truncate">{tabName(s.name)}</span>
+                    </span>
+                    <span className="mt-1.5 flex items-center gap-[7px] text-[11.5px] text-muted">
+                      <span className="h-1 flex-1 overflow-hidden rounded bg-surface-track">
+                        <span className={`block h-full rounded transition-[width] duration-300 ${full ? "bg-[#0B7D62]" : "bg-brand"}`} style={{ width: `${(answered / s.count) * 100}%` }} />
                       </span>
-                      {isComplete ? (
-                        <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200 shrink-0">
-                          <CheckCircle2 className="h-3 w-3" /> Done
-                        </span>
-                      ) : (
-                        <span className={`text-[11px] tabular-nums px-1.5 py-0.5 rounded font-semibold shrink-0 ${active ? "bg-white text-blue-700 border border-blue-200" : "bg-slate-100 text-slate-500"}`}>
-                          {ansCount}/{s.count}
-                        </span>
-                      )}
-                    </div>
-                    {/* Mini progress bar */}
-                    <div className="w-full h-1 bg-slate-100 rounded-full overflow-hidden">
-                      <div
-                        className={`h-full transition-all duration-200 ${isComplete ? "bg-emerald-500" : active ? "bg-blue-600" : "bg-slate-300"}`}
-                        style={{ width: `${sPct}%` }}
-                      />
-                    </div>
+                      <span className={full ? "font-semibold text-emerald-800" : ""}>
+                        {answered}/{s.count}
+                      </span>
+                    </span>
+                    {active && <i className="absolute inset-x-0 bottom-0 h-[2.5px] bg-brand" />}
                   </button>
                 );
               })}
-            </div>
-          </aside>
-        )}
-
-        {/* Left: top-left section tabs, scrolling question sheet, pinned action bar */}
-        <div className="flex-1 min-w-0 min-h-0 flex flex-col bg-slate-50 lg:border-r border-slate-200">
-          {sections.length > 1 && (
-            <nav
-              className="shrink-0 bg-white border-b border-slate-200 px-4 sm:px-6 h-12 flex items-center justify-between gap-3"
-              aria-label="Sections"
-            >
-              <div className="flex items-center gap-2 min-w-0 flex-1">
-                {/* Toggle sidebar button */}
-                <button
-                  type="button"
-                  onClick={() => setShowSidebar((v) => !v)}
-                  className={`h-8 px-2.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition-colors shrink-0 ${
-                    showSidebar
-                      ? "bg-blue-50 border-blue-200 text-blue-700"
-                      : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900"
-                  }`}
-                  title={showSidebar ? "Hide sections sidebar" : "Show sections sidebar"}
-                >
-                  <PanelLeft className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">Sections</span>
-                </button>
-
-                {/* Scroll controls + tabs with subtle white & blue styling */}
-                <div className="relative flex items-center min-w-0 flex-1">
-                  <button
-                    type="button"
-                    onClick={() => scrollTabs("left")}
-                    className="h-7 w-6 rounded-l border border-r-0 border-slate-200 bg-white hover:bg-slate-50 text-slate-400 hover:text-slate-700 flex items-center justify-center shrink-0"
-                    aria-label="Scroll sections left"
-                  >
-                    <ChevronLeft className="h-3.5 w-3.5" />
-                  </button>
-
-                  <div
-                    ref={tabsRef}
-                    className="inline-flex items-center gap-1.5 p-1 bg-slate-100/80 rounded-none border-y border-slate-200 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden scroll-smooth flex-1"
-                  >
-                    {sections.map((s) => {
-                      const active = s.name === section.name;
-                      const ansCount = sectionAnswered(s);
-                      const isDone = ansCount === s.count && s.count > 0;
-                      return (
-                        <button
-                          key={s.name}
-                          type="button"
-                          onClick={() => go(s.start)}
-                          aria-current={active ? "true" : undefined}
-                          className={`h-7 px-3 rounded-md inline-flex items-center gap-2 text-xs whitespace-nowrap transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30 shrink-0 ${
-                            active
-                              ? "bg-white border border-blue-200 text-blue-700 font-bold shadow-xs"
-                              : "text-slate-600 hover:text-slate-900 hover:bg-white/60"
-                          }`}
-                        >
-                          <span className="truncate max-w-[150px]">{s.name}</span>
-                          <span
-                            className={`text-[11px] tabular-nums px-1.5 py-0.5 rounded font-semibold ${
-                              active
-                                ? "bg-blue-50 text-blue-700 border border-blue-200/80"
-                                : isDone
-                                  ? "bg-emerald-50 text-emerald-700"
-                                  : "bg-slate-200/70 text-slate-600"
-                            }`}
-                          >
-                            {ansCount}/{s.count}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => scrollTabs("right")}
-                    className="h-7 w-6 rounded-r border border-l-0 border-slate-200 bg-white hover:bg-slate-50 text-slate-400 hover:text-slate-700 flex items-center justify-center shrink-0"
-                    aria-label="Scroll sections right"
-                  >
-                    <ChevronRight className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </div>
-
-              {/* Overall Progress */}
-              <div className="hidden sm:flex items-center gap-2.5 shrink-0 pl-2">
-                <span className="text-xs text-slate-500 font-medium tabular-nums">
-                  {counts.answered} of {total} answered
-                </span>
-                <div className="w-24 h-1.5 rounded-full bg-slate-200 overflow-hidden" aria-hidden="true">
-                  <div
-                    className="h-full bg-blue-600 transition-[width] duration-200"
-                    style={{ width: `${progressPct}%` }}
-                  />
-                </div>
-                <span className="text-[11px] font-bold text-slate-600 tabular-nums">{progressPct}%</span>
-              </div>
             </nav>
           )}
 
-          {/* Question sheet — compact enough that normal MCQs fit cleanly with zero scroll */}
-          <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            <div className="min-h-full flex flex-col justify-center pb-8">
-              <div className={`${COLUMN} bg-white rounded-xl border border-slate-200 p-6 sm:p-8 space-y-5`}>
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5 text-xs tabular-nums">
-                    <span className="font-medium text-slate-500">
-                      Question {current._number} of {section.count}
-                    </span>
-                    {isMarked && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-50 border border-indigo-200 text-indigo-700 font-medium">
-                        <Bookmark className="h-3 w-3" strokeWidth={1.5} />
-                        Marked
-                      </span>
-                    )}
-                  </div>
-                  <span className="text-xs text-slate-500 tabular-nums">
-                    {marks} {marks === 1 ? "mark" : "marks"}
-                  </span>
+          <main className="min-h-0 flex-1 overflow-y-auto px-4 py-5 [scrollbar-width:thin]">
+            <div className="flex min-h-full flex-col justify-center">
+              <div key={current.question_id} className={`${COLUMN} animate-fade-in rounded-3xl border border-line bg-white p-5 sm:p-[29px]`}>
+                <div className="flex items-center justify-between gap-3 text-[13px] text-muted">
+                  <p className="min-w-0">
+                    <b className="mr-2 font-semibold text-brand-dark">{section.name}</b>
+                    Question {current._number} of {section.count}
+                  </p>
+                  <span className="shrink-0">{plural(Number(current.marks || 1), "mark")}</span>
                 </div>
-
-                <p className="text-lg font-medium text-slate-900 leading-7">
-                  {current.question}
-                </p>
-
-                <div className="space-y-2.5" role="radiogroup" aria-label="Answer options">
-                  {(current.options || []).map((opt, idx) => {
-                    const selected = answers?.[current.question_id] === idx;
+                <h2 className="mb-[19px] mt-3 whitespace-pre-wrap text-[18px] font-semibold leading-[1.35] tracking-[-0.01em] sm:text-[22px]">{current.question}</h2>
+                <div className="space-y-2.5" role="radiogroup" aria-label="Answers">
+                  {options.map((text, i) => {
+                    const selected = answers?.[current.question_id] === i;
                     return (
                       <button
-                        key={idx}
+                        key={i}
                         type="button"
                         role="radio"
                         aria-checked={selected}
-                        onClick={() => onSelect(current.question_id, idx)}
-                        className={`w-full text-left px-4 py-3 rounded-[10px] border text-[15px] leading-6 transition-colors duration-150 flex items-center gap-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/30 ${
-                          selected
-                            ? "border-indigo-600 bg-indigo-50/40 text-slate-900"
-                            : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50/80"
+                        onClick={() => onSelect(current.question_id, i)}
+                        className={`flex min-h-[54px] w-full cursor-pointer items-center gap-[14px] rounded-control border-[1.7px] px-3 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-brand/25 ${
+                          selected ? "border-brand bg-[#F3F5FF]" : "border-line bg-white hover:border-brand-line hover:bg-surface"
                         }`}
                       >
-                        <span
-                          className={`w-6 h-6 rounded-md border text-xs font-medium flex items-center justify-center shrink-0 transition-colors duration-150 ${
-                            selected
-                              ? "border-indigo-600 bg-indigo-600 text-white"
-                              : "border-slate-200 bg-slate-50 text-slate-500"
-                          }`}
-                        >
-                          {String.fromCharCode(65 + idx)}
+                        <span className={`grid h-[34px] w-[34px] shrink-0 place-items-center rounded-lg text-[14px] font-bold ${selected ? "bg-brand text-white" : "bg-surface-track text-ink"}`}>
+                          {String.fromCharCode(65 + i)}
                         </span>
-                        <span>{opt}</span>
+                        <span className={`min-w-0 break-words leading-normal ${isCode(text) ? "font-mono text-[14px]" : "text-[14.5px]"}`}>{text}</span>
                       </button>
                     );
                   })}
                 </div>
               </div>
-
-              <p className={`${COLUMN} mt-3 hidden lg:flex items-center justify-center gap-4 text-xs text-slate-500`}>
-                <span className="inline-flex items-center gap-1.5">
-                  <kbd className={KEYCAP}>A</kbd>
-                  <span className="text-slate-400">to</span>
-                  <kbd className={KEYCAP}>{String.fromCharCode(64 + Math.max(2, (current.options || []).length))}</kbd>
-                  choose
+              <p className={`${COLUMN} mt-4 hidden items-center justify-center gap-5 text-[12.5px] text-muted lg:flex`}>
+                <span className="flex items-center gap-[7px]">
+                  <kbd className={KEYCAP}>A</kbd> to <kbd className={KEYCAP}>{String.fromCharCode(64 + Math.max(2, options.length))}</kbd> choose an answer
                 </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <kbd className={KEYCAP}>←</kbd>
-                  <kbd className={KEYCAP}>→</kbd>
+                <span className="flex items-center gap-[7px]">
+                  <kbd className={KEYCAP} aria-label="Left arrow">
+                    <ChevronLeft className="h-3 w-3" strokeWidth={2.4} />
+                  </kbd>
+                  <kbd className={KEYCAP} aria-label="Right arrow">
+                    <ChevronRight className="h-3 w-3" strokeWidth={2.4} />
+                  </kbd>
                   change question
                 </span>
               </p>
             </div>
-          </div>
+          </main>
 
-          {/* Pinned bottom action bar — aligned across all question heights */}
-          <div className="shrink-0 bg-white border-t border-slate-200 px-6 py-3">
-            <div className={`${COLUMN} flex flex-wrap items-center justify-between gap-3`}>
-              <div className="flex flex-wrap items-center gap-1">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-9 px-3 rounded-lg text-[13px] font-medium shadow-none"
-                  onClick={isMarked ? toggleMark : handleMarkAndNext}
-                  title={isMarked ? "Remove the review mark" : "Mark this question and move to the next"}
-                >
-                  <Bookmark className="h-4 w-4" strokeWidth={1.5} />
-                  {isMarked ? "Remove mark" : "Mark for review & next"}
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-9 px-3 rounded-lg text-[13px] font-medium shadow-none"
-                  disabled={!isAnswered(current)}
-                  onClick={() => onClear(current.question_id)}
-                >
-                  <Eraser className="h-4 w-4" strokeWidth={1.5} />
-                  Clear response
-                </Button>
-              </div>
-
-              <div className="flex items-center gap-2.5">
+          <div className="shrink-0 border-t border-line bg-white px-4 py-3">
+            <div className={`${COLUMN} flex flex-wrap items-center justify-between gap-2`}>
+              <div className="flex flex-wrap items-center gap-2">
                 <Button
                   variant="outline"
-                  size="md"
-                  className="h-9 px-4 rounded-lg shadow-none"
-                  disabled={index <= 0}
-                  onClick={() => go(index - 1)}
+                  className="!min-h-10 !border-brand-line !bg-brand-soft !text-[13.5px] !text-brand-dark hover:!bg-[#DFE3FD]"
+                  title={isMarked ? undefined : "Mark it to come back later, and go to the next question"}
+                  onClick={mark}
                 >
-                  <ChevronLeft className="h-4 w-4" strokeWidth={1.5} />
+                  <Bookmark className="h-[14px] w-[14px]" fill={isMarked ? "currentColor" : "none"} strokeWidth={2} aria-hidden="true" />
+                  {isMarked ? "Remove mark" : "Mark and next"}
+                </Button>
+                <Button variant="ghost" className="!min-h-10 !text-[13.5px]" disabled={!isAnswered(current)} onClick={() => onClear(current.question_id)}>
+                  <Eraser className="h-[14px] w-[14px]" strokeWidth={2} aria-hidden="true" />
+                  Clear answer
+                </Button>
+              </div>
+              <div className="flex flex-1 justify-end gap-2">
+                <Button variant="outline" className="!min-h-10 !text-[13.5px]" disabled={index === 0} onClick={() => go(index - 1)}>
+                  <ChevronLeft className="h-[14px] w-[14px]" strokeWidth={2} aria-hidden="true" />
                   Previous
                 </Button>
-                <Button
-                  variant="primary"
-                  size="md"
-                  className="h-9 px-5 rounded-lg min-w-[140px] shadow-none"
-                  disabled={submitting}
-                  onClick={handleSaveAndNext}
-                >
-                  {isLast ? "Save & review" : "Save & next"}
-                  {!isLast && <ChevronRight className="h-4 w-4" strokeWidth={1.5} />}
+                <Button className="!min-h-10 !px-[19px] !text-[14px]" disabled={submitting} onClick={saveAndNext}>
+                  {isLast ? "Save and submit" : "Save and next"}
+                  {!isLast && <ChevronRight className="h-[14px] w-[14px]" strokeWidth={2} aria-hidden="true" />}
                 </Button>
               </div>
             </div>
           </div>
         </div>
 
-        {/* Right: invigilator rail — camera, status legend, palette, submit */}
-        <aside className="lg:w-80 shrink-0 min-h-0 flex flex-col bg-white">
-          <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {rail}
-
-            <ul className="grid grid-cols-2 gap-x-4 gap-y-2">
-              {LEGEND.map((l) => (
-                <li key={l.key} className="flex items-center gap-2 text-[13px] text-slate-600">
-                  <span className={`h-2 w-2 rounded-full shrink-0 ${l.dot}`} aria-hidden="true" />
-                  <span className="whitespace-nowrap">{l.label}</span>
-                  <span className="tabular-nums font-medium text-slate-900">{counts[l.key]}</span>
+        <aside className="flex min-h-0 shrink-0 flex-col border-t border-line bg-white lg:w-[305px] lg:border-l lg:border-t-0">
+          <div ref={paletteRef} className="min-h-0 flex-1 space-y-2 overflow-y-auto px-[19px] py-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {rail && <div className="border-b border-line pb-[11px]">{rail}</div>}
+            <ul className="grid grid-cols-2 gap-x-5 gap-y-2.5 border-b border-line pb-[11px]">
+              {LEGEND.map(({ key, label, icon: Icon }) => (
+                <li key={key} className="flex items-center gap-[7px] text-[12.5px] text-muted">
+                  <span className={`grid h-[19px] w-[19px] shrink-0 place-items-center rounded-md border-[1.7px] ${CELL[key]}`}>
+                    {Icon && <Icon className="h-[10px] w-[10px]" strokeWidth={3} aria-hidden="true" />}
+                  </span>
+                  <span className="whitespace-nowrap">{label}</span>
+                  <b className="ml-auto text-[13.5px] text-ink">{counts[key]}</b>
                 </li>
               ))}
             </ul>
-
-            <div className="space-y-4 pt-4 border-t border-slate-200">
-              {sections.map((s) => (
-                <div key={s.name} className="space-y-2.5">
-                  <div className="flex items-center justify-between text-xs">
-                    <span
-                      className={`truncate ${
-                        s.name === section.name ? "font-medium text-slate-900" : "text-slate-600"
-                      }`}
-                    >
-                      {s.name}
-                    </span>
-                    <span className="text-slate-500 tabular-nums">
-                      {sectionAnswered(s)}/{s.count}
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-5 gap-2">
-                    {ordered.slice(s.start, s.start + s.count).map((q, i) => {
-                      const globalIdx = s.start + i;
-                      const isCurrent = globalIdx === index;
-                      return (
-                        <button
-                          key={q.question_id}
-                          type="button"
-                          onClick={() => go(globalIdx)}
-                          aria-label={`${s.name} question ${q._number}`}
-                          aria-current={isCurrent ? "true" : undefined}
-                          className={`h-9 rounded-lg text-[13px] font-medium tabular-nums border transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/30 ${
-                            TONE[stateOf(q)]
-                          } ${isCurrent ? "!border-indigo-600 ring-1 ring-indigo-600 font-semibold" : ""}`}
-                        >
-                          {q._number}
-                        </button>
-                      );
-                    })}
-                  </div>
+            {sections.map((s) => (
+              <section key={s.name}>
+                <h3 className={`mb-1 flex justify-between gap-2 text-[12px] ${s.name === section.name ? "font-bold text-ink" : "text-ink-soft"}`}>
+                  <span className="truncate" title={s.name}>
+                    {s.name}
+                  </span>
+                  <span className="shrink-0">
+                    {doneIn(s)}/{s.count}
+                  </span>
+                </h3>
+                <div className="grid grid-cols-8 gap-[5px]">
+                  {questionsOf(s).map((q, i) => {
+                    const state = stateOf(q);
+                    const open = s.start + i === index;
+                    return (
+                      <button
+                        key={q.question_id}
+                        type="button"
+                        aria-label={`${s.name}, question ${q._number}, ${LEGEND.find((l) => l.key === state).label.toLowerCase()}`}
+                        aria-current={open ? "true" : undefined}
+                        onClick={() => go(s.start + i)}
+                        className={`relative h-[29px] cursor-pointer rounded-lg border-[1.7px] text-[12.5px] font-semibold transition-colors ${CELL[state]} ${
+                          open ? "shadow-[0_0_0_2.5px_#8F9AF5]" : ""
+                        }`}
+                      >
+                        {q._number}
+                        {state === "marked" && isAnswered(q) && (
+                          <i title="Answered" className="absolute -right-[4px] -top-[4px] h-[9px] w-[9px] rounded-full border-[1.5px] border-white bg-[#12A07F]" />
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
-              ))}
-            </div>
+              </section>
+            ))}
           </div>
-
-          <div className="shrink-0 border-t border-slate-200 bg-white px-4 py-3 space-y-2">
-            <Button
-              variant="outline"
-              className="w-full h-10 rounded-lg border-slate-300 bg-white text-slate-900 hover:bg-slate-50 font-medium shadow-none"
-              disabled={submitting}
-              onClick={onSubmit}
-            >
-              {submitLabel}
+          <div className="shrink-0 px-[19px] pb-4 pt-2">
+            <Button variant="success" className="!min-h-10 w-full !text-[14px]" disabled={submitting} onClick={onSubmit}>
+              <Send className="h-[14px] w-[14px]" strokeWidth={2} aria-hidden="true" />
+              Submit test
             </Button>
           </div>
         </aside>

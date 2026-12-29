@@ -1,4 +1,5 @@
 import axios from "axios";
+import { createSession } from "./session";
 
 // Ensure HTTPS for production (non-local) URLs to prevent Mixed Content errors
 const LOCAL_HOST_RE = /^(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\]|.*\.local)(:\d+)?$/i;
@@ -21,10 +22,18 @@ const api = axios.create({
   withCredentials: true,
 });
 
+// Pure HttpOnly cookie refresh: browser sends refresh_token cookie and receives fresh access_token cookie
+const session = createSession({
+  requestRenewal: () =>
+    axios.post(`${apiBaseUrl}/auth/refresh`, {}, { withCredentials: true }),
+  storage: () => window.localStorage,
+});
+
 // Request interceptor
 api.interceptors.request.use(
-  (config) => {
+  async (config) => {
     if (typeof window !== "undefined") {
+      await session.renewIfDue(config.url);
       if (window.location.pathname.startsWith('/pm')) {
         if (config.headers?.set) {
           config.headers.set("X-Role-View", "pm");
@@ -40,22 +49,9 @@ api.interceptors.request.use(
   },
 );
 
-let isRefreshing = false;
-let failedQueue = [];
-
-const processQueue = (error) => {
-  failedQueue.forEach((prom) => {
-    if (error) {
-      prom.reject(error);
-    } else {
-      prom.resolve();
-    }
-  });
-  failedQueue = [];
-};
-
 api.interceptors.response.use(
   (response) => {
+    if (response?.config?.url?.includes("/auth/login")) session.markRenewed();
     const contentType = response?.headers?.["content-type"] || "";
     const rt = response?.config?.responseType;
     if (
@@ -85,44 +81,22 @@ api.interceptors.response.use(
     }
 
     if (error.response && error.response.status === 401 && !originalRequest._retry) {
-      if (isRefreshing) {
-        return new Promise((resolve, reject) => {
-          failedQueue.push({ resolve, reject });
-        })
-          .then(() => {
-            originalRequest._retry = true;
-            return api(originalRequest);
-          })
-          .catch((err) => Promise.reject(err));
-      }
-
       originalRequest._retry = true;
-      isRefreshing = true;
-
       try {
-        // Pure HttpOnly cookie refresh: browser sends refresh_token cookie and receives fresh access_token cookie
-        await axios.post(
-          `${apiBaseUrl}/auth/refresh`,
-          {},
-          { withCredentials: true }
-        );
-
-        processQueue(null);
-        return api(originalRequest);
+        await session.renew();
       } catch (err) {
-        processQueue(err);
-        if (typeof window !== "undefined") {
+        // Requests that waited for the same renewal get the same error: sign out only once
+        if (typeof window !== "undefined" && !err.signedOut) {
+          err.signedOut = true;
           localStorage.removeItem("role");
           localStorage.removeItem("user");
 
           // Force logout by dispatching an event that the root component can listen to
           window.dispatchEvent(new Event("auth:unauthorized"));
         }
-
         return Promise.reject(err);
-      } finally {
-        isRefreshing = false;
       }
+      return api(originalRequest);
     }
     return Promise.reject(error);
   },
@@ -926,6 +900,9 @@ export const checkinApi = {
     const config = options instanceof AbortSignal ? { signal: options } : options;
     return api.get("/checkins/today", config).then((res) => res.data);
   },
+  // The signed-in person's own check-in dates in one month ("YYYY-MM").
+  getMyMonth: (month_year) =>
+    api.get("/checkins/my-month", { params: { month_year } }).then((res) => res.data),
   submit: (data) => api.post("/checkins", data).then((res) => res.data),
   checkOut: (data) => api.post("/checkins/checkout", data).then((res) => res.data),
   // getTeamToday: (params) => api.get("/checkins/team-today", { params }).then((res) => res.data),

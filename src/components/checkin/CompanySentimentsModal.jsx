@@ -362,7 +362,7 @@ const CompanySentimentsModal = ({ isOpen, onClose }) => {
       <Modal.Body className="space-y-5 bg-slate-50/40">
         {/* Navigation Tabs */}
         <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-          <div className="flex items-center gap-1.5 bg-slate-200/60 p-1 rounded-xl">
+          <div className="seg flex items-center gap-1.5 bg-slate-200/60">
             <button
               type="button"
               onClick={() => setActiveTab("daily")}

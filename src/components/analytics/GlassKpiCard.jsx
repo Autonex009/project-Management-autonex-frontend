@@ -56,7 +56,7 @@ const GlassKpiCard = ({
   return (
     <div
       onClick={onClick}
-      className={`group relative bg-white border ${theme.border} rounded-2xl p-3.5 shadow-[0_1px_4px_rgba(28,25,23,0.06)] flex flex-col justify-between hover:-translate-y-0.5 hover:shadow-md transition-all duration-300 ${
+      className={`group relative bg-white border ${theme.border} rounded-2xl p-3.5 flex flex-col justify-between ${
         onClick ? "cursor-pointer hover:ring-2 hover:ring-sky-500/40 active:scale-[0.99]" : ""
       }`}
     >

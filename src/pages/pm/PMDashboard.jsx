@@ -27,7 +27,7 @@ const PMDashboard = () => {
           )}
         </div>
 
-        <div className="flex gap-2 bg-slate-100/80 p-1 rounded-xl border border-slate-200 shadow-sm">
+        <div className="seg flex gap-2 bg-slate-100/80">
           <button
             onClick={() => setPmTab("project")}
             className={`text-[12px] font-bold px-4 py-1.5 rounded-lg transition-all ${

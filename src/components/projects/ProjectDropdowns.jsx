@@ -27,7 +27,7 @@ const SkillMultiSelect = ({ options, value, onChange }) => {
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none bg-white flex items-center justify-between min-h-[42px]"
+        className="w-full px-4 py-2 border border-gray-300 rounded-control focus:ring-2 focus:ring-brand focus:border-brand outline-none bg-white flex items-center justify-between min-h-[42px]"
       >
         <div className="flex flex-wrap gap-1 flex-1 text-left">
           {value.length > 0 ? (
@@ -59,7 +59,7 @@ const SkillMultiSelect = ({ options, value, onChange }) => {
               type="radio"
               checked={value.length === 0}
               onChange={() => toggleSkill("Any Skill")}
-              className="w-4 h-4 text-blue-600 border-gray-300 focus:ring-blue-500"
+              className="w-4 h-4 text-blue-600 border-gray-300 focus:ring-brand"
             />
             <span className="text-gray-700 font-medium">Any Skill</span>
           </label>
@@ -73,7 +73,7 @@ const SkillMultiSelect = ({ options, value, onChange }) => {
                   type="checkbox"
                   checked={value.includes(skill)}
                   onChange={() => toggleSkill(skill)}
-                  className="w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500"
+                  className="w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-brand"
                 />
                 <span className="text-gray-700">{skill}</span>
               </label>
@@ -143,7 +143,7 @@ const EmployeeMultiSelect = ({
 
       <div
         onClick={() => setIsOpen(!isOpen)}
-        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none bg-white cursor-pointer flex items-center justify-between min-h-[42px]"
+        className="w-full px-4 py-2 border border-gray-300 rounded-control focus:ring-2 focus:ring-brand focus:border-brand outline-none bg-white cursor-pointer flex items-center justify-between min-h-[42px]"
       >
         <div className="flex flex-wrap gap-1 flex-1">
           {selectedEmployees.length > 0 ? (
@@ -191,7 +191,7 @@ const EmployeeMultiSelect = ({
                       type="checkbox"
                       checked={selectedEmployeeIds.includes(emp.id)}
                       onChange={() => toggleEmployee(emp.id)}
-                      className="w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500 mt-0.5"
+                      className="w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-brand mt-0.5"
                     />
                     <div className="ml-3 flex-1">
                       <div className="text-sm font-medium text-gray-900">
@@ -232,7 +232,7 @@ const EmployeeMultiSelect = ({
                       type="checkbox"
                       checked={selectedEmployeeIds.includes(emp.id)}
                       onChange={() => toggleEmployee(emp.id)}
-                      className="w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500 mt-0.5"
+                      className="w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-brand mt-0.5"
                     />
                     <div className="ml-3 flex-1">
                       <div className="text-sm font-medium text-gray-900">

@@ -212,7 +212,7 @@ const EvalReviewCard = ({ evaluation, personName, reviewerId }) => {
                   value={r.feedback}
                   onChange={(e) => setRow(r.name, { feedback: e.target.value })}
                   placeholder="Feedback (required)…"
-                  className="mt-1.5 w-full resize-none rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-sm text-slate-800 placeholder:text-slate-300 focus:border-rose-400 focus:outline-none focus:ring-2 focus:ring-rose-100"
+                  className="mt-1.5 w-full resize-none rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-rose-400 focus:outline-none focus:ring-2 focus:ring-rose-100"
                 />
               )}
             </div>
@@ -252,7 +252,7 @@ const EvalReviewCard = ({ evaluation, personName, reviewerId }) => {
                 value={bonusNote}
                 onChange={(e) => setBonusNote(e.target.value)}
                 placeholder="Reason for the bonus (optional)…"
-                className="mt-2 w-full resize-none rounded-lg border border-amber-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder:text-slate-300 focus:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-100"
+                className="mt-2 w-full resize-none rounded-lg border border-amber-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder:text-slate-400 focus:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-100"
               />
             )}
           </div>
@@ -276,7 +276,7 @@ const EvalReviewCard = ({ evaluation, personName, reviewerId }) => {
               <button
                 onClick={submitReview}
                 disabled={reviewMutation.isPending}
-                className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+                className="rounded-xl bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-dark disabled:opacity-50"
               >
                 {reviewMutation.isPending ? "Saving…" : "Submit Review"}
               </button>

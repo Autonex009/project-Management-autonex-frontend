@@ -347,7 +347,7 @@ const ProjectAnalyticsPage = () => {
           <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-stone-200">
             <AnalyticsTabNav tabs={PROJECT_TABS} activeTab={activePanel} onChange={setActivePanel} />
 
-            <div className="inline-flex items-center gap-0.5 p-0.5 bg-stone-100/90 rounded-xl border border-stone-200 select-none shrink-0">
+            <div className="seg inline-flex items-center gap-0.5 bg-stone-100/90 select-none shrink-0">
               {RANGES.map((r) => (
                 <button
                   key={r.key}
@@ -383,21 +383,13 @@ const ProjectAnalyticsPage = () => {
           )}
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-            <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-[0_1px_4px_rgba(28,25,23,0.06)] flex flex-col justify-between">
-              <div className="mb-3">
-                <h3 className="text-sm font-bold text-stone-900">Daily Platform Execution Trend</h3>
-                <p className="text-xs text-stone-400 font-medium">Autonex team active editor time across the project</p>
-              </div>
-              <DailyPlatformHoursChart
-                isGlobal={false}
-                data={data?.daily}
-                height={250}
-                color="#2563eb"
-                selectedProject={{ name: data?.name }}
-              />
-            </div>
+            <DailyPlatformHoursChart
+              isGlobal={false}
+              data={data?.daily}
+              selectedProject={{ name: data?.name }}
+            />
 
-            <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-[0_1px_4px_rgba(28,25,23,0.06)] flex flex-col justify-between">
+            <div className="rounded-2xl border border-stone-200 bg-white p-4 flex flex-col justify-between">
               <div className="mb-3">
                 <h3 className="text-sm font-bold text-stone-900">Daily Allocation Target vs. Logged Execution</h3>
                 <p className="text-xs text-stone-400 font-medium">Comparing daily scheduled baseline hours against actual Encord logged hours</p>
@@ -412,13 +404,13 @@ const ProjectAnalyticsPage = () => {
       {activePanel === "throughput" && (
         <div className="space-y-3">
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
-            <div className="lg:col-span-1 rounded-2xl border border-stone-200 bg-white p-4 shadow-[0_1px_4px_rgba(28,25,23,0.06)]">
+            <div className="lg:col-span-1 rounded-2xl border border-stone-200 bg-white p-4">
               <h3 className="text-sm font-bold text-stone-900 mb-1">Workflow Stage Split</h3>
               <p className="text-xs text-stone-400 font-medium mb-3">Annotation vs Review split</p>
               <StageDistributionChart data={stageData} height={220} />
             </div>
 
-            <div className="lg:col-span-2 rounded-2xl border border-stone-200 bg-white p-4 shadow-[0_1px_4px_rgba(28,25,23,0.06)]">
+            <div className="lg:col-span-2 rounded-2xl border border-stone-200 bg-white p-4">
               <div className="mb-3">
                 <h3 className="text-sm font-bold text-stone-900">Annotator Activity Heatmap Matrix</h3>
                 <p className="text-xs text-stone-400 font-medium">Daily editor hours intensity grid across team members</p>
@@ -437,7 +429,7 @@ const ProjectAnalyticsPage = () => {
             <ProjectTeamRosterTable roster={teamRosterData} isLoading={isLoading} />
           </div>
 
-          <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-[0_1px_4px_rgba(28,25,23,0.06)] space-y-2">
+          <div className="rounded-2xl border border-stone-200 bg-white p-4 space-y-2">
             <h3 className="text-sm font-bold text-stone-900">PM Project Delivery Notes & Sentiment</h3>
             <div className="flex items-start gap-2.5 pt-1">
               <MessageSquare className="w-4 h-4 text-stone-400 mt-0.5 shrink-0" />
