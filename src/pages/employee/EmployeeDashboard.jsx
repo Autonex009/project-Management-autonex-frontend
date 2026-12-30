@@ -21,6 +21,8 @@ import {
 } from "../../services/api";
 import HeroCard from "../../components/employee/HeroCard";
 import LeaveDetailsModal from "../../components/employee/LeaveDetailsModal";
+import EmployeeFormModal from "../../components/employee/EmployeeFormModal";
+import useUpdateEmployee from "../../hooks/useUpdateEmployee";
 import MonthCard from "../../components/employee/MonthCard";
 import { resolveCheckinDays } from "../../components/employee/monthCheckins";
 import { AttentionCard, HoursCard, LeaveLeftCard, RatingCard } from "../../components/employee/StatusCards";
@@ -595,7 +597,7 @@ const EmployeeDashboard = () => {
   });
 
   const { data: skillsList = [], isLoading: skillsLoading } = useQuery({
-    queryKey: ["skills-list"],
+    queryKey: ["skills"],
     queryFn: () => skillsApi.getAll(),
     enabled: canLoadDashboard,
   });
@@ -775,6 +777,17 @@ const EmployeeDashboard = () => {
     setEmailError("");
     setIsEditing(true);
   };
+
+  // Admin and HR edit everything about a person, in the same window as on the Employees page.
+  const editsAll = isAdminOrHr && Boolean(params.id);
+  // The list row has the managers, projects and leave that the profile request leaves out.
+  const { data: listMatches, isError: listFailed } = useQuery({
+    queryKey: ["employees-paginated", "one", employeeId],
+    queryFn: () => employeeApi.getPaginated({ search: employee.email, include_archived: true, limit: 10 }),
+    enabled: editsAll && Boolean(employee?.email),
+  });
+  const listRow = listMatches?.items.find((row) => String(row.id) === String(employeeId));
+  const updateMutation = useUpdateEmployee(() => setIsEditing(false));
 
   const cancelEdit = () => {
     setIsEditing(false);
@@ -2397,7 +2410,16 @@ const EmployeeDashboard = () => {
       )}
 
       {/* ════════════ EDIT PROFILE MODAL ════════════ */}
-      {isEditing && (
+      {isEditing && editsAll && employee && (listMatches || listFailed) && (
+        <EmployeeFormModal
+          employee={listRow || { ...employee, assigned_projects: activeProjects.map((p) => p.name) }}
+          skills={skillsList}
+          saving={updateMutation.isPending}
+          onClose={cancelEdit}
+          onSave={({ data, photo }) => updateMutation.mutate({ id: employee.id, data, photo })}
+        />
+      )}
+      {isEditing && !editsAll && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[rgba(13,18,48,.55)]">
           <div className="bg-white border border-stone-200 rounded-t-2xl sm:rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
             <div className="px-4 py-3 border-b border-stone-100 flex items-center justify-between">
