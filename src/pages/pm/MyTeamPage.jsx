@@ -29,6 +29,7 @@ import Table from "../../components/ui/Table";
 import UserAvatar from "../../components/ui/UserAvatar";
 import SlackIcon from "../../components/icons/SlackIcon";
 import Button from "../../components/ui/Button";
+import useShowEmployee from "../../hooks/useShowEmployee";
 import { getPmEmployeeId, getPmSubProjects } from "../../utils/pmScope";
 import { formatDisplayName } from "../../utils/displayName";
 import { todayLocalISO, getOnLeaveTodayIds } from "../../utils/workforce";
@@ -786,6 +787,13 @@ const MyTeamPage = () => {
     return filteredTeamMembers.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
   }, [filteredTeamMembers, currentPage]);
 
+  const showRow = useShowEmployee({
+    ready: !isLoading,
+    rows: paginatedTeamMembers,
+    findPage: (id) => Math.ceil((filteredTeamMembers.findIndex((m) => m.id === id) + 1) / PAGE_SIZE),
+    setPage: setCurrentPage,
+  });
+
   const hasActiveFilters =
     searchQuery.trim() !== "" ||
     projectFilter !== "all" ||
@@ -1490,6 +1498,7 @@ const MyTeamPage = () => {
             : []),
         ]}
         data={paginatedTeamMembers}
+        rowClassName={showRow}
         currentPage={currentPage}
         pageSize={PAGE_SIZE}
         totalItems={filteredTeamMembers.length}
