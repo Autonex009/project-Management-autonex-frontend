@@ -116,8 +116,8 @@ export const PeopleGrid = ({ columns, count, add, children }) => (
 
 const MENU_ROW = "flex w-full items-center gap-2 rounded-option px-[9px] py-[6px] text-left text-[12.8px] text-ink hover:bg-surface-head";
 
-/** Dashed "Add ..." button with a list to search. options: [{ value, label, src }] */
-export function AddPicker({ label, options, onAdd, allowCreate, faces, fill }) {
+/** Dashed "Add ..." button with a list to search. options: [{ value, label, src }]. `onDelete` adds a bin to every option. */
+export function AddPicker({ label, options, onAdd, onDelete, allowCreate, faces, fill }) {
   const [open, setOpen] = useState(false);
   const [up, setUp] = useState(false);
   const [fromRight, setFromRight] = useState(false);
@@ -186,11 +186,22 @@ export function AddPicker({ label, options, onAdd, allowCreate, faces, fill }) {
           />
           <ul className="max-h-[158px] overflow-y-auto">
             {found.map((o) => (
-              <li key={o.value}>
+              <li key={o.value} className={onDelete ? "group/option flex items-center" : ""}>
                 <button type="button" onClick={() => add(o.value)} className={MENU_ROW}>
                   {faces && <UserAvatar src={o.src} name={o.label} size="h-6 w-6 text-[9.6px]" rounded="rounded-[7px]" imgClassName="ring-0" fallbackClassName="bg-[#E1E4FB] text-brand-dark font-bold ring-0" />}
                   <span className="min-w-0 truncate">{o.label}</span>
                 </button>
+                {onDelete && (
+                  <button
+                    type="button"
+                    aria-label={`Delete ${o.label} for everyone`}
+                    title="Delete for everyone"
+                    onClick={() => onDelete(o.value)}
+                    className="grid h-[27px] w-[27px] shrink-0 place-items-center rounded-option text-muted opacity-0 hover:bg-[#FCE8EB] hover:text-[#A3142D] focus-visible:opacity-100 group-hover/option:opacity-100"
+                  >
+                    <Glyph name="trash" size={12.8} />
+                  </button>
+                )}
               </li>
             ))}
             {canCreate && (

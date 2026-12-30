@@ -233,6 +233,7 @@ export const employeeApi = {
   getAll: (params) => api.get("/employees", { params }).then((res) => res.data),
   getSlim: (params) => api.get("/employees/slim", { params }).then((res) => res.data),
   getPaginated: (params) => api.get("/employees/paginated", { params }).then((res) => res.data),
+  getListPage: (id, limit) => api.get(`/employees/${id}/list-page`, { params: { limit } }).then((res) => res.data.page),
   exportExcel: (params) => api.get("/employees/export", { params, responseType: "blob" }).then((res) => res.data),
   getTeamKpi: () => api.get("/employees/team-kpi").then((res) => res.data),
   getTeamData: () => api.get("/employees/team-data").then((res) => res.data),
@@ -283,6 +284,19 @@ export const employeeApi = {
   getInactive: () =>
     api.get("/employees/status/inactive").then((res) => res.data),
   getIdle: () => api.get("/employees/status/idle").then((res) => res.data),
+};
+
+export const internshipApi = {
+  list: (params) => api.get("/internships", { params }).then((res) => res.data),
+  summary: () => api.get("/internships/summary").then((res) => res.data),
+  exportExcel: (params) =>
+    api.get("/internships/export", { params, responseType: "blob" }).then((res) => res.data),
+  getReminders: () => api.get("/internships/reminders").then((res) => res.data),
+  saveReminders: (data) => api.put("/internships/reminders", data).then((res) => res.data),
+  decide: (employeeId, data) =>
+    api.put(`/internships/${employeeId}/decision`, data).then((res) => res.data),
+  clearDecision: (employeeId) =>
+    api.delete(`/internships/${employeeId}/decision`).then((res) => res.data),
 };
 
 export const employeeDocumentApi = {
