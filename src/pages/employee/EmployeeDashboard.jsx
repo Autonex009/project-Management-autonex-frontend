@@ -1498,7 +1498,6 @@ const EmployeeDashboard = () => {
   const isCheckedInToday = Boolean(todayCheckin);
   const todayWorkMode = (todayCheckin?.work_mode || todayCheckin?.location || "").toLowerCase();
   const isTodayWfh = todayWorkMode === "wfh" || todayWorkMode === "work_from_home" || todayWorkMode === "remote";
-  const todayShortLabel = useMemo(() => format(new Date(), "EEE d MMM"), []);
 
   const handleSaveEncordId = async (encordId) => {
     try {
@@ -1809,8 +1808,8 @@ const EmployeeDashboard = () => {
   const checkinStatus = !isSelf
     ? null
     : isCheckedInToday
-      ? { done: true, title: "Checked in today", detail: `${todayShortLabel}, ${workPlace}` }
-      : { done: false, title: "Not checked in yet", detail: `${todayShortLabel}, click to check in`, onClick: openCheckinModal };
+      ? { done: true, label: `Checked in, ${workPlace}` }
+      : { done: false, label: "Not checked in yet", onClick: openCheckinModal };
   const todayText = !isSelf ? null : isCheckedInToday ? workPlace : "not checked in";
 
   const rankText = (rank) => (!isSelf ? "Not shown" : rank ? `#${rank}` : "No rank yet");
@@ -1882,13 +1881,12 @@ const EmployeeDashboard = () => {
 
       <HeroCard
         profile={{ ...profile, tenure: profile.tenure.replace(/ (Month|Year)/g, (word) => word.toLowerCase()) }}
-        title={isSelf ? `Welcome back, ${firstName}` : profile.name}
+        greeting={isSelf ? "Welcome back," : undefined}
+        name={isSelf ? firstName : profile.name}
         showPhoto={!isSelf}
         onMoreSkills={isSelf ? () => navigate(`${portal}/profile`) : undefined}
         status={checkinStatus}
-        onRequestLeave={isSelf ? goToLeaves : undefined}
-        profileLabel={isSelf ? "My profile" : "Edit profile"}
-        onProfile={() => (isSelf ? navigate(`${portal}/profile`) : enterEditMode())}
+        onEdit={isSelf ? undefined : enterEditMode}
         encord={{ canAdd: isSelf, saving: saveMutation.isPending, onSave: handleSaveEncordId }}
       />
 

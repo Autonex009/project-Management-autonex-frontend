@@ -316,3 +316,7 @@
 @media (prefers-reduced-motion: reduce) {
   .badge-swing { animation: none; }
 }
+
+/* Welcome banner: the person waves. */
+.hero-wave { transform-origin: 174px 78px; animation: hero-wave 0.7s ease-in-out infinite alternate; }
+@keyframes hero-wave { from { transform: rotate(-9deg); } to { transform: rotate(13deg); } }
