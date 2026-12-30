@@ -53,6 +53,10 @@ const TYPE_CONFIG = {
     icon: CheckCircle2,
     bg: "bg-emerald-50 text-emerald-700 border border-emerald-200",
   },
+  internship_ending: {
+    icon: Clock,
+    bg: "bg-amber-50 text-amber-700 border border-amber-200",
+  },
   referral: {
     icon: UserPlus,
     bg: "bg-blue-50 text-blue-700 border border-blue-200",
@@ -112,6 +116,11 @@ const getNotificationRoute = (notification, userRole) => {
     if (userRole === "employee") {
       return "/employee/profile";
     }
+  }
+
+  if (type === "internship_ending") {
+    const portal = { admin: "admin", hr: "hr", pm: "pm", team_lead: "pm" }[userRole];
+    if (portal) return `/${portal}/internships`;
   }
 
   if (type === "referral") {
