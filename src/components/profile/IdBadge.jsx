@@ -1,6 +1,7 @@
 /* eslint-disable react/prop-types */
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import Logo, { Wordmark } from "../ui/Logo";
 import UserAvatar from "../ui/UserAvatar";
 import { Glyph, SOFT } from "../employee/dashParts";
 
@@ -126,11 +127,8 @@ function Cover({ colour, id }) {
       <i aria-hidden="true" className="relative mx-auto mb-[6px] block h-[12.8px] w-[62.4px] rounded-full bg-[#DDE0EA] shadow-[inset_0_3px_4px_rgba(8,12,50,.45)]" />
       <div className="relative flex items-center justify-between">
         <span className="flex items-center gap-[8.8px] text-[15.2px] font-bold tracking-[-.02em]">
-          <svg width="27.2" height="27.2" viewBox="0 0 38 38" aria-hidden="true">
-            <rect width="38" height="38" rx="9" fill="#1B2156" />
-            <path d="M24.5 25.5A8.5 8.5 0 1 0 19 27.5h4.5L18.8 24" fill="none" stroke="#fff" strokeWidth="4" />
-          </svg>
-          Autonex
+          <Logo size={27.2} />
+          <Wordmark className="h-[11.2px]" />
         </span>
         {id && (
           <span title="Employee ID" className="flex h-[25.6px] items-center gap-[4.8px] rounded-full bg-[rgba(8,12,50,.3)] px-[10.4px] text-[12.8px] font-bold tabular-nums">
