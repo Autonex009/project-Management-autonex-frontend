@@ -459,24 +459,20 @@ const SignupRequestsPage = () => {
             render: (_, req) => {
               const type = localEmployeeTypes[req.id] ?? req.employee_type ?? "";
               return (
-                // A native select: its list cannot be cut off by the table's edge.
-                <select
-                  aria-label={`Employee type for ${formatDisplayName(req.name)}`}
+                <Dropdown
+                  floating
+                  size="sm"
+                  className="w-[120px]"
+                  ariaLabel={`Employee type for ${formatDisplayName(req.name)}`}
+                  options={type && !EMPLOYEE_TYPES.includes(type) ? [...EMPLOYEE_TYPES, type] : EMPLOYEE_TYPES}
                   value={type}
-                  onChange={(e) => {
-                    const newType = e.target.value;
+                  placeholder="Not set"
+                  onChange={(newType) => {
+                    if (newType === type) return;
                     setLocalEmployeeTypes((prev) => ({ ...prev, [req.id]: newType }));
                     updateMutation.mutate({ id: req.id, data: { employee_type: newType } });
                   }}
-                  className="h-8 w-[120px] cursor-pointer rounded-[7px] border border-line bg-white px-2 text-[12.5px] text-ink outline-none transition-colors hover:bg-surface focus-visible:border-brand focus-visible:ring-[3px] focus-visible:ring-brand/20"
-                >
-                  {!type && <option value="">Not set</option>}
-                  {(type && !EMPLOYEE_TYPES.includes(type) ? [...EMPLOYEE_TYPES, type] : EMPLOYEE_TYPES).map((t) => (
-                    <option key={t} value={t}>
-                      {t}
-                    </option>
-                  ))}
-                </select>
+                />
               );
             },
           },

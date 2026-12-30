@@ -36,7 +36,7 @@ export default function MonthCard({ title, month, todayText, className, style })
   ];
 
   return (
-    <DashCard className={`gap-[12.8px] ${className}`} style={style}>
+    <DashCard tone="brand" className={`gap-[12.8px] ${className}`} style={style}>
       <CardHead
         icon="cal"
         tone="brand"

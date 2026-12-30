@@ -86,7 +86,13 @@ export default function LeaveDetailsModal({ name, tab, onTabChange, records, bal
       aria-label={label}
       title={label}
       disabled={disabled}
-      onClick={() => setMonth((m) => addMonths(m, step))}
+      onClick={() =>
+        setMonth((m) => {
+          const next = addMonths(m, step);
+          if (next < FIRST_MONTH) return FIRST_MONTH;
+          return next > lastMonth ? lastMonth : next;
+        })
+      }
       className="grid h-8 w-8 place-items-center rounded-[9px] text-ink transition-colors hover:bg-surface-head disabled:cursor-not-allowed disabled:text-[#8A91A8] disabled:hover:bg-transparent"
     >
       <Glyph name={icon} size={14.4} />
@@ -104,11 +110,13 @@ export default function LeaveDetailsModal({ name, tab, onTabChange, records, bal
           <p className="truncate text-[12px] text-muted">{name}</p>
         </div>
         <div className="flex items-center rounded-control border border-line p-px">
+          {arrow("backYear", "Previous year", -12, month <= FIRST_MONTH)}
           {arrow("back", "Previous month", -1, month <= FIRST_MONTH)}
           <strong aria-live="polite" className="min-w-[107px] text-center text-[12.8px] font-semibold">
             {format(month, "MMMM yyyy")}
           </strong>
           {arrow("next", "Next month", 1, month >= lastMonth)}
+          {arrow("nextYear", "Next year", 12, month >= lastMonth)}
         </div>
         <button
           type="button"

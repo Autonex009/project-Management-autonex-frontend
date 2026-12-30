@@ -309,10 +309,129 @@
   62% { transform: rotate(0.7deg); }
   82% { transform: rotate(-0.3deg); }
 }
+/* A list that turns to one person's page and points them out (useShowEmployee). */
+@keyframes show-row { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+@keyframes show-target {
+  0%, 12% { background-color: transparent; }
+  20%, 34%, 50%, 82% { background-color: #DDE1FB; }
+  27%, 42% { background-color: #F1F2FE; }
+  100% { background-color: transparent; }
+}
+@keyframes show-target-bar {
+  0%, 12% { box-shadow: inset 0 0 0 0 #3442D9; }
+  20%, 82% { box-shadow: inset 4px 0 0 0 #3442D9; }
+  100% { box-shadow: inset 0 0 0 0 #3442D9; }
+}
+.show-row { animation: show-row 0.42s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+.show-row:nth-child(2) { animation-delay: 0.03s; }
+.show-row:nth-child(3) { animation-delay: 0.06s; }
+.show-row:nth-child(4) { animation-delay: 0.09s; }
+.show-row:nth-child(5) { animation-delay: 0.12s; }
+.show-row:nth-child(6) { animation-delay: 0.15s; }
+.show-row:nth-child(7) { animation-delay: 0.18s; }
+.show-row:nth-child(8) { animation-delay: 0.21s; }
+.show-row:nth-child(9) { animation-delay: 0.24s; }
+.show-row:nth-child(10) { animation-delay: 0.27s; }
+.show-target > td { animation: show-target 4.2s ease-in-out both; }
+.show-target > td:first-child { animation: show-target 4.2s ease-in-out both, show-target-bar 4.2s ease-in-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .show-row { animation: none; }
+  .show-target > td, .show-target > td:first-child { animation: none; background-color: #DDE1FB; }
+}
 .badge-swing {
   transform-origin: 50% 0;
   animation: badge-swing 2.6s ease-in-out 0.2s 1;
 }
 @media (prefers-reduced-motion: reduce) {
   .badge-swing { animation: none; }
+}
+
+/* Welcome banner: the person waves. */
+.hero-wave { transform-origin: 174px 78px; animation: hero-wave 0.7s ease-in-out infinite alternate; }
+@keyframes hero-wave { from { transform: rotate(-9deg); } to { transform: rotate(13deg); } }
+
+/* Autonex AI panel */
+@property --chat-turn { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
+.chat-panel { animation: chat-panel 0.3s cubic-bezier(0.2, 0.8, 0.3, 1) both; transform-origin: 85% 0; }
+@keyframes chat-panel { from { opacity: 0; transform: translateY(-9px) scale(0.97); } to { opacity: 1; transform: none; } }
+.chat-aurora {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  -webkit-mask-image: radial-gradient(ellipse 120% 70% at 85% 0%, #000 5%, transparent 72%);
+  mask-image: radial-gradient(ellipse 120% 70% at 85% 0%, #000 5%, transparent 72%);
+}
+.chat-aurora::before {
+  content: "";
+  position: absolute;
+  inset: -30px;
+  opacity: 0.42;
+  filter: blur(16px);
+  background-image:
+    repeating-linear-gradient(102deg, #fff 0 6%, transparent 10% 13%, #fff 17%),
+    repeating-linear-gradient(102deg, #6D8BFF 8%, #A78BFA 14%, #7DD3FC 20%, #C4B5FD 26%, #8EA2FF 32%);
+  background-size: 280% 160%, 220% 120%;
+  animation: chat-aurora 38s linear infinite;
+}
+@keyframes chat-aurora { from { background-position: 0% 50%, 0% 50%; } to { background-position: 280% 50%, 220% 50%; } }
+.chat-fade {
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(transparent, #000 16px, #000 calc(100% - 22px), transparent);
+  mask-image: linear-gradient(transparent, #000 16px, #000 calc(100% - 22px), transparent);
+}
+.chat-fade::-webkit-scrollbar { display: none; }
+.chat-pop { animation: chat-pop 0.5s cubic-bezier(0.2, 0.8, 0.3, 1) backwards; }
+@keyframes chat-pop { from { opacity: 0; transform: translateY(12px); } }
+.chat-bubble { transform-origin: 100% 100%; animation: chat-bubble 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2) backwards; }
+@keyframes chat-bubble { from { opacity: 0; transform: translateY(8px) scale(0.94); } }
+.chat-step { animation: chat-step 0.3s ease backwards; }
+@keyframes chat-step { from { opacity: 0; transform: translateY(6px); } }
+.chat-spin { animation: chat-spin 0.8s linear infinite; }
+@keyframes chat-spin { to { transform: rotate(360deg); } }
+.chat-ring {
+  border: 1.5px solid transparent;
+  background:
+    linear-gradient(#fff, #fff) padding-box,
+    conic-gradient(from var(--chat-turn), #C3CAF6 0 55%, #3442D9 72%, #9B5CF6 82%, #38BDF8 90%, #C3CAF6) border-box;
+}
+.chat-ring:hover, .chat-ring:focus-within, .chat-ring-on { animation: chat-ring 3.5s linear infinite; }
+.chat-pop.chat-ring:hover { animation: chat-ring 3.5s linear infinite; }
+@keyframes chat-ring { to { --chat-turn: 360deg; } }
+.chat-spot { transition: border-color 0.2s; }
+.chat-spot::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.25s;
+  background: radial-gradient(152px circle at var(--spot-x, 50%) var(--spot-y, 50%), rgba(88, 96, 245, 0.2), transparent 70%);
+  pointer-events: none;
+}
+.chat-spot:hover { border-color: #8592F5; }
+.chat-spot:hover::before { opacity: 1; }
+.chat-spot-arrow { opacity: 0.55; transition: 0.2s; }
+.chat-spot:hover .chat-spot-arrow { opacity: 1; transform: translate(2px, -2px); }
+.chat-hints span {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  white-space: nowrap;
+  opacity: 0;
+  animation: chat-hint 12s ease-in-out infinite both;
+}
+.chat-hints span:nth-child(2) { animation-delay: 3s; }
+.chat-hints span:nth-child(3) { animation-delay: 6s; }
+.chat-hints span:nth-child(4) { animation-delay: 9s; }
+@keyframes chat-hint {
+  0% { opacity: 0; transform: translateY(11px); }
+  3%, 22% { opacity: 1; transform: none; }
+  25%, 100% { opacity: 0; transform: translateY(-11px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-wave, .chat-panel, .chat-aurora::before, .chat-pop, .chat-bubble, .chat-step,
+  .chat-ring, .chat-ring:hover, .chat-hints span { animation: none; }
+  .chat-hints span:first-child { opacity: 1; }
 }

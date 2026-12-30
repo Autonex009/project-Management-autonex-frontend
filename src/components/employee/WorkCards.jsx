@@ -15,7 +15,7 @@ const DayStat = ({ value, label }) => (
 export function ProjectsCard({ title, projects, onLogs, onViewAll, onOpen, className, style }) {
   const shown = projects.slice(0, 3);
   return (
-    <DashCard className={`gap-[6.4px] ${className}`} style={style}>
+    <DashCard tone="green" className={`gap-[6.4px] ${className}`} style={style}>
       <CardHead icon="folder" tone="green" title={title} subtitle={`${shown.length} of ${projects.length} shown`}>
         <SmallButton icon="history" onClick={onLogs}>
           Logs
@@ -78,7 +78,7 @@ export function NotesCard({ tab, onTab, showNotes, notes, reviews, className, st
   ].filter(Boolean);
   const current = showNotes ? tab : "performance";
   return (
-    <DashCard className={`gap-[6.4px] ${className}`} style={style}>
+    <DashCard tone="violet" className={`gap-[6.4px] ${className}`} style={style}>
       <div role="tablist" className="flex gap-[4.8px] border-b border-line">
         {tabs.map((t) => (
           <button
@@ -140,7 +140,7 @@ export function NotesCard({ tab, onTab, showNotes, notes, reviews, className, st
           {reviews.map((r) => (
             <div
               key={r.id}
-              className="flex flex-wrap items-center gap-3 rounded-[11.2px] border border-line px-4 py-[11px]"
+              className="flex flex-wrap items-center gap-3 rounded-[11.2px] border border-line bg-white px-4 py-[11px]"
             >
               <RowTile icon="star" tone="amber" />
               <div className="min-w-0 flex-1 basis-[130px] leading-[1.45]">
@@ -208,7 +208,7 @@ const AWARDS = [
 export function BadgesCard({ badges, onLogs, style }) {
   const earned = badges.filter((b) => b.earned).length;
   return (
-    <DashCard style={style}>
+    <DashCard tone="green" style={style}>
       <div className="flex flex-wrap gap-x-[27.2px] gap-y-[19.2px]">
         <div className="flex min-w-0 flex-col gap-4" style={{ flex: "999 1 560px" }}>
           <CardHead icon="medal" tone="green" title="Badges">

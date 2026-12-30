@@ -15,6 +15,7 @@ import {
   BookOpen,
   ShieldCheck,
   GraduationCap,
+  CalendarClock,
   FileSpreadsheet,
   Settings,
   Award,
@@ -39,6 +40,7 @@ export const adminNavigationGroups = [
     title: "Workforce",
     items: [
       { name: "Employees", href: "/admin/employees", icon: Users2 },
+      { name: "Internships", href: "/admin/internships", icon: CalendarClock },
       { name: "Check-ins", href: "/admin/checkins", icon: CalendarCheck },
       { name: "Signup Requests", href: "/admin/signup-requests", icon: UserPlus },
       { name: "Allocations", href: "/admin/allocations", icon: Workflow },

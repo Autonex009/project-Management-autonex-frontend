@@ -1,493 +1,330 @@
-import React, { useState, useRef, useEffect, useCallback } from "react";
-import {
-  MessageSquare,
-  X,
-  Send,
-  Sparkles,
-  RotateCcw,
-  Minus,
-} from "lucide-react";
-import ChatMessage from "./ChatMessage";
-import ConfirmationCard from "./ConfirmationCard";
-// Imported as a URL (Vite handles .svg natively; there is no SVGR plugin here).
-// The artwork is filled #000000, so `brightness-0 invert` repaints it white to
-// sit on the gradient — cheaper than editing the asset and it keeps the file
-// reusable anywhere the colour differs.
-import botIcon from "../icons/bot.svg";
-import {
-  streamChat,
-  confirmLeave,
-  confirmWFH,
-  cancelLeave,
-} from "../../services/chatApi";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Glyph, SOFT } from "../employee/dashParts";
+import { cancelLeave, confirmLeave, confirmWFH, streamChat } from "../../services/chatApi";
+import { formatDisplayName } from "../../utils/displayName";
+import { hasCard } from "./AnswerCards";
+import ChatMessage, { AssistantMark } from "./ChatMessage";
+import { vanishText } from "./vanishText";
 
-const SUGGESTED_QUESTIONS = [
-  { text: "How many leaves do I have?", icon: "📊" },
-  { text: "Can I work from home this Friday?", icon: "🏠" },
-  { text: "What projects am I working on?", icon: "📁" },
-  { text: "When is the next holiday?", icon: "🎉" },
-  { text: "Plan 5 days off in August", icon: "🗓️" },
-  { text: "What's the leave policy?", icon: "📋" },
+const QUESTIONS = [
+  { text: "How many leaves do I have?", short: "My leave", icon: "cal", tone: "brand" },
+  { text: "Can I work from home this Friday?", short: "WFH this Friday", icon: "home", tone: "violet" },
+  { text: "What projects am I working on?", short: "My projects", icon: "folder", tone: "green" },
+  { text: "When is the next holiday?", short: "Next holiday", icon: "flag", tone: "red" },
+  { text: "Plan 5 days off in August", short: "Plan time off", icon: "spark", tone: "amber" },
+  { text: "What is the leave policy?", short: "Leave policy", icon: "doc", tone: "blue" },
 ];
+const HINTS = [QUESTIONS[0], QUESTIONS[3], QUESTIONS[4], QUESTIONS[5]].map((q) => q.text);
+const NO_ANSWER = "I could not get an answer. Please try again.";
 
-// ── Role-based color themes ────────────────────────────────────────
-const ROLE_THEMES = {
-  admin: {
-    // Dark navy/blue — matches AdminLayout sidebar
-    fab: "from-blue-600 to-indigo-700",
-    fabShadow: "shadow-blue-300/40 hover:shadow-blue-400/50",
-    fabPulse: "from-blue-500 to-indigo-500",
-    header: "from-slate-800 via-slate-900 to-blue-950",
-    headerGlow: "rgba(59,130,246,0.15)",
-    iconBg: "bg-blue-500/20",
-    sendBtn: "from-blue-600 to-indigo-600",
-    sendShadow: "shadow-blue-200/50",
-    focusRing: "focus:border-blue-300 focus:ring-blue-100",
-    suggestHover: "hover:bg-blue-50 hover:border-blue-200 hover:text-blue-700",
-    welcomeGrad: "from-blue-500 to-indigo-600",
-    welcomeShadow: "shadow-blue-200/60",
-  },
-  pm: {
-    // Blue theme — matches PM accent
-    fab: "from-blue-500 to-blue-700",
-    fabShadow: "shadow-blue-300/40 hover:shadow-blue-400/50",
-    fabPulse: "from-blue-400 to-blue-600",
-    header: "from-blue-600 via-blue-700 to-indigo-700",
-    headerGlow: "rgba(59,130,246,0.18)",
-    iconBg: "bg-white/20",
-    sendBtn: "from-blue-500 to-blue-700",
-    sendShadow: "shadow-blue-200/50",
-    focusRing: "focus:border-blue-300 focus:ring-blue-100",
-    suggestHover: "hover:bg-blue-50 hover:border-blue-200 hover:text-blue-700",
-    welcomeGrad: "from-blue-500 to-blue-700",
-    welcomeShadow: "shadow-blue-200/60",
-  },
-  employee: {
-    // Emerald/green theme — matches Employee accent
-    fab: "from-emerald-500 to-teal-600",
-    fabShadow: "shadow-emerald-300/40 hover:shadow-emerald-400/50",
-    fabPulse: "from-emerald-400 to-teal-500",
-    header: "from-emerald-600 via-teal-600 to-cyan-700",
-    headerGlow: "rgba(16,185,129,0.15)",
-    iconBg: "bg-white/20",
-    sendBtn: "from-emerald-500 to-teal-600",
-    sendShadow: "shadow-emerald-200/50",
-    focusRing: "focus:border-emerald-300 focus:ring-emerald-100",
-    suggestHover:
-      "hover:bg-emerald-50 hover:border-emerald-200 hover:text-emerald-700",
-    welcomeGrad: "from-emerald-500 to-teal-600",
-    welcomeShadow: "shadow-emerald-200/60",
-  },
+const SEND = { apply_leave: confirmLeave, apply_wfh: confirmWFH, cancel_leave: (d) => cancelLeave(d.leave_id) };
+
+const HEAD_BUTTON =
+  "grid h-[33.6px] w-[33.6px] shrink-0 place-items-center rounded-[9.6px] border border-line bg-white text-ink transition-colors hover:bg-surface-head";
+
+let lastId = 0;
+const newId = () => (lastId += 1);
+
+function firstName() {
+  try {
+    return formatDisplayName(JSON.parse(localStorage.getItem("user") || "{}").name).split(" ")[0];
+  } catch {
+    return "";
+  }
+}
+
+/** Moves the soft light on a question card to the pointer. */
+const followPointer = (e) => {
+  const card = e.target.closest(".chat-spot");
+  if (!card) return;
+  const box = card.getBoundingClientRect();
+  card.style.setProperty("--spot-x", `${e.clientX - box.left}px`);
+  card.style.setProperty("--spot-y", `${e.clientY - box.top}px`);
 };
 
-const ChatWidget = ({ role: roleProp }) => {
+/** Autonex AI: opens from the header's "Ask AI" button, in every portal. */
+export default function ChatWidget() {
   const [isOpen, setIsOpen] = useState(false);
-  // Launcher position: null = the default bottom-right anchor, set once dragged.
-  const [fabPos, setFabPos] = useState(null);
-  const [dragging, setDragging] = useState(false);
-  const dragState = useRef(null);
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
+  const [vanishing, setVanishing] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [conversationId, setConversationId] = useState(null);
-  const [pendingAction, setPendingAction] = useState(null);
-  const [actionLoading, setActionLoading] = useState(false);
-  const [showPulse, setShowPulse] = useState(true);
-
-  // Determine role from prop or localStorage
-  const detectedRole = roleProp || localStorage.getItem("role") || "employee";
-  const theme = ROLE_THEMES[detectedRole] || ROLE_THEMES.employee;
-
-  const messagesEndRef = useRef(null);
+  const [confirming, setConfirming] = useState(false);
+  const conversation = useRef(null);
+  // Goes up with every new chat, so a late answer cannot land in the next one.
+  const chat = useRef(0);
+  const listRef = useRef(null);
   const inputRef = useRef(null);
+  const canvasRef = useRef(null);
+  const openerRef = useRef(null);
 
-  // Auto-scroll to bottom
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
-
-  // Focus input when chat opens
-  useEffect(() => {
-    if (isOpen && inputRef.current) {
-      setTimeout(() => inputRef.current?.focus(), 300);
-    }
-  }, [isOpen]);
-
-  // Open chat from external triggers (e.g. Ask AI button in header)
-  useEffect(() => {
-    const handleOpen = () => setIsOpen(true);
-    window.addEventListener("open-chat-widget", handleOpen);
-    return () => window.removeEventListener("open-chat-widget", handleOpen);
+    const open = () => {
+      openerRef.current = document.activeElement;
+      setIsOpen(true);
+    };
+    window.addEventListener("open-chat-widget", open);
+    return () => window.removeEventListener("open-chat-widget", open);
   }, []);
 
-  // Hide pulse after first open
   useEffect(() => {
-    if (isOpen) setShowPulse(false);
+    if (isOpen) inputRef.current?.focus();
   }, [isOpen]);
 
-  const handleSend = useCallback(
-    async (text) => {
-      const messageText = text || input.trim();
-      if (!messageText || isLoading) return;
+  useEffect(() => {
+    const list = listRef.current;
+    if (list && messages.length) list.scrollTop = list.scrollHeight;
+  }, [messages, isOpen]);
 
-      setInput("");
-      setPendingAction(null);
+  const close = () => {
+    setIsOpen(false);
+    openerRef.current?.focus?.();
+  };
 
-      // Add user message
-      const userMsg = { id: Date.now(), role: "user", content: messageText };
-      setMessages((prev) => [...prev, userMsg]);
-
-      // Add streaming placeholder
-      const assistantId = Date.now() + 1;
-      setMessages((prev) => [
-        ...prev,
-        { id: assistantId, role: "model", content: "", isStreaming: true },
-      ]);
-      setIsLoading(true);
-
-      let fullContent = "";
-
-      await streamChat(messageText, conversationId, (event) => {
-        switch (event.type) {
-          case "token":
-            fullContent += event.content;
-            setMessages((prev) =>
-              prev.map((m) =>
-                m.id === assistantId
-                  ? { ...m, content: fullContent, isStreaming: true }
-                  : m,
-              ),
-            );
-            break;
-
-          case "tool_call":
-            // Show tool call indicator
-            setMessages((prev) => [
-              ...prev.filter((m) => m.id !== `tool-${event.tool}`),
-              {
-                id: `tool-${event.tool}`,
-                role: "tool_call",
-                toolName: event.tool,
-              },
-            ]);
-            break;
-
-          case "tool_result":
-            // Remove tool call indicator
-            setMessages((prev) =>
-              prev.filter((m) => m.id !== `tool-${event.tool}`),
-            );
-            break;
-
-          case "action_confirm":
-            setPendingAction({
-              action: event.action,
-              details: event.details,
-            });
-            break;
-
-          case "meta":
-            if (event.conversation_id) {
-              setConversationId(event.conversation_id);
-            }
-            break;
-
-          case "error":
-            setMessages((prev) =>
-              prev.map((m) =>
-                m.id === assistantId
-                  ? {
-                      ...m,
-                      content: `Something went wrong: ${event.message}`,
-                      isStreaming: false,
-                    }
-                  : m,
-              ),
-            );
-            break;
-
-          case "done":
-            setMessages((prev) =>
-              prev.map((m) =>
-                m.id === assistantId ? { ...m, isStreaming: false } : m,
-              ),
-            );
-            setIsLoading(false);
-            break;
-        }
-      });
-
-      setIsLoading(false);
-    },
-    [input, isLoading, conversationId],
+  const update = useCallback(
+    (id, change) => setMessages((all) => all.map((m) => (m.id === id ? { ...m, ...change(m) } : m))),
+    [],
   );
 
-  const handleConfirmAction = async () => {
-    if (!pendingAction) return;
-    setActionLoading(true);
+  const ask = async (question) => {
+    const text = question.trim();
+    if (!text || isLoading || confirming) return;
+    const thisChat = chat.current;
+    const id = newId();
+    let problem = null;
+    setIsLoading(true);
+    setMessages((all) => [
+      // An open yes or no is dropped once something else is asked.
+      ...all.map((m) => (m.action ? { ...m, action: null } : m)),
+      { id: newId(), role: "user", content: text },
+      { id, role: "model", content: "", isStreaming: true, steps: [], results: [] },
+    ]);
 
-    try {
-      let result;
-      if (pendingAction.action === "apply_leave") {
-        result = await confirmLeave(pendingAction.details);
-      } else if (pendingAction.action === "apply_wfh") {
-        result = await confirmWFH(pendingAction.details);
-      } else if (pendingAction.action === "cancel_leave") {
-        result = await cancelLeave(pendingAction.details.leave_id);
+    const onEvent = (event) => {
+      if (chat.current !== thisChat) return;
+      if (event.type === "token") {
+        update(id, (m) => ({ content: m.content + event.content }));
+      } else if (event.type === "tool_call") {
+        update(id, (m) => ({
+          steps: [...m.steps.filter((s) => s.tool !== event.tool), { tool: event.tool, done: false }],
+        }));
+      } else if (event.type === "tool_result") {
+        update(id, (m) => ({
+          steps: m.steps.map((s) => (s.tool === event.tool ? { ...s, done: true } : s)),
+          results: hasCard(event.tool)
+            ? [...m.results.filter((r) => r.tool !== event.tool), { tool: event.tool, data: event.data }]
+            : m.results,
+        }));
+      } else if (event.type === "action_confirm") {
+        update(id, () => ({ action: { action: event.action, details: event.details } }));
+      } else if (event.type === "meta" && event.conversation_id) {
+        conversation.current = event.conversation_id;
+      } else if (event.type === "error") {
+        problem = event.detail || NO_ANSWER;
       }
-
-      // Add confirmation message
-      const confirmMsg = {
-        id: Date.now(),
-        role: "model",
-        content: result.success
-          ? `✅ ${result.message}`
-          : `❌ ${result.detail || result.message || "Action failed"}`,
-      };
-      setMessages((prev) => [...prev, confirmMsg]);
-      setPendingAction(null);
-    } catch (err) {
-      const errorMsg = {
-        id: Date.now(),
-        role: "model",
-        content: `❌ Failed to execute action: ${err.message}`,
-      };
-      setMessages((prev) => [...prev, errorMsg]);
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
-  const handleCancelAction = () => {
-    setPendingAction(null);
-    const cancelMsg = {
-      id: Date.now(),
-      role: "model",
-      content: "Action cancelled. Is there anything else I can help with?",
     };
-    setMessages((prev) => [...prev, cancelMsg]);
+    try {
+      await streamChat(text, conversation.current, onEvent);
+    } catch {
+      problem = NO_ANSWER;
+    }
+    if (chat.current !== thisChat) return;
+    update(id, (m) => {
+      if (problem) return { isStreaming: false, content: m.content || problem, outcome: m.content ? undefined : "bad" };
+      return { isStreaming: false, content: m.content || (m.action ? "Please check this first." : NO_ANSWER) };
+    });
+    setIsLoading(false);
   };
 
-  const handleNewChat = () => {
+  const send = () => {
+    const text = input.trim();
+    if (!text || isLoading || confirming) return;
+    setVanishing(true);
+    vanishText(canvasRef.current, text, () => setVanishing(false));
+    setInput("");
+    ask(text);
+  };
+
+  const say = (content, outcome) => setMessages((all) => [...all, { id: newId(), role: "model", content, outcome }]);
+
+  const confirm = async ({ id, action }) => {
+    const thisChat = chat.current;
+    setConfirming(true);
+    let result;
+    try {
+      result = await SEND[action.action](action.details);
+    } catch {
+      result = {};
+    }
+    setConfirming(false);
+    if (chat.current !== thisChat) return;
+    const reason = typeof result.detail === "string" ? result.detail : result.message;
+    // The card stays after a failure, so it can be tried again.
+    if (result.success) update(id, () => ({ action: null }));
+    say(reason || (result.success ? "Done." : "That did not go through. Please try again."), result.success ? "ok" : "bad");
+  };
+
+  const decline = ({ id }) => {
+    update(id, () => ({ action: null }));
+    say("Okay, nothing was sent. Anything else?");
+  };
+
+  const startAgain = () => {
+    chat.current += 1;
+    conversation.current = null;
     setMessages([]);
-    setConversationId(null);
-    setPendingAction(null);
+    setIsLoading(false);
+    inputRef.current?.focus();
   };
 
-  const handleKeyDown = (e) => {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      handleSend();
-    }
-  };
+  if (!isOpen) return null;
 
-  // ── Draggable launcher ───────────────────────────────────────────
-  // Position stays null until the button is actually moved, so it keeps its
-  // bottom-6 right-6 anchor and survives a window resize; once dragged it
-  // becomes fixed left/top coordinates.
-  const startDrag = (e) => {
-    // Primary button / single touch only — a right-click should not pick it up.
-    if (e.button != null && e.button !== 0) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    dragState.current = {
-      dx: e.clientX - rect.left,
-      dy: e.clientY - rect.top,
-      width: rect.width,
-      height: rect.height,
-      moved: false,
-    };
-    e.currentTarget.setPointerCapture?.(e.pointerId);
-    setDragging(true);
-  };
-
-  useEffect(() => {
-    if (!dragging) return;
-
-    const onMove = (e) => {
-      const s = dragState.current;
-      if (!s) return;
-      // A few pixels of slop, so a click with a shaky hand still opens the chat
-      // instead of being swallowed as a drag.
-      if (!s.moved) s.moved = true;
-      const maxX = window.innerWidth - s.width - 8;
-      const maxY = window.innerHeight - s.height - 8;
-      setFabPos({
-        x: Math.min(Math.max(8, e.clientX - s.dx), Math.max(8, maxX)),
-        y: Math.min(Math.max(8, e.clientY - s.dy), Math.max(8, maxY)),
-      });
-    };
-    const onUp = () => setDragging(false);
-
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
-    window.addEventListener("pointercancel", onUp);
-    return () => {
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-      window.removeEventListener("pointercancel", onUp);
-    };
-  }, [dragging]);
-
-  const handleFabClick = () => {
-    // Releasing after a drag fires a click too; opening the panel then would be
-    // an accident, so a moved pointer consumes the click.
-    if (dragState.current?.moved) {
-      dragState.current.moved = false;
-      return;
-    }
-    setIsOpen(true);
-  };
+  const name = firstName();
+  const asked = new Set(messages.map((m) => m.content));
+  const next = QUESTIONS.filter((q) => !asked.has(q.text)).slice(0, 2);
+  const ready = Boolean(input.trim()) && !isLoading && !confirming;
 
   return (
-    <>
-      {/* Chat Panel - Opened via header Ask AI button */}
-      {isOpen && (
-        <div
-          className="fixed bottom-6 right-6 z-50 flex flex-col w-[420px] h-[600px] max-h-[80vh] rounded-3xl shadow-2xl shadow-slate-400/30 border border-slate-200/80 overflow-hidden"
-          style={{
-            background:
-              "linear-gradient(180deg, #fafbff 0%, #f8f9fe 40%, #f5f5ff 100%)",
-          }}
-        >
-          {/* Header */}
-          <div
-            className={`relative flex items-center justify-between px-5 py-4 bg-gradient-to-r ${theme.header} text-white`}
-          >
-            <div
-              className={`absolute inset-0 bg-[radial-gradient(circle_at_top_right,_${theme.headerGlow},_transparent_70%)]`}
-            />
-            <div className="relative flex items-center gap-3">
-              <div
-                className={`w-9 h-9 rounded-xl ${theme.iconBg} backdrop-blur flex items-center justify-center`}
-              >
-                <Sparkles className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="font-bold text-sm tracking-tight">Autonex AI</h3>
-                <p className="text-[11px] text-white/70 font-medium">
-                  Your work assistant
-                </p>
-              </div>
-            </div>
-            <div className="relative flex items-center gap-1">
-              <button
-                onClick={handleNewChat}
-                title="New conversation"
-                className="p-2 rounded-xl hover:bg-white/15 transition-colors"
-              >
-                <RotateCcw className="w-4 h-4" />
-              </button>
-              <button
-                onClick={() => setIsOpen(false)}
-                className="p-2 rounded-xl hover:bg-white/15 transition-colors"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
+    <aside
+      role="dialog"
+      aria-label="Autonex AI"
+      onKeyDown={(e) => e.key === "Escape" && close()}
+      className="chat-panel fixed right-3 top-[60px] z-50 flex h-[669px] max-h-[calc(100dvh-72px)] w-[384px] max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-[19.2px] border border-line bg-[#FBFBFF] text-ink shadow-[0_22px_56px_rgba(13,18,48,.34)] sm:right-[17.6px]"
+    >
+      <div className="chat-aurora" aria-hidden="true" />
 
-          {/* Messages */}
-          <div
-            className="flex-1 overflow-y-auto px-4 py-4 space-y-1"
-            style={{
-              scrollbarWidth: "thin",
-              scrollbarColor: "#c7c7cc transparent",
-            }}
-          >
-            {messages.length === 0 ? (
-              /* Welcome screen with suggested questions */
-              <div className="flex flex-col items-center justify-center h-full px-2">
-                <div
-                  className={`w-16 h-16 rounded-2xl bg-gradient-to-br ${theme.welcomeGrad} flex items-center justify-center mb-4 shadow-lg ${theme.welcomeShadow}`}
+      <div className="relative z-[2] flex items-center gap-[10.4px] border-b border-[#DDE1F3] bg-white/60 px-[14.4px] py-3">
+        <AssistantMark size={36.8} glyph={20} className="rounded-[11.2px]" />
+        <div className="min-w-0 flex-1 leading-[1.35]">
+          <h2 className="text-[15.2px] font-bold tracking-[-.03em]">Autonex AI</h2>
+          <span className="text-[12px] text-muted">Your work assistant</span>
+        </div>
+        {messages.length > 0 && (
+          <button type="button" onClick={startAgain} aria-label="Start again" title="Start again" className={HEAD_BUTTON}>
+            <Glyph name="retry" size={14.4} />
+          </button>
+        )}
+        <button type="button" onClick={close} aria-label="Close" title="Close" className={HEAD_BUTTON}>
+          <Glyph name="x" size={14.4} />
+        </button>
+      </div>
+
+      <div ref={listRef} aria-live="polite" className="chat-fade relative z-[1] flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-[17.6px]">
+        {messages.length === 0 ? (
+          <div className="my-auto flex flex-col gap-[17.6px]">
+            <div>
+              <h3 className="text-[24px] font-bold leading-[1.2] tracking-[-.04em]">
+                Hi{" "}
+                <span className="bg-[linear-gradient(110deg,#3442D9,#7A45E8)] bg-clip-text pr-[.04em] text-transparent">
+                  {name || "there"}
+                </span>
+                ,
+                <br />
+                how can I help?
+              </h3>
+              <p className="mt-[7.2px] text-[12.8px] text-muted">Ask about leave, projects or policies.</p>
+            </div>
+            <div onPointerMove={followPointer} className="grid grid-cols-2 gap-2">
+              {QUESTIONS.map((q) => (
+                <button
+                  key={q.text}
+                  type="button"
+                  onClick={() => ask(q.text)}
+                  className="chat-spot relative flex min-h-[102px] flex-col items-start justify-between gap-[11.2px] overflow-hidden rounded-[14.4px] border border-line bg-white/90 p-[11.2px] text-left text-[12.8px] font-semibold leading-[1.35]"
                 >
-                  <Sparkles className="w-8 h-8 text-white" />
-                </div>
-                <h3 className="text-lg font-bold text-slate-800 mb-1">
-                  Hi there! 👋
-                </h3>
-                <p className="text-sm text-slate-500 text-center mb-6 max-w-[280px]">
-                  I can help with leaves, WFH, projects, policies, and more.
-                </p>
-                <div className="w-full grid grid-cols-2 gap-2">
-                  {SUGGESTED_QUESTIONS.map((q, i) => (
-                    <button
-                      key={i}
-                      onClick={() => handleSend(q.text)}
-                      className={`flex items-center gap-2 px-3 py-2.5 rounded-xl bg-white border border-slate-100 text-left text-xs text-slate-600 ${theme.suggestHover} transition-all duration-200 shadow-sm hover:shadow-md active:scale-[0.97]`}
-                    >
-                      <span className="text-base">{q.icon}</span>
-                      <span className="font-medium leading-tight">
-                        {q.text}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ) : (
-              <>
-                {messages.map((msg) => (
-                  <ChatMessage
-                    key={msg.id}
-                    role={msg.role}
-                    content={msg.content}
-                    isStreaming={msg.isStreaming}
-                    toolName={msg.toolName}
-                  />
-                ))}
-
-                {/* Confirmation Card */}
-                {pendingAction && (
-                  <ConfirmationCard
-                    action={pendingAction.action}
-                    details={pendingAction.details}
-                    onConfirm={handleConfirmAction}
-                    onCancel={handleCancelAction}
-                    isLoading={actionLoading}
-                  />
-                )}
-
-                <div ref={messagesEndRef} />
-              </>
-            )}
-          </div>
-
-          {/* Input */}
-          <div className="border-t border-slate-100 bg-white/80 backdrop-blur px-4 py-3">
-            <div className="flex items-end gap-2">
-              <div className="flex-1 relative">
-                <textarea
-                  ref={inputRef}
-                  value={input}
-                  onChange={(e) => setInput(e.target.value)}
-                  onKeyDown={handleKeyDown}
-                  placeholder="Ask me anything..."
-                  rows={1}
-                  className={`w-full resize-none rounded-2xl border border-slate-200 bg-slate-50/80 px-4 py-3 pr-12 text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none ${theme.focusRing} focus:bg-white transition-all`}
-                  style={{ maxHeight: "120px" }}
-                  onInput={(e) => {
-                    e.target.style.height = "auto";
-                    e.target.style.height =
-                      Math.min(e.target.scrollHeight, 120) + "px";
-                  }}
-                />
-              </div>
-              <button
-                onClick={() => handleSend()}
-                disabled={!input.trim() || isLoading}
-                className={`flex-shrink-0 w-11 h-11 rounded-2xl flex items-center justify-center transition-all duration-200 ${
-                  input.trim() && !isLoading
-                    ? `bg-gradient-to-r ${theme.sendBtn} text-white shadow-lg ${theme.sendShadow} hover:shadow-xl hover:scale-105 active:scale-95`
-                    : "bg-slate-100 text-slate-400 cursor-not-allowed"
-                }`}
-              >
-                <Send className="w-4.5 h-4.5" />
-              </button>
+                  <span className={`relative grid h-[33.6px] w-[33.6px] place-items-center rounded-[9.6px] ${SOFT[q.tone]}`}>
+                    <Glyph name={q.icon} />
+                  </span>
+                  <span className="relative">{q.text}</span>
+                  <svg
+                    className="chat-spot-arrow absolute right-[11.2px] top-3 text-brand-dark"
+                    width="14.4"
+                    height="14.4"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M7 17L17 7M9 7h8v8" />
+                  </svg>
+                </button>
+              ))}
             </div>
           </div>
+        ) : (
+          <div className="flex flex-col gap-[14.4px]">
+            {messages.map((m) => (
+              <ChatMessage
+                key={m.id}
+                message={m}
+                onConfirm={() => confirm(m)}
+                onCancel={() => decline(m)}
+                confirming={confirming}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+
+      {messages.length > 0 && !isLoading && next.length > 0 && (
+        <div className="relative z-[1] flex flex-wrap gap-[6.4px] px-[12.8px] pb-[9.6px] pt-[6.4px]">
+          {next.map((q) => (
+            <button
+              key={q.text}
+              type="button"
+              onClick={() => ask(q.text)}
+              title={q.text}
+              className="chat-ring flex h-8 items-center gap-[6.4px] whitespace-nowrap rounded-full px-[11.2px] text-[12px] font-semibold text-brand-dark"
+            >
+              <Glyph name={q.icon} size={12.8} />
+              {q.short}
+            </button>
+          ))}
         </div>
       )}
-    </>
-  );
-};
 
-export default ChatWidget;
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          send();
+        }}
+        className="relative z-[1] border-t border-[#DDE1F3] bg-white/80 px-[12.8px] pb-[9.6px] pt-[11.2px]"
+      >
+        <div className="chat-ring chat-ring-on flex items-center gap-[7.2px] rounded-full py-1 pl-[13.6px] pr-1 shadow-[0_5px_14px_-6px_rgba(39,51,194,.3)]">
+          <div className="relative h-[36.8px] min-w-0 flex-1">
+            <input
+              ref={inputRef}
+              aria-label="Ask a question"
+              autoComplete="off"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              className="h-full w-full border-0 bg-transparent p-0 text-[13.6px] text-ink outline-none focus:ring-0"
+            />
+            {!input && !vanishing && (
+              <div className="chat-hints pointer-events-none absolute inset-0 text-[13.6px] text-[#5D657F]" aria-hidden="true">
+                {HINTS.map((hint) => (
+                  <span key={hint}>{hint}</span>
+                ))}
+              </div>
+            )}
+            <canvas ref={canvasRef} aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full" />
+          </div>
+          <button
+            type="submit"
+            disabled={!ready}
+            aria-label="Send"
+            className={`grid h-[36.8px] w-[36.8px] shrink-0 place-items-center rounded-full transition-colors ${
+              ready ? "bg-brand text-white hover:bg-brand-dark" : "bg-[#E4E7F2] text-muted"
+            }`}
+          >
+            <Glyph name="send" />
+          </button>
+        </div>
+        <p className="mt-[7.2px] text-center text-[11.2px] text-muted">Answers can be wrong. Check before you apply.</p>
+      </form>
+    </aside>
+  );
+}

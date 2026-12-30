@@ -11,7 +11,7 @@ const ATTENTION = {
 
 export function AttentionCard({ items, className, style }) {
   return (
-    <DashCard className={`gap-[6.4px] ${className}`} style={style}>
+    <DashCard tone="amber" className={`gap-[6.4px] ${className}`} style={style}>
       <CardHead icon="bolt" tone="amber" title="Needs your attention">
         <Pill tone={items.length ? "amber" : "green"}>{items.length ? `${items.length} open` : "All done"}</Pill>
       </CardHead>
@@ -39,7 +39,7 @@ export function AttentionCard({ items, className, style }) {
                 </strong>
                 <span className="block text-[12px] text-muted">{item.subtitle}</span>
               </span>
-              <span className="flex h-8 shrink-0 items-center gap-[5.6px] rounded-control-sm border border-line px-[11px] text-[12px] font-semibold text-brand-dark transition-colors group-hover:bg-surface-head">
+              <span className="flex h-8 shrink-0 items-center gap-[5.6px] rounded-control-sm border border-line bg-white px-[11px] text-[12px] font-semibold text-brand-dark transition-colors group-hover:bg-surface-head">
                 {item.actionLabel}
                 <Glyph name="next" size={12} />
               </span>
@@ -83,7 +83,7 @@ export function DayBlocks({ left, total, tone }) {
 /** rows: [{ key, label, icon, tone, left, total, onClick }] */
 export function LeaveLeftCard({ rows, onSeeDetails, className, style }) {
   return (
-    <DashCard className={`gap-[6.4px] ${className}`} style={style}>
+    <DashCard tone="green" className={`gap-[6.4px] ${className}`} style={style}>
       <CardHead icon="cal" tone="green" title="Leave left">
         <SmallButton icon="eye" onClick={onSeeDetails}>
           See details
@@ -116,7 +116,7 @@ export function LeaveLeftCard({ rows, onSeeDetails, className, style }) {
 /** ranks: [{ label, value }] */
 export function RatingCard({ rating, ranks, className, style }) {
   return (
-    <DashCard className={`gap-[12.8px] ${className}`} style={style}>
+    <DashCard tone="amber" className={`gap-[12.8px] ${className}`} style={style}>
       <CardHead icon="star" tone="amber" title="Monthly rating" subtitle="From your project manager" />
       <div className="flex flex-1 items-center gap-[17.6px]">
         <strong className="text-[54.4px] font-bold leading-none tracking-[-.05em]">{rating || "–"}</strong>
@@ -137,7 +137,7 @@ export function RatingCard({ rating, ranks, className, style }) {
 export function HoursCard({ month, monthLabel, total, stats, activeDays, className, style }) {
   const delta = stats.deltaPct;
   return (
-    <DashCard className={`gap-[12.8px] ${className}`} style={style}>
+    <DashCard tone="blue" className={`gap-[12.8px] ${className}`} style={style}>
       <CardHead icon="clock" tone="blue" title="Working hours" subtitle={monthLabel} />
       <div className="flex flex-1 flex-col justify-center gap-[10.4px]">
         <div className="flex flex-wrap items-baseline gap-x-[9.6px]">

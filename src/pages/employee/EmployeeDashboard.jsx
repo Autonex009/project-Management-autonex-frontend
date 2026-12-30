@@ -21,6 +21,8 @@ import {
 } from "../../services/api";
 import HeroCard from "../../components/employee/HeroCard";
 import LeaveDetailsModal from "../../components/employee/LeaveDetailsModal";
+import EmployeeFormModal from "../../components/employee/EmployeeFormModal";
+import useUpdateEmployee from "../../hooks/useUpdateEmployee";
 import MonthCard from "../../components/employee/MonthCard";
 import { resolveCheckinDays } from "../../components/employee/monthCheckins";
 import { AttentionCard, HoursCard, LeaveLeftCard, RatingCard } from "../../components/employee/StatusCards";
@@ -595,7 +597,7 @@ const EmployeeDashboard = () => {
   });
 
   const { data: skillsList = [], isLoading: skillsLoading } = useQuery({
-    queryKey: ["skills-list"],
+    queryKey: ["skills"],
     queryFn: () => skillsApi.getAll(),
     enabled: canLoadDashboard,
   });
@@ -775,6 +777,17 @@ const EmployeeDashboard = () => {
     setEmailError("");
     setIsEditing(true);
   };
+
+  // Admin and HR edit everything about a person, in the same window as on the Employees page.
+  const editsAll = isAdminOrHr && Boolean(params.id);
+  // The list row has the managers, projects and leave that the profile request leaves out.
+  const { data: listMatches, isError: listFailed } = useQuery({
+    queryKey: ["employees-paginated", "one", employeeId],
+    queryFn: () => employeeApi.getPaginated({ search: employee.email, include_archived: true, limit: 10 }),
+    enabled: editsAll && Boolean(employee?.email),
+  });
+  const listRow = listMatches?.items.find((row) => String(row.id) === String(employeeId));
+  const updateMutation = useUpdateEmployee(() => setIsEditing(false));
 
   const cancelEdit = () => {
     setIsEditing(false);
@@ -1498,7 +1511,6 @@ const EmployeeDashboard = () => {
   const isCheckedInToday = Boolean(todayCheckin);
   const todayWorkMode = (todayCheckin?.work_mode || todayCheckin?.location || "").toLowerCase();
   const isTodayWfh = todayWorkMode === "wfh" || todayWorkMode === "work_from_home" || todayWorkMode === "remote";
-  const todayShortLabel = useMemo(() => format(new Date(), "EEE d MMM"), []);
 
   const handleSaveEncordId = async (encordId) => {
     try {
@@ -1809,8 +1821,8 @@ const EmployeeDashboard = () => {
   const checkinStatus = !isSelf
     ? null
     : isCheckedInToday
-      ? { done: true, title: "Checked in today", detail: `${todayShortLabel}, ${workPlace}` }
-      : { done: false, title: "Not checked in yet", detail: `${todayShortLabel}, click to check in`, onClick: openCheckinModal };
+      ? { done: true, label: `Checked in, ${workPlace}` }
+      : { done: false, label: "Not checked in yet", onClick: openCheckinModal };
   const todayText = !isSelf ? null : isCheckedInToday ? workPlace : "not checked in";
 
   const rankText = (rank) => (!isSelf ? "Not shown" : rank ? `#${rank}` : "No rank yet");
@@ -1882,13 +1894,12 @@ const EmployeeDashboard = () => {
 
       <HeroCard
         profile={{ ...profile, tenure: profile.tenure.replace(/ (Month|Year)/g, (word) => word.toLowerCase()) }}
-        title={isSelf ? `Welcome back, ${firstName}` : profile.name}
+        greeting={isSelf ? "Welcome back," : undefined}
+        name={isSelf ? firstName : profile.name}
         showPhoto={!isSelf}
         onMoreSkills={isSelf ? () => navigate(`${portal}/profile`) : undefined}
         status={checkinStatus}
-        onRequestLeave={isSelf ? goToLeaves : undefined}
-        profileLabel={isSelf ? "My profile" : "Edit profile"}
-        onProfile={() => (isSelf ? navigate(`${portal}/profile`) : enterEditMode())}
+        onEdit={isSelf ? undefined : enterEditMode}
         encord={{ canAdd: isSelf, saving: saveMutation.isPending, onSave: handleSaveEncordId }}
       />
 
@@ -2399,7 +2410,16 @@ const EmployeeDashboard = () => {
       )}
 
       {/* ════════════ EDIT PROFILE MODAL ════════════ */}
-      {isEditing && (
+      {isEditing && editsAll && employee && (listMatches || listFailed) && (
+        <EmployeeFormModal
+          employee={listRow || { ...employee, assigned_projects: activeProjects.map((p) => p.name) }}
+          skills={skillsList}
+          saving={updateMutation.isPending}
+          onClose={cancelEdit}
+          onSave={({ data, photo }) => updateMutation.mutate({ id: employee.id, data, photo })}
+        />
+      )}
+      {isEditing && !editsAll && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[rgba(13,18,48,.55)]">
           <div className="bg-white border border-stone-200 rounded-t-2xl sm:rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
             <div className="px-4 py-3 border-b border-stone-100 flex items-center justify-between">

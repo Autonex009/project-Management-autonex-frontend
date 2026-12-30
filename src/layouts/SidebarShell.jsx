@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { ChevronDown } from "lucide-react";
-import Logo from "../components/ui/Logo";
+import Logo, { Wordmark } from "../components/ui/Logo";
 import UserAvatar from "../components/ui/UserAvatar";
 
 const rowBase =
@@ -44,8 +44,8 @@ export default function SidebarShell({
       <div className="mb-[9px] flex shrink-0 items-center gap-2.5 rounded-2xl border border-line bg-white p-2">
         <Logo size={32} />
         <div className="flex min-w-0 flex-col leading-[1.35]">
-          <span className="truncate text-[11px] font-semibold text-muted">{portalLabel}</span>
-          <strong className="truncate text-[13px] font-semibold">Autonex</strong>
+          <Wordmark className="h-[10.4px] self-start" />
+          <span className="mt-1 truncate text-[11px] font-semibold text-muted">{portalLabel}</span>
         </div>
       </div>
 

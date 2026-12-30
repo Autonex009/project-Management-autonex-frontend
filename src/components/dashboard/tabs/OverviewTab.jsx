@@ -13,54 +13,24 @@ export default function OverviewTab({ data, loading }) {
     );
   }
 
-  const attendance = data?.attendance || {
-    effective_percentage: 87.7,
-    checked_in: 329,
-    expected: 375,
-    active: 375,
-    on_leave: 12,
-    yet_to_check_in: 34,
-    late: 0,
-  };
+  const attendance = data?.attendance || {};
+  const floor = data?.floor_breakdown || {};
+  const averages = data?.averages || {};
+  const mood = { great: 0, okay: 0, low: 0, stressed: 0, ...data?.mood_pulse };
 
-  const floor = data?.floor_breakdown || {
-    floor_7: 49,
-    floor_9: 0,
-    floor_15: 132,
-    floor_17: 0,
-    wfh: 148,
-  };
-
-  const averages = data?.averages || {
-    target_time: "09:30",
-    overall: { time: "09:22" },
-    wfo: { count: 181, time: "09:18" },
-    wfh: { count: 148, time: "09:27" },
-  };
-
-  const mood = data?.mood_pulse || {
-    total: 329,
-    great: 172,
-    okay: 134,
-    low: 17,
-    stressed: 6,
-    canteen: 181,
-    tiffins: 0,
-  };
-
-  const pct = attendance.effective_percentage || 87.7;
+  const pct = attendance.effective_percentage || 0;
   const lateCount = attendance.late ?? 0;
-  const onLeaveCount = attendance.on_leave ?? 12;
-  const pendingCount = attendance.yet_to_check_in ?? 34;
-  const checkedInCount = attendance.checked_in ?? 329;
-  const totalExpected = attendance.expected || attendance.active || 375;
+  const onLeaveCount = attendance.on_leave ?? 0;
+  const pendingCount = attendance.yet_to_check_in ?? 0;
+  const checkedInCount = attendance.checked_in ?? 0;
+  const totalExpected = attendance.expected || attendance.active || 0;
 
   // Everyone expected today: where they checked in from, then who is still pending.
   const rawSegments = [
-    { key: "f15", label: "Floor 15", shortLabel: "F15", count: floor.floor_15 ?? 132, color: "#6370F0" },
+    { key: "f15", label: "Floor 15", shortLabel: "F15", count: floor.floor_15 ?? 0, color: "#6370F0" },
     { key: "f17", label: "Floor 17", shortLabel: "F17", count: floor.floor_17 ?? 0, color: "#9FAAF8" },
-    { key: "wfh", label: "WFH", shortLabel: "WFH", count: floor.wfh ?? 148, color: "#2733C2" },
-    { key: "f7", label: "Floor 7", shortLabel: "F7", count: floor.floor_7 ?? 49, color: "#C6CDFB" },
+    { key: "wfh", label: "WFH", shortLabel: "WFH", count: floor.wfh ?? 0, color: "#2733C2" },
+    { key: "f7", label: "Floor 7", shortLabel: "F7", count: floor.floor_7 ?? 0, color: "#C6CDFB" },
     { key: "f9", label: "Floor 9", shortLabel: "F9", count: floor.floor_9 ?? 0, color: "#C9CDDB" },
     { key: "pending", label: "Pending", shortLabel: "Pending", count: pendingCount, color: "#F2A51F" },
   ].filter((s) => s.count > 0);
@@ -88,7 +58,7 @@ export default function OverviewTab({ data, loading }) {
     };
   });
 
-  const moodTotal = mood.total || (mood.great + mood.okay + mood.low + mood.stressed) || 329;
+  const moodTotal = mood.total || (mood.great + mood.okay + mood.low + mood.stressed) || 0;
   const moods = [
     { label: "Great", count: mood.great, icon: Zap, color: "#2733C2", bar: "#2733C2" },
     { label: "Okay", count: mood.okay, icon: Smile, color: "#4C5AE0", bar: "#9FAAF8" },
@@ -264,7 +234,7 @@ export default function OverviewTab({ data, loading }) {
                             Approved & Checked In
                           </span>
                           <span className="font-bold font-mono">
-                            {attendance.leave_breakdown?.approved_checked_in ?? 1}
+                            {attendance.leave_breakdown?.approved_checked_in ?? 0}
                           </span>
                         </div>
                         {attendance.leave_breakdown?.approved_checked_in_names?.length > 0 && (
@@ -358,7 +328,7 @@ export default function OverviewTab({ data, loading }) {
                 Overall
               </div>
               <div className="text-[17.5px] font-bold font-mono text-brand-dark leading-[1.3]">
-                {averages.overall?.time || "09:22"}
+                {averages.overall?.time || "—"}
               </div>
             </div>
 
@@ -371,7 +341,7 @@ export default function OverviewTab({ data, loading }) {
                 <div className="pr-2.5">
                   <div className="text-[11px] text-slate-500 font-medium">Overall</div>
                   <div className="text-base font-bold text-slate-900 tracking-tight mt-0.5 font-mono">
-                    {averages.overall?.time || "09:22"}
+                    {averages.overall?.time || "—"}
                   </div>
                 </div>
                 <div className="px-2.5">
@@ -379,7 +349,7 @@ export default function OverviewTab({ data, loading }) {
                     WFO · {averages.wfo?.count ?? ((floor.floor_7 || 0) + (floor.floor_9 || 0) + (floor.floor_15 || 0) + (floor.floor_17 || 0))}
                   </div>
                   <div className="text-base font-bold text-slate-900 tracking-tight mt-0.5 font-mono">
-                    {averages.wfo?.time || "09:18"}
+                    {averages.wfo?.time || "—"}
                   </div>
                 </div>
                 <div className="pl-2.5">
@@ -387,7 +357,7 @@ export default function OverviewTab({ data, loading }) {
                     WFH · {averages.wfh?.count ?? floor.wfh}
                   </div>
                   <div className="text-base font-bold text-slate-900 tracking-tight mt-0.5 font-mono">
-                    {averages.wfh?.time || "09:27"}
+                    {averages.wfh?.time || "—"}
                   </div>
                 </div>
               </div>
@@ -432,7 +402,7 @@ export default function OverviewTab({ data, loading }) {
           </div>
           <span className="flex items-center gap-[5px] font-mono text-[10.5px] font-semibold text-ink">
             <Utensils className="h-[13px] w-[13px] text-muted" strokeWidth={2} aria-hidden="true" />
-            {mood.canteen ?? 181} office & lunch
+            {mood.canteen ?? 0} office & lunch
           </span>
         </div>
       </div>

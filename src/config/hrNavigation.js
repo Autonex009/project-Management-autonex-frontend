@@ -8,6 +8,7 @@ import {
   Target,
   ShieldCheck,
   CalendarCheck2,
+  CalendarClock,
 } from "lucide-react";
 
 /**
@@ -20,6 +21,7 @@ export const hrNavigation = [
   { name: "Onboarding Pipeline", href: "/hr/onboarding-pipeline", icon: Workflow },
   { name: "Newly Onboarded", href: "/hr/newly-onboarded", icon: Sparkles },
   { name: "Employees", href: "/hr/employees", icon: Users2 },
+  { name: "Internships", href: "/hr/internships", icon: CalendarClock },
   { name: "Leave Queue", href: "/hr/leaves", icon: Calendar },
   { name: "Performance", href: "/hr/performance", icon: Target },
   { name: "Weekly Comp", href: "/hr/weekly-compensation", icon: CalendarCheck2 },

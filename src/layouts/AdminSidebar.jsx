@@ -13,7 +13,7 @@ const AdminSidebar = ({ user = {}, account, pendingSignupCount = 0, onNavigate, 
 
   return (
     <SidebarShell
-      portalLabel="ADMIN CONTROL"
+      portalLabel="ADMIN PORTAL"
       dashboardHref="/admin/dashboard"
       groups={adminNavigationGroups.map((group) => ({
         ...group,

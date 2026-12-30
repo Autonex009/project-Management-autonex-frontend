@@ -13,6 +13,7 @@ const HR_ROUTE_LABELS = {
   "/hr/newly-onboarded": "Newly Onboarded",
   "/hr/employees": "Employees",
   "/hr/leaves": "Leave Queue",
+  "/hr/internships": "Internships",
   "/hr/performance": "Performance",
   "/hr/signup-requests": "Signup Requests",
   "/hr/activity-log": "Activity Log",
@@ -89,7 +90,6 @@ const HRLayout = () => {
       homeHref="/hr/dashboard"
       filterDashboardCrumb
       normalizeLightMode
-      chatRole="admin"
     />
   );
 };
