@@ -26,40 +26,6 @@ const formatChartDate = (dateStr) => {
   return str;
 };
 
-// Shown until the API returns at least a week of data.
-const SAMPLE_DAILY = [
-  { date: "18 Oct", hours: 0 },
-  { date: "19 Oct", hours: 640 },
-  { date: "20 Oct", hours: 780 },
-  { date: "21 Oct", hours: 860 },
-  { date: "22 Oct", hours: 1040 },
-  { date: "23 Oct", hours: 920 },
-  { date: "24 Oct", hours: 660 },
-  { date: "25 Oct", hours: 80 },
-  { date: "26 Oct", hours: 60 },
-  { date: "27 Oct", hours: 910 },
-  { date: "28 Oct", hours: 890 },
-  { date: "29 Oct", hours: 720 },
-  { date: "30 Oct", hours: 860 },
-  { date: "31 Oct", hours: 970 },
-  { date: "1 Nov", hours: 680 },
-  { date: "2 Nov", hours: 90 },
-  { date: "3 Nov", hours: 70 },
-  { date: "4 Nov", hours: 880 },
-  { date: "5 Nov", hours: 940 },
-  { date: "6 Nov", hours: 1050 },
-  { date: "7 Nov", hours: 740 },
-  { date: "8 Nov", hours: 80 },
-  { date: "9 Nov", hours: 1054 },
-  { date: "10 Nov", hours: 910 },
-  { date: "11 Nov", hours: 990 },
-  { date: "12 Nov", hours: 1040 },
-  { date: "13 Nov", hours: 760 },
-  { date: "14 Nov", hours: 80 },
-  { date: "15 Nov", hours: 90 },
-  { date: "16 Nov", hours: 870 },
-];
-
 // Smallest round axis top (even, so the middle line is a whole number) at or above the peak.
 const axisTop = (peak) => {
   if (peak <= 10) return 10;
@@ -79,26 +45,25 @@ export default function EncordActivityCard({
   const [timeframe, setTimeframe] = useState("30d");
   const [hovered, setHovered] = useState(null);
 
-  const source = daily.length >= 7 ? daily : SAMPLE_DAILY;
-
   const days = useMemo(
     () =>
-      (timeframe === "7d" ? source.slice(-7) : source).map((item, i) => ({
+      (timeframe === "7d" ? daily.slice(-7) : daily).map((item, i) => ({
         label: formatChartDate(item.date) || `Day ${i + 1}`,
         hours: Number(item.hours || 0),
       })),
-    [source, timeframe],
+    [daily, timeframe],
   );
 
   const totalHours = sumHours(days) || Number(overview?.autonex_total_hours || 0);
-  const average = Math.round(totalHours / days.length);
+  const average = Math.round(totalHours / Math.max(1, days.length));
 
   const change = useMemo(() => {
-    if (timeframe === "30d") return { value: 14, label: "previous 30 days" };
-    const before = sumHours(source.slice(-14, -7));
+    // The API sends one month, so only a week has an earlier one to compare with.
+    if (timeframe === "30d") return null;
+    const before = sumHours(daily.slice(-14, -7));
     if (!before) return null;
-    return { value: Math.round(((sumHours(source.slice(-7)) - before) / before) * 100), label: "previous 7 days" };
-  }, [source, timeframe]);
+    return { value: Math.round(((sumHours(daily.slice(-7)) - before) / before) * 100), label: "previous 7 days" };
+  }, [daily, timeframe]);
 
   const top = axisTop(Math.max(...days.map((d) => d.hours), average));
   const step = 1000 / Math.max(1, days.length - 1);
@@ -106,7 +71,7 @@ export default function EncordActivityCard({
   const line = smoothLine(points);
   const averagePercent = (average / top) * 100;
 
-  const last = days.length - 1;
+  const last = Math.max(1, days.length - 1);
   const ticks = days.length <= 7 ? days.map((_, i) => i) : [0, 0.25, 0.5, 0.75, 1].map((f) => Math.round(f * last));
 
   const pickDay = (e) => {
@@ -114,6 +79,7 @@ export default function EncordActivityCard({
     setHovered(Math.max(0, Math.min(last, Math.round(((e.clientX - box.left) / box.width) * last))));
   };
   const active = hovered != null ? days[hovered] : null;
+  const empty = days.length < 2;
 
   return (
     <section
@@ -165,6 +131,11 @@ export default function EncordActivityCard({
         )}
       </div>
 
+      {empty ? (
+        <p className="grid min-h-[144px] flex-1 place-items-center rounded-[10px] bg-surface text-[11.5px] text-muted">
+          No hours to show for this period
+        </p>
+      ) : (
       <div className="flex min-h-[144px] flex-1 gap-2">
         <div
           aria-hidden="true"
@@ -236,6 +207,7 @@ export default function EncordActivityCard({
           </div>
         </div>
       </div>
+      )}
     </section>
   );
 }

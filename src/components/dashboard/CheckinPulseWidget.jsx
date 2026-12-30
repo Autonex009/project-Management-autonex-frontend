@@ -51,7 +51,7 @@ export default function CheckinPulseWidget({ className = "" }) {
     refetchOnWindowFocus: false,
   });
 
-  const attentionBadgeCount = overview?.attention_badge_count || 25;
+  const attentionBadgeCount = overview?.attention_badge_count || 0;
 
   return (
     <section

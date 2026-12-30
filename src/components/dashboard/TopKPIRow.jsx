@@ -81,25 +81,25 @@ export default function TopKPIRow({
   routePrefix = "/admin",
   employeesRoute = "/admin/employees",
 }) {
-  const employeesTotal = dashboardKpis?.employees?.total || 375;
-  const employeesActive = dashboardKpis?.employees?.active || 365;
-  const employeesInactive = dashboardKpis?.employees?.inactive || 9;
-  const employeesIdle = dashboardKpis?.employees?.idle || 1;
+  const employeesTotal = dashboardKpis?.employees?.total || 0;
+  const employeesActive = dashboardKpis?.employees?.active || 0;
+  const employeesInactive = dashboardKpis?.employees?.inactive || 0;
+  const employeesIdle = dashboardKpis?.employees?.idle || 0;
 
-  const totalProj = totalProjects || 123;
-  const activeProj = activeProjects || 74;
-  const devProj = dashboardKpis?.projects?.in_development ?? 6;
-  const archivedProj = archivedProjects || 49;
+  const totalProj = totalProjects || 0;
+  const activeProj = activeProjects || 0;
+  const devProj = dashboardKpis?.projects?.in_development ?? 0;
+  const archivedProj = archivedProjects || 0;
 
-  const leaveTotal = dashboardKpis?.leaves?.to_review || leaveDesk.pendingCount || 77;
-  const leaveToday = leaveDesk?.timing?.today?.length ?? dashboardKpis?.leaves?.on_leave ?? 3;
-  const leavePast = leaveDesk?.timing?.past?.length ?? 52;
-  const leaveUpcoming = leaveDesk?.timing?.future?.length ?? 22;
+  const leaveTotal = dashboardKpis?.leaves?.to_review || leaveDesk.pendingCount || 0;
+  const leaveToday = leaveDesk?.timing?.today?.length ?? dashboardKpis?.leaves?.on_leave ?? 0;
+  const leavePast = leaveDesk?.timing?.past?.length ?? 0;
+  const leaveUpcoming = leaveDesk?.timing?.future?.length ?? 0;
 
-  const wfhTotal = dashboardKpis?.wfh?.to_review || wfhDesk.pendingCount || 98;
-  const wfhToday = wfhDesk?.timing?.today?.length ?? dashboardKpis?.wfh?.on_wfh ?? 3;
-  const wfhPast = wfhDesk?.timing?.past?.length ?? 90;
-  const wfhUpcoming = wfhDesk?.timing?.future?.length ?? 5;
+  const wfhTotal = dashboardKpis?.wfh?.to_review || wfhDesk.pendingCount || 0;
+  const wfhToday = wfhDesk?.timing?.today?.length ?? dashboardKpis?.wfh?.on_wfh ?? 0;
+  const wfhPast = wfhDesk?.timing?.past?.length ?? 0;
+  const wfhUpcoming = wfhDesk?.timing?.future?.length ?? 0;
 
   return (
     <div className="grid gap-2.5 [grid-template-columns:repeat(auto-fit,minmax(min(216px,100%),1fr))] [&>*:nth-child(2)]:[animation-delay:60ms] [&>*:nth-child(3)]:[animation-delay:120ms] [&>*:nth-child(4)]:[animation-delay:180ms]">
