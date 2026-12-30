@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { ChevronDown, Search, X } from "lucide-react";
 
 const optionLabel = (opt) => (typeof opt === "string" ? opt : (opt?.label ?? ""));
@@ -23,18 +24,23 @@ const Dropdown = ({
   placement = "auto",
   icon: Icon, // optional leading icon, shown in brand blue
   size = "md", // "md" 46px | "sm" 40px
+  // Draws the list on top of the page, for places that cut it off, such as a table.
+  floating = false,
+  ariaLabel,
 }) => {
   const sizeClass = size === "sm" ? "h-8 px-3 text-[12.5px] rounded-control-sm" : "h-[37px] px-[12px] text-[13px] rounded-control";
   const [open, setOpen] = useState(defaultOpen);
   const [openUpwards, setOpenUpwards] = useState(false);
   const [searchText, setSearchText] = useState("");
+  const [spot, setSpot] = useState(null);
   const ref = useRef(null);
+  const listRef = useRef(null);
   const inputRef = useRef(null);
   const searchRef = useRef(null);
 
   useEffect(() => {
     const handler = (e) => {
-      if (ref.current && !ref.current.contains(e.target)) setOpen(false);
+      if (ref.current && !ref.current.contains(e.target) && !listRef.current?.contains(e.target)) setOpen(false);
     };
     document.addEventListener("mousedown", handler);
     document.addEventListener("touchstart", handler);
@@ -75,6 +81,17 @@ const Dropdown = ({
 
     const checkPlacement = () => {
       if (!ref.current) return;
+      if (floating) {
+        const box = ref.current.getBoundingClientRect();
+        const up = window.innerHeight - box.bottom < 260 && box.top > window.innerHeight - box.bottom;
+        setSpot({
+          position: "fixed",
+          left: box.left,
+          width: box.width,
+          ...(up ? { bottom: window.innerHeight - box.top + 4 } : { top: box.bottom + 4 }),
+        });
+        return;
+      }
       if (placement === "top") {
         setOpenUpwards(true);
         return;
@@ -102,7 +119,7 @@ const Dropdown = ({
       window.removeEventListener("resize", checkPlacement);
       window.removeEventListener("scroll", checkPlacement, true);
     };
-  }, [open, placement]);
+  }, [open, placement, floating]);
 
   const positionClass =
     placement === "top" || (placement === "auto" && openUpwards)
@@ -140,6 +157,17 @@ const Dropdown = ({
     setOpen(false);
     setSearchText("");
   };
+
+  useEffect(() => {
+    if (!open || !floating) return undefined;
+    const escape = (e) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("keydown", escape);
+    return () => document.removeEventListener("keydown", escape);
+  }, [open, floating]);
+
+  const place = (list) => (floating ? spot && createPortal(list, document.body) : list);
 
   if (editable) {
     const displayText = searchText !== "" ? searchText : value || "";
@@ -276,6 +304,7 @@ const Dropdown = ({
         }}
         disabled={disabled}
         aria-expanded={open}
+        aria-label={ariaLabel && `${ariaLabel}, ${displayValue}`}
         className={`w-full flex items-center justify-between gap-2 border bg-white text-ink transition-colors ${open ? "border-brand" : "border-line hover:bg-surface"} ${sizeClass} ${
           disabled ? "opacity-60 cursor-not-allowed" : "cursor-pointer"
         }`}
@@ -288,9 +317,11 @@ const Dropdown = ({
           className={`w-[14px] h-[14px] text-ink transition-transform shrink-0 pointer-events-none ${open ? "rotate-180" : ""}`}
         />
       </button>
-      {open && !disabled && (
+      {open && !disabled && place(
         <div
-          className={`absolute left-0 ${positionClass} z-[9999] ${optionsClassName} bg-white border border-line rounded-control shadow-pop overflow-hidden`}
+          ref={listRef}
+          style={floating ? spot : undefined}
+          className={`${floating ? "" : `absolute left-0 ${positionClass} ${optionsClassName}`} z-[9999] bg-white border border-line rounded-control shadow-pop overflow-hidden`}
         >
           {searchable && (
             <div className="border-b border-line-soft p-1.5">
