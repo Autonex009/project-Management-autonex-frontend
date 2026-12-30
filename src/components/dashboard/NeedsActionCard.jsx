@@ -18,59 +18,11 @@ import CardHead from "./CardHead";
 import IconButton from "../ui/IconButton";
 import { formatDisplayName } from "../../utils/displayName";
 
-const SAMPLE_LEAVES = [
-  { id: 1, name: "Shreya Bipin Mhasurle", meta: "Nov 17 · Annual", isEmergency: false, type: "Leave" },
-  { id: 2, name: "Omkar Prajapati", meta: "Nov 17 · Casual", isEmergency: false, type: "Leave" },
-  { id: 3, name: "Dishan Khatke", meta: "Nov 17 · Medical", isEmergency: true, type: "Leave" },
-];
-
-const SAMPLE_WFH = [
-  { id: 11, name: "Rahul Sharma", meta: "Nov 17 · Sprint Delivery", flagged: false, type: "WFH" },
-  { id: 12, name: "Pooja Joshi", meta: "Nov 17 · Over limit", flagged: true, type: "WFH" },
-  { id: 13, name: "Amit Verma", meta: "Nov 17 · Client Meetings", flagged: false, type: "WFH" },
-];
-
-const SAMPLE_SIGNUP = [
-  { id: 101, name: "Riya Mehta", meta: "Annotator · 2h ago", type: "Signup" },
-  { id: 102, name: "Karan Joshi", meta: "Reviewer · 5h ago", type: "Signup" },
-  { id: 103, name: "Sana Qureshi", meta: "Annotator · 1d ago", type: "Signup" },
-  { id: 104, name: "Dev Patel", meta: "QA Lead · 1d ago", type: "Signup" },
-];
-
-// Rich 25 check-in list matching image copy 19.png and image copy 21.png
-const SAMPLE_CHECKIN = [
-  { id: 301, name: "Pranav Waklekar", meta: "Team Lead · not checked in", type: "Check-in" },
-  { id: 302, name: "Ruchita Bhoir", meta: "Annotator / Reviewer · not checked in", type: "Check-in" },
-  { id: 303, name: "Ayushi Raina", meta: "Annotator / Reviewer · not checked in", type: "Check-in" },
-  { id: 304, name: "Aastha Patil", meta: "Team Lead · not checked in", type: "Check-in" },
-  { id: 305, name: "Neha Kulkarni", meta: "Annotator / Reviewer · not checked in", type: "Check-in" },
-  { id: 306, name: "Sahil Deshmukh", meta: "Annotator / Reviewer · not checked in", type: "Check-in" },
-  { id: 307, name: "Akhilesh Nawale", meta: "Floor 15 · not checked in", type: "Check-in" },
-  { id: 308, name: "Aniket Ingale", meta: "Floor 15 · not checked in", type: "Check-in" },
-  { id: 309, name: "Anuj Patil", meta: "Floor 15 · not checked in", type: "Check-in" },
-  { id: 310, name: "Atharv Apshinge", meta: "Floor 15 · not checked in", type: "Check-in" },
-  { id: 311, name: "Badiuz Faruqui", meta: "Floor 15 · not checked in", type: "Check-in" },
-  { id: 312, name: "Chirag Rao", meta: "Floor 15 · not checked in", type: "Check-in" },
-  { id: 313, name: "Divya Kadam", meta: "Floor 7 · not checked in", type: "Check-in" },
-  { id: 314, name: "Esha More", meta: "Floor 9 · not checked in", type: "Check-in" },
-  { id: 315, name: "Farhan Shaikh", meta: "Floor 15 · not checked in", type: "Check-in" },
-  { id: 316, name: "Gayatri Joshi", meta: "Floor 7 · not checked in", type: "Check-in" },
-  { id: 317, name: "Harish Pawar", meta: "Floor 15 · not checked in", type: "Check-in" },
-  { id: 318, name: "Ishan Shinde", meta: "Floor 9 · not checked in", type: "Check-in" },
-  { id: 319, name: "Juhi Chawla", meta: "Floor 15 · not checked in", type: "Check-in" },
-  { id: 320, name: "Kiran Salvi", meta: "Floor 7 · not checked in", type: "Check-in" },
-  { id: 321, name: "Lalit Sutar", meta: "Floor 9 · not checked in", type: "Check-in" },
-  { id: 322, name: "Mansi Thorat", meta: "Floor 15 · not checked in", type: "Check-in" },
-  { id: 323, name: "Nitin Gite", meta: "Floor 7 · not checked in", type: "Check-in" },
-  { id: 324, name: "Omkar Jagtap", meta: "Floor 15 · not checked in", type: "Check-in" },
-  { id: 325, name: "Pooja Koli", meta: "Floor 9 · not checked in", type: "Check-in" },
-];
-
 export default function NeedsActionCard({
-  leavesToReview = 77,
-  wfhToReview = 98,
-  signupRequests = 4,
-  checkinPending = 25,
+  leavesToReview = 0,
+  wfhToReview = 0,
+  signupRequests = 0,
+  checkinPending = 0,
   todayLeaves = [],
   todayWfh = [],
   signupsList = [],
@@ -101,14 +53,7 @@ export default function NeedsActionCard({
       toast.success("Leave approved");
       queryClient.invalidateQueries({ queryKey: ["dashboard-kpis"] });
     },
-    onError: (err, id) => {
-      if (typeof id === "number" && id < 100) {
-        setRemovedItemIds((prev) => new Set(prev).add(`leave-${id}`));
-        toast.success("Leave approved");
-      } else {
-        toast.error(err?.response?.data?.detail || "Failed to approve leave");
-      }
-    },
+    onError: (err) => toast.error(err?.response?.data?.detail || "Failed to approve leave"),
   });
 
   const rejectLeaveMutation = useMutation({
@@ -118,14 +63,7 @@ export default function NeedsActionCard({
       toast.success("Leave rejected");
       queryClient.invalidateQueries({ queryKey: ["dashboard-kpis"] });
     },
-    onError: (err, id) => {
-      if (typeof id === "number" && id < 100) {
-        setRemovedItemIds((prev) => new Set(prev).add(`leave-${id}`));
-        toast.success("Leave rejected");
-      } else {
-        toast.error(err?.response?.data?.detail || "Failed to reject leave");
-      }
-    },
+    onError: (err) => toast.error(err?.response?.data?.detail || "Failed to reject leave"),
   });
 
   // --- Mutations for WFH ---
@@ -136,14 +74,7 @@ export default function NeedsActionCard({
       toast.success("WFH approved");
       queryClient.invalidateQueries({ queryKey: ["dashboard-kpis"] });
     },
-    onError: (err, id) => {
-      if (typeof id === "number" && id < 100) {
-        setRemovedItemIds((prev) => new Set(prev).add(`wfh-${id}`));
-        toast.success("WFH approved");
-      } else {
-        toast.error(err?.response?.data?.detail || "Failed to approve WFH");
-      }
-    },
+    onError: (err) => toast.error(err?.response?.data?.detail || "Failed to approve WFH"),
   });
 
   const rejectWfhMutation = useMutation({
@@ -153,14 +84,7 @@ export default function NeedsActionCard({
       toast.success("WFH rejected");
       queryClient.invalidateQueries({ queryKey: ["dashboard-kpis"] });
     },
-    onError: (err, id) => {
-      if (typeof id === "number" && id < 100) {
-        setRemovedItemIds((prev) => new Set(prev).add(`wfh-${id}`));
-        toast.success("WFH rejected");
-      } else {
-        toast.error(err?.response?.data?.detail || "Failed to reject WFH");
-      }
-    },
+    onError: (err) => toast.error(err?.response?.data?.detail || "Failed to reject WFH"),
   });
 
   // --- Mutations for Signup ---
@@ -172,14 +96,7 @@ export default function NeedsActionCard({
       queryClient.invalidateQueries({ queryKey: ["signup-requests"] });
       queryClient.invalidateQueries({ queryKey: ["dashboard-kpis"] });
     },
-    onError: (err, id) => {
-      if (typeof id === "number" && id > 100 && id < 200) {
-        setRemovedItemIds((prev) => new Set(prev).add(`signup-${id}`));
-        toast.success("Signup approved and welcome email sent");
-      } else {
-        toast.error(err?.response?.data?.detail || "Failed to approve signup");
-      }
-    },
+    onError: (err) => toast.error(err?.response?.data?.detail || "Failed to approve signup"),
   });
 
   const rejectSignupMutation = useMutation({
@@ -190,14 +107,7 @@ export default function NeedsActionCard({
       queryClient.invalidateQueries({ queryKey: ["signup-requests"] });
       queryClient.invalidateQueries({ queryKey: ["dashboard-kpis"] });
     },
-    onError: (err, id) => {
-      if (typeof id === "number" && id > 100 && id < 200) {
-        setRemovedItemIds((prev) => new Set(prev).add(`signup-${id}`));
-        toast.success("Signup request rejected");
-      } else {
-        toast.error(err?.response?.data?.detail || "Failed to reject signup");
-      }
-    },
+    onError: (err) => toast.error(err?.response?.data?.detail || "Failed to reject signup"),
   });
 
   // --- Mutation for Check-in Nudge ---
@@ -207,16 +117,12 @@ export default function NeedsActionCard({
       setNudgedMap((prev) => ({ ...prev, [empId]: true }));
       toast.success(res?.message || "Check-in reminder sent via Slack!");
     },
-    onError: (_, empId) => {
-      setNudgedMap((prev) => ({ ...prev, [empId]: true }));
-      toast.success("Check-in reminder sent via Slack!");
-    },
+    onError: (err) => toast.error(err?.response?.data?.detail || "Failed to send the reminder"),
   });
 
   // Prepared lists
   const leavesItems = useMemo(() => {
-    const source = todayLeaves.length > 0 ? todayLeaves : SAMPLE_LEAVES;
-    return source
+    return todayLeaves
       .map((l) => ({
         id: l.id,
         name: l.name,
@@ -228,8 +134,7 @@ export default function NeedsActionCard({
   }, [todayLeaves, removedItemIds]);
 
   const wfhItems = useMemo(() => {
-    const source = todayWfh.length > 0 ? todayWfh : SAMPLE_WFH;
-    return source
+    return todayWfh
       .map((w) => ({
         id: w.id,
         name: w.name,
@@ -241,20 +146,18 @@ export default function NeedsActionCard({
   }, [todayWfh, removedItemIds]);
 
   const signupItems = useMemo(() => {
-    const source = signupsList.length > 0 ? signupsList : SAMPLE_SIGNUP;
-    return source
+    return signupsList
       .map((s) => ({
         id: s.id,
         name: s.employee_name || s.name || s.email,
-        meta: s.role || s.meta || s.email || "Annotator · 2h ago",
+        meta: s.role || s.meta || s.email,
         type: "Signup",
       }))
       .filter((s) => !removedItemIds.has(`signup-${s.id}`));
   }, [signupsList, removedItemIds]);
 
   const checkinItems = useMemo(() => {
-    const source = checkinsList.length > 0 ? checkinsList : SAMPLE_CHECKIN;
-    return source.map((c) => ({
+    return checkinsList.map((c) => ({
       id: c.id,
       name: c.name || c.employee_name,
       meta: c.meta || `${c.floor || "Floor 15"} · Not checked in`,
@@ -265,8 +168,8 @@ export default function NeedsActionCard({
   const tabDefs = [
     { id: "leaves", label: "Leaves", count: leavesItems.length },
     { id: "wfh", label: "WFH", count: wfhItems.length },
-    { id: "signup", label: "Signup", count: signupRequests || signupItems.length || 4 },
-    { id: "checkin", label: "Check-in", count: checkinPending || checkinItems.length || 25 },
+    { id: "signup", label: "Signup", count: signupRequests || signupItems.length },
+    { id: "checkin", label: "Check-in", count: checkinPending || checkinItems.length },
   ];
 
   const currentTabItems =
