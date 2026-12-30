@@ -1,7 +1,7 @@
 /* eslint-disable react/prop-types */
 import { useMemo, useState } from "react";
 import { addMonths, format, parseISO } from "date-fns";
-import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, X } from "lucide-react";
 import { weeksOf } from "../../utils/monthWeeks";
 import IconButton from "./IconButton";
 
@@ -45,8 +45,10 @@ export default function RangeCalendar({ from, to, onChange }) {
           {show(`${month}-01`, "MMMM yyyy")}
         </strong>
         <div className="flex gap-[5px]">
+          <IconButton icon={ChevronsLeft} size="sm" label="Previous year" onClick={() => step(-12)} />
           <IconButton icon={ChevronLeft} size="sm" label="Previous month" onClick={() => step(-1)} />
           <IconButton icon={ChevronRight} size="sm" label="Next month" onClick={() => step(1)} />
+          <IconButton icon={ChevronsRight} size="sm" label="Next year" onClick={() => step(12)} />
         </div>
       </div>
 

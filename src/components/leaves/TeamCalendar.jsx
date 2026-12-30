@@ -1,7 +1,7 @@
 /* eslint-disable react/prop-types */
 import { useMemo, useState } from "react";
 import { format, parseISO } from "date-fns";
-import { Check, ChevronLeft, ChevronRight, Home, Plus, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Home, Plus, X } from "lucide-react";
 import toast from "react-hot-toast";
 import Badge from "../ui/Badge";
 import Button from "../ui/Button";
@@ -76,11 +76,13 @@ const layoutWeek = (week, eventsOn) => {
   return { bars: shown, more };
 };
 
-const MonthArrows = ({ size, onPrev, onNext, children }) => (
+const MonthArrows = ({ size, onPrev, onNext, onYear, children }) => (
   <>
+    <IconButton icon={ChevronsLeft} size={size} label="Previous year" onClick={() => onYear(-1)} />
     <IconButton icon={ChevronLeft} size={size} label="Previous month" onClick={onPrev} />
     {children}
     <IconButton icon={ChevronRight} size={size} label="Next month" onClick={onNext} />
+    <IconButton icon={ChevronsRight} size={size} label="Next year" onClick={() => onYear(1)} />
   </>
 );
 
@@ -181,6 +183,7 @@ export default function TeamCalendar({
   onPick,
   onPrev,
   onNext,
+  onYear,
   isLoading,
   eventsByDate,
   holidaysMap,
@@ -297,9 +300,9 @@ export default function TeamCalendar({
         <div className="flex flex-col gap-[14px] px-[14px] py-4 lg:absolute lg:inset-0 lg:overflow-y-auto">
           <div className="hidden flex-col gap-[9px] lg:flex">
             <div className="flex items-center justify-between">
-              <strong className="text-[13px] font-semibold">{monthLabel}</strong>
-              <div className="flex gap-[5px]">
-                <MonthArrows size="sm" onPrev={onPrev} onNext={onNext} />
+              <strong className="text-[13px] font-semibold">{format(parseISO(`${monthStr}-01`), "MMM yyyy")}</strong>
+              <div className="flex gap-1">
+                <MonthArrows size="xs" onPrev={onPrev} onNext={onNext} onYear={onYear} />
               </div>
             </div>
             <MiniMonth weeks={weeks} monthStr={monthStr} selectedDate={selectedDate} todayStr={todayStr} onPick={onPick} />
@@ -360,7 +363,7 @@ export default function TeamCalendar({
       >
         <div className="flex min-h-[58px] flex-wrap items-center gap-2 px-4 py-[10px]">
           <h2 className="mr-1.5 text-[17.5px] font-bold tracking-[-0.02em]">{monthLabel}</h2>
-          <MonthArrows size="md" onPrev={onPrev} onNext={onNext}>
+          <MonthArrows size="md" onPrev={onPrev} onNext={onNext} onYear={onYear}>
             <Button variant="outline" size="sm" className="!min-h-[30px] !px-[11px] !text-[12.5px]" onClick={() => onPick(todayStr)}>
               Today
             </Button>

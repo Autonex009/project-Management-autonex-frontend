@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from "react";
 import {
-  ChevronLeft, ChevronRight, X, Clock, CheckCircle2,
+  ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, X, Clock, CheckCircle2,
   Calendar, AlertCircle, PlayCircle, Star, Ban, UserCheck,
   UserPlus
 } from "lucide-react";
@@ -697,7 +697,19 @@ export default function PipelineCalendar({
             <Button
               variant="secondary"
               size="sm"
+              onClick={() => setYear((y) => y - 1)}
+              aria-label="Previous year"
+              title="Previous year"
+              className="h-7 w-7 p-0 flex items-center justify-center rounded-lg"
+            >
+              <ChevronsLeft className="w-3.5 h-3.5" />
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
               onClick={prevMonth}
+              aria-label="Previous month"
+              title="Previous month"
               className="h-7 w-7 p-0 flex items-center justify-center rounded-lg"
             >
               <ChevronLeft className="w-3.5 h-3.5" />
@@ -714,9 +726,21 @@ export default function PipelineCalendar({
               variant="secondary"
               size="sm"
               onClick={nextMonth}
+              aria-label="Next month"
+              title="Next month"
               className="h-7 w-7 p-0 flex items-center justify-center rounded-lg"
             >
               <ChevronRight className="w-3.5 h-3.5" />
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setYear((y) => y + 1)}
+              aria-label="Next year"
+              title="Next year"
+              className="h-7 w-7 p-0 flex items-center justify-center rounded-lg"
+            >
+              <ChevronsRight className="w-3.5 h-3.5" />
             </Button>
           </div>
           <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
