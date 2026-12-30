@@ -17,7 +17,6 @@ import { downloadExcelFile } from "../utils/excelDownload";
 import {
   Plus,
   Edit,
-  Trash2,
   X,
   User,
   ChevronDown,
@@ -69,15 +68,18 @@ import {
   bucketWorkforce,
 } from "../utils/workforce";
 import { formatDisplayName, getNameInitials } from "../utils/displayName";
+import useShowEmployee from "../hooks/useShowEmployee";
+import useUpdateEmployee from "../hooks/useUpdateEmployee";
 import Table, {
   ColumnTemplates,
   formatDateDeterministic,
 } from "../components/ui/Table";
-import Dropdown from "../components/ui/Dropdown";
 import MultiSelect from "../components/ui/MultiSelect";
 import Spinner from "../components/ui/LoadingSpinner";
 import Button from "../components/ui/Button";
 import Modal from "../components/ui/Modal";
+import EmployeeFormModal from "../components/employee/EmployeeFormModal";
+import { problemText } from "../components/internships/internshipParts";
 import EmployeeDocumentDrawer, { DocProgressBadge } from "../components/EmployeeDocumentDrawer";
 
 const LEAVE_TYPE_LABELS = {
@@ -692,201 +694,6 @@ function EmployeeCredentialsModal({ credentials, onClose }) {
 // Order matters only for the dropdown. "Team Lead" grants the PM portal in read-only
 // form — the mapping that makes that happen lives in DESIGNATION_ROLE_MAP
 // (backend/app/api/employees.py) and DESIGNATION_ACCESS (backend/app/api/auth.py).
-const ALLOWED_DESIGNATIONS = [
-  "Admin",
-  "HR",
-  "Annotator/ Reviewer",
-  "Program Manager",
-  "Team Lead",
-  "Developer",
-];
-
-// Custom Multi-Select Dropdown Component
-const MultiSelectDropdown = ({
-  name,
-  defaultValue = [],
-  predefinedSkills,
-  queryClient,
-  required = false,
-}) => {
-  const [isOpen, setIsOpen] = useState(false);
-  const [selectedSkills, setSelectedSkills] = useState(defaultValue);
-  const [customSkill, setCustomSkill] = useState("");
-  const [allSkills, setAllSkills] = useState(predefinedSkills);
-  const dropdownRef = useRef(null);
-
-  // Update allSkills when predefinedSkills changes
-  useEffect(() => {
-    setAllSkills(predefinedSkills);
-  }, [predefinedSkills]);
-
-  useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
-        setIsOpen(false);
-      }
-    };
-
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
-
-  const toggleSkill = (skill) => {
-    setSelectedSkills((prev) =>
-      prev.includes(skill) ? prev.filter((s) => s !== skill) : [...prev, skill],
-    );
-  };
-
-  const addCustomSkill = async () => {
-    const skill = customSkill.trim();
-    if (skill && !allSkills.includes(skill)) {
-      // Add to local state immediately
-      setAllSkills((prev) => [...prev, skill]);
-      setSelectedSkills((prev) => [...prev, skill]);
-      setCustomSkill("");
-
-      // Create skill in backend and refresh the list
-      try {
-        await skillApi.create({ name: skill });
-        queryClient.invalidateQueries(["skills"]);
-      } catch (error) {
-        console.error("Failed to create skill:", error);
-        toast.error("Failed to create custom skill");
-      }
-    }
-  };
-
-  const handleKeyPress = (e) => {
-    if (e.key === "Enter") {
-      e.preventDefault();
-      addCustomSkill();
-    }
-  };
-
-  return (
-    <div ref={dropdownRef} className="relative">
-      {/* Hidden input to submit form data */}
-      <input type="hidden" name={name} value={selectedSkills.join(",")} />
-
-      {/* Dropdown trigger */}
-      <div
-        onClick={() => setIsOpen(!isOpen)}
-        className="min-h-[37px] w-full cursor-pointer rounded-control border border-line bg-white px-3 py-1.5 outline-none flex items-center justify-between min-h-[42px]"
-      >
-        <div className="flex flex-wrap gap-1 flex-1">
-          {selectedSkills.length > 0 ? (
-            selectedSkills.map((skill, idx) => (
-              <span
-                key={idx}
-                className="inline-flex items-center gap-1 rounded-md border border-brand-line bg-brand-soft px-2 py-0.5 text-[11.5px] font-semibold text-brand-dark"
-              >
-                {skill}
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    toggleSkill(skill);
-                  }}
-                  className="hover:text-red-600 transition-colors"
-                  title="Remove skill"
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              </span>
-            ))
-          ) : (
-            <span className="text-[13px] text-muted">Select skills...</span>
-          )}
-        </div>
-        <ChevronDown
-          className={`w-4 h-4 text-gray-400 transition-transform ${isOpen ? "rotate-180" : ""}`}
-        />
-      </div>
-
-      {/* Dropdown menu */}
-      {isOpen && (
-        <div className="absolute z-50 w-full mt-1 bg-white border border-gray-350 rounded-lg shadow-xl max-h-80 flex flex-col overflow-hidden">
-          <div className="overflow-y-auto flex-1">
-            {allSkills.length === 0 ? (
-              <div className="px-4 py-3 text-sm text-gray-500 text-center">
-                No skills available. Add one below!
-              </div>
-            ) : (
-              allSkills.map((skill) => (
-                <div
-                  key={skill}
-                  className="flex items-center justify-between px-4 py-2 hover:bg-gray-50 cursor-pointer transition-colors group"
-                >
-                  <label className="flex items-center flex-1 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={selectedSkills.includes(skill)}
-                      onChange={() => toggleSkill(skill)}
-                      className="w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-brand"
-                    />
-                    <span className="ml-2 text-sm text-gray-900">{skill}</span>
-                  </label>
-                  <button
-                    type="button"
-                    onClick={async (e) => {
-                      e.stopPropagation();
-                      try {
-                        const skillObj = (
-                          queryClient.getQueryData(["skills"]) || []
-                        ).find((s) => s.name === skill);
-                        if (skillObj) {
-                          await skillApi.delete(skillObj.id);
-                          queryClient.invalidateQueries(["skills"]);
-                        }
-                        setAllSkills((prev) => prev.filter((s) => s !== skill));
-                        setSelectedSkills((prev) =>
-                          prev.filter((s) => s !== skill),
-                        );
-                        toast.success(`Skill "${skill}" deleted`);
-                      } catch (err) {
-                        toast.error("Failed to delete skill");
-                      }
-                    }}
-                    className="text-slate-400 hover:text-red-500 opacity-0 group-hover:opacity-100 p-1 transition-opacity"
-                    title="Delete skill"
-                  >
-                    <Trash2 className="w-3 h-3" />
-                  </button>
-                </div>
-              ))
-            )}
-          </div>
-
-          {/* Add custom skill section */}
-          <div className="border-t border-slate-200 p-3 bg-slate-50 flex-shrink-0">
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={customSkill}
-                onChange={(e) => setCustomSkill(e.target.value)}
-                onKeyPress={handleKeyPress}
-                placeholder="Add custom skill..."
-                className="flex-1 px-3 py-1.5 text-sm border border-slate-350 rounded-md focus:ring-2 focus:ring-blue-100 focus:border-brand outline-none transition-all"
-              />
-              <Button
-                type="button"
-                variant="blue"
-                size="sm"
-                onClick={addCustomSkill}
-              >
-                Add
-              </Button>
-            </div>
-            <p className="mt-1.5 text-[11px] text-slate-400 font-medium">
-              Press Enter or click Add
-            </p>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-};
-
 const DesignationMultiSelect = ({ options, value, onChange }) => {
   const [isOpen, setIsOpen] = useState(false);
   const ref = useRef(null);
@@ -1245,9 +1052,6 @@ const EmployeesPage = () => {
   const [convertToFulltimeTarget, setConvertToFulltimeTarget] = useState(null);
   const [newlyCreatedCredentials, setNewlyCreatedCredentials] = useState(null);
   const [docDrawerEmployee, setDocDrawerEmployee] = useState(null);
-  const [formDesignation, setFormDesignation] = useState("Annotator/ Reviewer");
-  const [formEmployeeType, setFormEmployeeType] = useState("Full-time");
-  const [formWorkModel, setFormWorkModel] = useState("WFO");
   const PAGE_SIZE = 10;
 
   // ============================================================
@@ -1454,6 +1258,12 @@ const EmployeesPage = () => {
   });
 
   const employees = paginatedEmployeesData?.items || [];
+  const showRow = useShowEmployee({
+    ready: Boolean(paginatedEmployeesData),
+    rows: employees,
+    findPage: (id) => employeeApi.getListPage(id, PAGE_SIZE),
+    setPage: setCurrentPage,
+  });
   const totalEmployeesFiltered = paginatedEmployeesData?.total ?? employees.length;
   const [isExporting, setIsExporting] = useState(false);
 
@@ -1624,64 +1434,13 @@ const EmployeesPage = () => {
       }
     },
     onError: (err) => {
-      toast.error(err.response?.data?.detail || "Failed to create employee");
+      toast.error(problemText(err, "Failed to create employee"));
     },
   });
 
-  const updateMutation = useMutation({
-    mutationFn: async ({ id, data, previousStatus }) => {
-      const res = await employeeApi.update(id, data);
-      return res;
-    },
-    onSuccess: (res, variables) => {
-      // 1. Surgical In-Memory Cache Surgery (Law 3): Immediately update the employee in all active paginated queries in RAM
-      queryClient.setQueriesData({ queryKey: ["employees-paginated"] }, (old) => {
-        if (!old || !old.items) return old;
-        return {
-          ...old,
-          items: old.items.map((emp) =>
-            emp.id === res.id
-              ? {
-                  ...emp,
-                  ...res,
-                  assigned_projects: emp.assigned_projects || res.assigned_projects,
-                  managers: emp.managers || res.managers,
-                }
-              : emp
-          ),
-        };
-      });
-
-      // 2. Sync canonical employee-profile key
-      queryClient.setQueryData(["employee-profile", res.id], res);
-
-      // 3. Mark queries stale for background synchronization
-      queryClient.invalidateQueries({ queryKey: ["employees-paginated"] });
-      queryClient.invalidateQueries({ queryKey: ["employees"] });
-      queryClient.invalidateQueries({ queryKey: ["employee-stats"] });
-      queryClient.invalidateQueries({ queryKey: ["all-employees-kpis"] });
-      queryClient.invalidateQueries({ queryKey: ["allocations"] });
-      queryClient.invalidateQueries({ queryKey: ["skills"] });
-      queryClient.invalidateQueries({ queryKey: ["dashboard-kpis"] });
-      queryClient.invalidateQueries({ queryKey: ["leave-balances"] });
-      queryClient.invalidateQueries({ queryKey: ["employee-profile"] });
-      setIsModalOpen(false);
-      setEditingEmployee(null);
-
-      const newStatus = (variables?.data?.status || "").toLowerCase();
-      const oldStatus = (variables?.previousStatus || "").toLowerCase();
-      if (newStatus === "inactive" && oldStatus !== "inactive") {
-        toast.success(
-          "Status updated to Inactive and assigned projects removed",
-        );
-      } else {
-        toast.success("Employee updated successfully");
-      }
-
-    },
-    onError: (err) => {
-      toast.error(err.response?.data?.detail || "Failed to update employee");
-    },
+  const updateMutation = useUpdateEmployee(() => {
+    setIsModalOpen(false);
+    setEditingEmployee(null);
   });
 
   const archiveMutation = useMutation({
@@ -1774,20 +1533,17 @@ const EmployeesPage = () => {
 
   const handleOpenEditModal = async (employeeRow) => {
     setEditingEmployee(employeeRow);
-    setFormDesignation(employeeRow.designation || "Annotator/ Reviewer");
-    setFormEmployeeType(employeeRow.employee_type || "Full-time");
-    setFormWorkModel(employeeRow.work_model || "WFO");
     setIsModalOpen(true);
 
     try {
       const fresh = await employeeApi.getOne(employeeRow.id);
       if (fresh) {
         setEditingEmployee((curr) =>
-          curr && curr.id === employeeRow.id ? { ...curr, ...fresh } : curr
+          // Managers and projects are only worked out for the list.
+          curr && curr.id === employeeRow.id
+            ? { ...curr, ...fresh, managers: curr.managers, assigned_projects: curr.assigned_projects }
+            : curr
         );
-        setFormDesignation(fresh.designation || employeeRow.designation || "Annotator/ Reviewer");
-        setFormEmployeeType(fresh.employee_type || employeeRow.employee_type || "Full-time");
-        setFormWorkModel(fresh.work_model || employeeRow.work_model || "WFO");
       }
     } catch {
       // Fallback silently to existing row data
@@ -1797,62 +1553,6 @@ const EmployeesPage = () => {
   const closeEmployeeModal = () => {
     setIsModalOpen(false);
     setEditingEmployee(null);
-    setFormDesignation("Annotator/ Reviewer");
-    setFormEmployeeType("Full-time");
-    setFormWorkModel("WFO");
-  };
-
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    const formData = new FormData(e.target);
-    const skillsRaw = formData.get("skills");
-    const skills = skillsRaw
-      ? skillsRaw
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean)
-      : [];
-
-    if (skills.length === 0) {
-      toast.error("Please select at least one skill");
-      return;
-    }
-
-    const dojVal = formData.get("date_of_joining");
-    const ftStartDate = formData.get("converted_to_fulltime_at");
-
-    const data = {
-      name: formData.get("name"),
-      email: formData.get("email"),
-      razorpay_email: formData.get("razorpay_email")?.trim() ? formData.get("razorpay_email").trim().toLowerCase() : null,
-      slack_user_id: formData.get("slack_user_id")?.trim() || null,
-      date_of_joining: dojVal?.trim() || null,
-      converted_to_fulltime_at:
-        formEmployeeType === "Full-time"
-          ? (ftStartDate?.trim() || null)
-          : null,
-      employee_type: formData.get("employee_type"),
-      work_model: formData.get("work_model") || "WFO",
-      designation: formData.get("designation") || "Annotator/ Reviewer",
-      working_hours_per_day: parseFloat(formData.get("working_hours_per_day")),
-      weekly_availability: parseFloat(formData.get("weekly_availability")),
-      skills,
-      // productivity_baseline removed
-      // `status` is deliberately not sent. Active/Inactive is derived from
-      // leave + allocations now, and status only carries the archived flag.
-      // The create schema defaults it to "active" and the update endpoint uses
-      // exclude_unset, so omitting it preserves whatever is stored.
-    };
-
-    if (editingEmployee) {
-      updateMutation.mutate({
-        id: editingEmployee.id,
-        data,
-        previousStatus: editingEmployee.status || "active",
-      });
-    } else {
-      createMutation.mutate(data);
-    }
   };
 
   const designationOptions = Array.from(
@@ -2258,9 +1958,6 @@ const EmployeesPage = () => {
           size="lg"
           onClick={() => {
             setEditingEmployee(null);
-            setFormDesignation("Annotator/ Reviewer");
-            setFormEmployeeType("Full-time");
-            setFormWorkModel("WFO");
             setIsModalOpen(true);
           }}
         >
@@ -2576,6 +2273,7 @@ const EmployeesPage = () => {
           },
         ].filter(Boolean)}
         data={employees}
+        rowClassName={showRow}
         totalItems={paginatedEmployeesData?.total || 0}
         currentPage={currentPage}
         pageSize={PAGE_SIZE}
@@ -2650,240 +2348,20 @@ const EmployeesPage = () => {
         />
       )}
 
-      <Modal
-        isOpen={isModalOpen}
-        onClose={closeEmployeeModal}
-        size="2xl"
-        maxHeight="95vh"
-      >
-        <Modal.Header onClose={closeEmployeeModal}>
-          <h2 className="text-[15px] font-semibold text-ink">
-            {editingEmployee ? "Edit Employee" : "Add Employee"}
-          </h2>
-        </Modal.Header>
-        <form
-          key={`${editingEmployee?.id || "new"}-${editingEmployee?.converted_to_fulltime_at || ""}-${editingEmployee?.date_of_joining || ""}-${editingEmployee?.updated_at || ""}`}
-          onSubmit={handleSubmit}
-          className="flex-1 flex flex-col min-h-0"
-          id="employee-form"
-        >
-          <Modal.Body className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="field-label mb-1">
-                  Full Name <span className="-ml-1 text-[#B01732]">*</span>
-                </label>
-                <input
-                  type="text"
-                  name="name"
-                  required
-                  defaultValue={editingEmployee?.name}
-                  className="input"
-                  placeholder="John Doe"
-                />
-              </div>
-              <div>
-                <label className="field-label mb-1">
-                  Login Email <span className="-ml-1 text-[#B01732]">*</span>
-                </label>
-                <input
-                  type="email"
-                  name="email"
-                  required
-                  defaultValue={editingEmployee?.email}
-                  className="input"
-                  placeholder="john@example.com"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="field-label mb-1">
-                  Razorpay Email
-                </label>
-                <input
-                  type="email"
-                  name="razorpay_email"
-                  defaultValue={editingEmployee?.razorpay_email}
-                  className="input"
-                  placeholder="john.razorpay@example.com"
-                />
-              </div>
-              <div>
-                <label className="field-label mb-1">
-                  Slack User ID
-                </label>
-                <input
-                  type="text"
-                  name="slack_user_id"
-                  defaultValue={editingEmployee?.slack_user_id}
-                  className="input"
-                  placeholder="e.g. U0123456789"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div>
-                <label className="field-label mb-1">
-                  Designation <span className="-ml-1 text-[#B01732]">*</span>
-                </label>
-                <input
-                  type="hidden"
-                  name="designation"
-                  value={formDesignation}
-                />
-                <Dropdown
-                  options={ALLOWED_DESIGNATIONS.map((d) => ({
-                    value: d,
-                    label: d,
-                  }))}
-                  value={formDesignation}
-                  onChange={setFormDesignation}
-                  placeholder="Select designation"
-                />
-              </div>
-              <div>
-                <label className="field-label mb-1">
-                  Type <span className="-ml-1 text-[#B01732]">*</span>
-                </label>
-                <input
-                  type="hidden"
-                  name="employee_type"
-                  value={formEmployeeType}
-                />
-                <Dropdown
-                  options={[
-                    { value: "Full-time", label: "Full-time" },
-                    { value: "Part-time", label: "Part-time" },
-                    { value: "Intern", label: "Intern" },
-                    { value: "Contract", label: "Contract" },
-                  ]}
-                  value={formEmployeeType}
-                  onChange={setFormEmployeeType}
-                  placeholder="Select type"
-                />
-              </div>
-              <div>
-                <label className="field-label mb-1">
-                  Work Model <span className="-ml-1 text-[#B01732]">*</span>
-                </label>
-                <input type="hidden" name="work_model" value={formWorkModel} />
-                <Dropdown
-                  options={[
-                    { value: "WFO", label: "WFO" },
-                    { value: "WFH", label: "WFH" },
-                    { value: "Hybrid", label: "Hybrid" },
-                  ]}
-                  value={formWorkModel}
-                  onChange={setFormWorkModel}
-                  placeholder="Select work model"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="field-label mb-1">
-                  Date of Joining (DOJ)
-                </label>
-                <input
-                  type="date"
-                  name="date_of_joining"
-                  defaultValue={
-                    editingEmployee?.date_of_joining
-                      ? String(editingEmployee.date_of_joining).split(/[T\s]/)[0]
-                      : ""
-                  }
-                  className="input"
-                />
-                <p className="mt-1 text-[11px] text-muted">Official joining date from joining letter</p>
-              </div>
-
-              {formEmployeeType === "Full-time" && (
-                <div>
-                  <label className="field-label mb-1">
-                    Date of Full Time
-                  </label>
-                  <input
-                    type="date"
-                    name="converted_to_fulltime_at"
-                    defaultValue={
-                      editingEmployee?.converted_to_fulltime_at
-                        ? String(editingEmployee.converted_to_fulltime_at).split(/[T\s]/)[0]
-                        : ""
-                    }
-                    className="input"
-                  />
-                  <p className="mt-1 text-[11px] text-muted">Full-time start date</p>
-                </div>
-              )}
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="field-label mb-1">
-                  Hours/Day <span className="-ml-1 text-[#B01732]">*</span>
-                </label>
-                <input
-                  type="number"
-                  name="working_hours_per_day"
-                  required
-                  step="0.5"
-                  min="1"
-                  max="24"
-                  defaultValue={editingEmployee?.working_hours_per_day || 8}
-                  onWheel={(e) => e.target.blur()}
-                  className="input"
-                />
-              </div>
-              <div>
-                <label className="field-label mb-1">
-                  Hours/Week <span className="-ml-1 text-[#B01732]">*</span>
-                </label>
-                <input
-                  type="number"
-                  name="weekly_availability"
-                  required
-                  step="0.5"
-                  min="1"
-                  max="168"
-                  defaultValue={editingEmployee?.weekly_availability || 40}
-                  onWheel={(e) => e.target.blur()}
-                  className="input"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="field-label mb-1">
-                Skills <span className="-ml-1 text-[#B01732]">*</span>
-              </label>
-              <MultiSelectDropdown
-                name="skills"
-                defaultValue={editingEmployee?.skills || []}
-                predefinedSkills={predefinedSkills}
-                queryClient={queryClient}
-              />
-            </div>
-          </Modal.Body>
-          <Modal.Footer>
-            <Button type="button" variant="cancel" onClick={closeEmployeeModal}>
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              form="employee-form"
-              disabled={createMutation.isPending || updateMutation.isPending}
-              isLoading={createMutation.isPending || updateMutation.isPending}
-            >
-              {!(createMutation.isPending || updateMutation.isPending) &&
-                (editingEmployee ? "Update Employee" : "Create Employee")}
-            </Button>
-          </Modal.Footer>
-        </form>
-      </Modal>
+      {isModalOpen && (
+        <EmployeeFormModal
+          key={editingEmployee?.id || "new"}
+          employee={editingEmployee}
+          skills={skillsData}
+          saving={createMutation.isPending || updateMutation.isPending}
+          onClose={closeEmployeeModal}
+          onSave={({ data, photo }) =>
+            editingEmployee
+              ? updateMutation.mutate({ id: editingEmployee.id, data, photo })
+              : createMutation.mutate(data)
+          }
+        />
+      )}
 
       {/* Temporary Credentials Delivery Confirmation Modal */}
       <EmployeeCredentialsModal

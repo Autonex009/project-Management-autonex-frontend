@@ -115,6 +115,7 @@ const EmployeeLayout = () => {
         // Temporarily disabled: { to: `${prefix}/leaderboard`, label: "Leaderboard" },
         { to: `${prefix}/leaves`, label: "Team Leaves" },
         { to: `${prefix}/my-leaves`, label: "My Leaves" },
+        { to: `${prefix}/internships`, label: "Internships" },
         { to: `${prefix}/side-projects`, label: "Side Projects" },
         { to: `${prefix}/guidelines`, label: "Guidelines" },
         { to: `${prefix}/referrals`, label: "Referrals" },
@@ -195,7 +196,6 @@ const EmployeeLayout = () => {
         homeHref={`${prefix}/dashboard`}
         filterDashboardCrumb={false}
         normalizeLightMode={false}
-        // chatRole omitted → <ChatWidget /> with no role (same as today)
         contentWrapperClass="w-full h-full"
         sidebarWidth={isPm ? undefined : 193}
       />

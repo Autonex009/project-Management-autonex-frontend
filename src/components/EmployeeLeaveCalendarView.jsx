@@ -6,6 +6,8 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
   Clock,
   Home,
   Plus,
@@ -313,12 +315,20 @@ export default function EmployeeLeaveCalendarView({
         {/* Mini Calendar */}
         <div>
           <div className="flex items-center justify-between mb-3">
-            <h3 className="text-[13.5px] font-bold text-ink">{monthLabel}</h3>
+            <h3 className="text-[13.5px] font-bold text-ink">{format(new Date(year, month - 1, 1), "MMM yyyy")}</h3>
             <div className="flex items-center gap-1">
               <button
                 type="button"
+                onClick={() => setYear((y) => y - 1)}
+                className="h-6 w-6 rounded-control-sm border border-line bg-white hover:bg-surface grid place-items-center text-ink transition-colors cursor-pointer"
+                aria-label="Previous year"
+              >
+                <ChevronsLeft className="h-3.5 w-3.5" strokeWidth={2} />
+              </button>
+              <button
+                type="button"
                 onClick={prevMonth}
-                className="h-7 w-7 rounded-control-sm border border-line bg-white hover:bg-surface grid place-items-center text-ink transition-colors cursor-pointer"
+                className="h-6 w-6 rounded-control-sm border border-line bg-white hover:bg-surface grid place-items-center text-ink transition-colors cursor-pointer"
                 aria-label="Previous month"
               >
                 <ChevronLeft className="h-3.5 w-3.5" strokeWidth={2} />
@@ -326,10 +336,18 @@ export default function EmployeeLeaveCalendarView({
               <button
                 type="button"
                 onClick={nextMonth}
-                className="h-7 w-7 rounded-control-sm border border-line bg-white hover:bg-surface grid place-items-center text-ink transition-colors cursor-pointer"
+                className="h-6 w-6 rounded-control-sm border border-line bg-white hover:bg-surface grid place-items-center text-ink transition-colors cursor-pointer"
                 aria-label="Next month"
               >
                 <ChevronRight className="h-3.5 w-3.5" strokeWidth={2} />
+              </button>
+              <button
+                type="button"
+                onClick={() => setYear((y) => y + 1)}
+                className="h-6 w-6 rounded-control-sm border border-line bg-white hover:bg-surface grid place-items-center text-ink transition-colors cursor-pointer"
+                aria-label="Next year"
+              >
+                <ChevronsRight className="h-3.5 w-3.5" strokeWidth={2} />
               </button>
             </div>
           </div>
@@ -459,6 +477,14 @@ export default function EmployeeLeaveCalendarView({
             <div className="flex items-center gap-1">
               <button
                 type="button"
+                onClick={() => setYear((y) => y - 1)}
+                className="h-8 w-8 rounded-control-sm border border-line bg-white hover:bg-surface grid place-items-center text-ink transition-colors cursor-pointer"
+                aria-label="Previous year"
+              >
+                <ChevronsLeft className="h-4 w-4" strokeWidth={2} />
+              </button>
+              <button
+                type="button"
                 onClick={prevMonth}
                 className="h-8 w-8 rounded-control-sm border border-line bg-white hover:bg-surface grid place-items-center text-ink transition-colors cursor-pointer"
                 aria-label="Previous month"
@@ -479,6 +505,14 @@ export default function EmployeeLeaveCalendarView({
                 aria-label="Next month"
               >
                 <ChevronRight className="h-4 w-4" strokeWidth={2} />
+              </button>
+              <button
+                type="button"
+                onClick={() => setYear((y) => y + 1)}
+                className="h-8 w-8 rounded-control-sm border border-line bg-white hover:bg-surface grid place-items-center text-ink transition-colors cursor-pointer"
+                aria-label="Next year"
+              >
+                <ChevronsRight className="h-4 w-4" strokeWidth={2} />
               </button>
             </div>
           </div>

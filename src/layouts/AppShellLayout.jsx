@@ -30,7 +30,6 @@ export default function AppShellLayout({
   homeLabel = "Autonex",
   filterDashboardCrumb = false, // Admin filters /admin/dashboard out of items
   normalizeLightMode = false,   // Admin only today
-  chatRole,                     // "admin" | undefined (Employee has no role prop today)
   outerBgClass = "bg-canvas",
   contentWrapperClass = "w-full space-y-5",
   sidebarWidth = 212,           // starting width, and the narrowest it can be dragged
@@ -319,11 +318,7 @@ export default function AppShellLayout({
         </main>
       </div>
 
-      {chatRole !== undefined ? (
-        <ChatWidget role={chatRole} />
-      ) : (
-        <ChatWidget />
-      )}
+      <ChatWidget />
 
       {/* Weekend Check-Out Confirmation Dialog */}
       <ConfirmDialog

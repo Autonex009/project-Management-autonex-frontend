@@ -213,7 +213,7 @@ export default function ProjectsSummaryCard({
     [maxHours]
   );
 
-  const effectiveTotal = totalItems ?? totalProjects ?? 123;
+  const effectiveTotal = totalItems ?? totalProjects ?? 0;
 
   const headerTitle = (
     <div className="flex min-w-0 flex-wrap items-center gap-2">

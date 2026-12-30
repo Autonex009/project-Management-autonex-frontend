@@ -1,102 +1,115 @@
-import React from "react";
+/* eslint-disable react/prop-types */
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { Bot, User, Wrench } from "lucide-react";
+import { Glyph } from "../employee/dashParts";
+import AnswerCards from "./AnswerCards";
+import ConfirmationCard from "./ConfirmationCard";
 import "./ChatMarkdown.css";
 
-/**
- * ChatMessage — renders a single message bubble (user or assistant).
- * Bot messages use react-markdown for full markdown rendering.
- */
-const ChatMessage = ({ role, content, isStreaming, toolName }) => {
-  const isUser = role === "user";
-  const isToolCall = role === "tool_call";
+const LOOKING_UP = {
+  get_leave_balance: "Checking your leave balance",
+  get_my_leaves: "Checking your leave history",
+  get_wfh_usage: "Checking your work from home days",
+  get_my_projects: "Finding your projects",
+  get_holidays: "Looking at the holiday calendar",
+  plan_leave: "Looking for the best dates",
+  search_policy: "Reading the company policies",
+  apply_leave: "Preparing your leave request",
+  apply_wfh: "Preparing your work from home request",
+  cancel_leave: "Preparing the cancellation",
+};
 
-  if (isToolCall) {
+/** Two sparkles on the blue and violet tile. */
+export function AssistantMark({ size, glyph, className = "" }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`grid shrink-0 place-items-center bg-[linear-gradient(145deg,#5468F2,#7A45E8)] text-white ${className}`}
+      style={{ width: size, height: size }}
+    >
+      <svg width={glyph} height={glyph} viewBox="0 0 24 24" fill="currentColor">
+        <path d="M10 3.500l1.900 5.100 5.100 1.900-5.100 1.900L10 17.500l-1.900-5.100L3 10.500l5.100-1.900z" />
+        <path d="M18 13.500l1 2.500 2.500 1-2.500 1-1 2.500-1-2.500-2.500-1 2.500-1z" />
+      </svg>
+    </span>
+  );
+}
+
+const Step = ({ done, children }) => (
+  <span className="chat-step flex items-center gap-2 text-[12px] text-ink-soft">
+    {done ? (
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="11" fill="#0B7D62" />
+        <path d="M7.500 12.300l3 3 6-6.500" stroke="#fff" strokeWidth="2.600" />
+      </svg>
+    ) : (
+      <svg className="chat-spin" width="16" height="16" viewBox="0 0 24 24" fill="none" strokeWidth="3" strokeLinecap="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="9" stroke="#D5DAF3" />
+        <path d="M12 3a9 9 0 0 1 9 9" stroke="#3442D9" />
+      </svg>
+    )}
+    {children}
+  </span>
+);
+
+/** Closes bold text that is still being written, so its ** never shows. */
+const tidy = (text, unfinished) => (unfinished && text.split("**").length % 2 === 0 ? `${text.trimEnd()}**` : text);
+
+const HAS_TABLE = /^\s*\|.+\|/m;
+
+/**
+ * message: { role: "user" | "model", content, isStreaming, steps, results, action, outcome }
+ * `steps` are the tools being used: [{ tool, done }]. `action` waits for a yes or no.
+ */
+export default function ChatMessage({ message, onConfirm, onCancel, confirming }) {
+  const { role, content, isStreaming, steps = [], results = [], action, outcome } = message;
+  if (role === "user") {
     return (
-      <div className="flex items-center gap-2 py-1.5 px-3 my-1">
-        <div className="flex items-center gap-1.5 text-xs text-slate-400 bg-slate-50 rounded-full px-3 py-1.5 border border-slate-100">
-          <Wrench className="w-3 h-3 animate-spin" />
-          <span>Looking up {formatToolName(toolName)}...</span>
-        </div>
+      <div className="chat-bubble max-w-[82%] self-end whitespace-pre-wrap break-words rounded-[14.4px] rounded-br-[4px] bg-[linear-gradient(120deg,#3442D9,#6A42DE)] px-[12.8px] py-[8.8px] text-[12.8px] leading-[1.45] text-white">
+        {content}
       </div>
     );
   }
-
+  const waiting = isStreaming && !content;
   return (
-    <div
-      className={`flex gap-2.5 py-2 ${isUser ? "justify-end" : "justify-start"}`}
-    >
-      {/* Bot Avatar */}
-      {!isUser && (
-        <div className="flex-shrink-0 w-8 h-8 rounded-xl bg-gradient-to-br from-violet-500 to-indigo-600 flex items-center justify-center shadow-md shadow-violet-200/50">
-          <Bot className="w-4 h-4 text-white" />
-        </div>
-      )}
-
-      {/* Message bubble */}
-      <div
-        className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
-          isUser
-            ? "bg-gradient-to-r from-slate-800 to-slate-900 text-white rounded-br-md shadow-lg shadow-slate-300/30"
-            : "bg-white text-slate-700 border border-slate-100 rounded-bl-md shadow-sm"
-        }`}
-      >
-        {content ? (
-          isUser ? (
-            <div className="whitespace-pre-wrap">{content}</div>
-          ) : (
-            <div className="chat-markdown">
-              <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                {content}
-              </ReactMarkdown>
-            </div>
-          )
-        ) : isStreaming ? (
-          <div className="flex items-center gap-1.5">
-            <div className="flex gap-1">
-              <span
-                className="w-1.5 h-1.5 bg-violet-400 rounded-full animate-bounce"
-                style={{ animationDelay: "0ms" }}
+    <div className="flex items-start gap-[8.8px]">
+      <AssistantMark size={27.2} glyph={15.2} className="rounded-[8.8px]" />
+      <div className="flex min-w-0 flex-1 flex-col gap-[9.6px] pt-[3.2px]">
+        {waiting && (
+          <div role="status" aria-label="Thinking" className="flex flex-col gap-[7.2px] py-1">
+            <Step done={steps.length > 0}>Reading your question</Step>
+            {steps.map((s) => (
+              <Step key={s.tool} done={s.done}>{LOOKING_UP[s.tool] || "Looking it up"}</Step>
+            ))}
+            {steps.length > 0 && steps.every((s) => s.done) && <Step>Writing the answer</Step>}
+          </div>
+        )}
+        {content && (
+          <div className="flex items-start gap-2">
+            {outcome && (
+              <Glyph
+                name={outcome === "ok" ? "checkCircle" : "alert"}
+                size={16}
+                className={`mt-[1.6px] ${outcome === "ok" ? "text-[#0B7D62]" : "text-[#D12F49]"}`}
               />
-              <span
-                className="w-1.5 h-1.5 bg-violet-400 rounded-full animate-bounce"
-                style={{ animationDelay: "150ms" }}
-              />
-              <span
-                className="w-1.5 h-1.5 bg-violet-400 rounded-full animate-bounce"
-                style={{ animationDelay: "300ms" }}
-              />
+            )}
+            <div className="chat-markdown min-w-0 flex-1">
+              <ReactMarkdown remarkPlugins={[remarkGfm]}>{tidy(content, isStreaming)}</ReactMarkdown>
             </div>
           </div>
-        ) : null}
+        )}
+        {/* An answer that already lists the numbers in a table needs no card. */}
+        {!isStreaming && !action && !HAS_TABLE.test(content) && <AnswerCards results={results} />}
+        {action && (
+          <ConfirmationCard
+            action={action.action}
+            details={action.details}
+            onConfirm={onConfirm}
+            onCancel={onCancel}
+            isLoading={confirming}
+          />
+        )}
       </div>
-
-      {/* User Avatar */}
-      {isUser && (
-        <div className="flex-shrink-0 w-8 h-8 rounded-xl bg-gradient-to-br from-slate-700 to-slate-800 flex items-center justify-center shadow-md shadow-slate-300/30">
-          <User className="w-4 h-4 text-white" />
-        </div>
-      )}
     </div>
   );
-};
-
-function formatToolName(name) {
-  if (!name) return "data";
-  const names = {
-    get_leave_balance: "leave balance",
-    get_my_leaves: "leave history",
-    get_wfh_usage: "WFH usage",
-    get_my_projects: "projects",
-    get_holidays: "holidays",
-    plan_leave: "leave plan",
-    search_policy: "policies",
-    apply_leave: "leave application",
-    apply_wfh: "WFH application",
-    cancel_leave: "leave cancellation",
-  };
-  return names[name] || name.replace(/_/g, " ");
 }
-
-export default ChatMessage;

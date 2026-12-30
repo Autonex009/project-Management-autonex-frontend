@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
-import { Calendar as CalendarIcon, ChevronLeft, ChevronRight } from "lucide-react";
+import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
 import {
   format,
   addMonths,
@@ -160,13 +160,12 @@ export default function DatePicker({
     parsedDate || rangeStart || new Date()
   );
 
-  // Reset view when opening or when value string changes externally
+  // Show the picked date's month on opening and when the date changes. Compared as a
+  // number: the date objects are new on every render, which would undo each arrow click.
+  const pickedTime = (parsedDate || rangeStart)?.getTime();
   useEffect(() => {
-    if (isOpen) {
-      if (parsedDate) setCurrentView(parsedDate);
-      else if (rangeStart) setCurrentView(rangeStart);
-    }
-  }, [isOpen, parsedDate, rangeStart]);
+    if (isOpen && pickedTime !== undefined) setCurrentView(new Date(pickedTime));
+  }, [isOpen, pickedTime]);
 
   const updatePosition = () => {
     if (!containerRef.current) return;
@@ -332,6 +331,18 @@ export default function DatePicker({
     return type === "range" && (rangeEnd ? isSameDay(day, rangeEnd) : hoverDate && !isBefore(hoverDate, rangeStart) && isSameDay(day, hoverDate));
   };
 
+  const stepButton = (Icon, label, next) => (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      onClick={() => setCurrentView(next())}
+      className="grid h-[26px] w-[26px] place-items-center rounded-control-sm border border-line bg-white text-ink transition-colors hover:bg-surface-head"
+    >
+      <Icon className="h-3.5 w-3.5" />
+    </button>
+  );
+
   const renderDays = () => {
     const monthStart = startOfMonth(currentView);
     const monthEnd = endOfMonth(monthStart);
@@ -344,24 +355,18 @@ export default function DatePicker({
     return (
       <div className={isWeekType ? "w-[256px]" : "w-[224px]"}>
         {/* Header */}
-        <div className="flex items-center justify-between mb-3">
-          <button
-            type="button"
-            onClick={() => setCurrentView(subMonths(currentView, 1))}
-            className="grid h-8 w-8 place-items-center rounded-control-sm border border-line bg-white text-ink transition-colors hover:bg-surface-head"
-          >
-            <ChevronLeft className="w-4 h-4" />
-          </button>
-          <span className="text-[13px] font-semibold text-ink">
+        <div className="mb-3 flex items-center justify-between">
+          <div className="flex gap-1">
+            {stepButton(ChevronsLeft, "Previous year", () => subYears(currentView, 1))}
+            {stepButton(ChevronLeft, "Previous month", () => subMonths(currentView, 1))}
+          </div>
+          <span aria-live="polite" className="whitespace-nowrap text-[13px] font-semibold tracking-[-.01em] text-ink">
             {format(currentView, "MMMM yyyy")}
           </span>
-          <button
-            type="button"
-            onClick={() => setCurrentView(addMonths(currentView, 1))}
-            className="grid h-8 w-8 place-items-center rounded-control-sm border border-line bg-white text-ink transition-colors hover:bg-surface-head"
-          >
-            <ChevronRight className="w-4 h-4" />
-          </button>
+          <div className="flex gap-1">
+            {stepButton(ChevronRight, "Next month", () => addMonths(currentView, 1))}
+            {stepButton(ChevronsRight, "Next year", () => addYears(currentView, 1))}
+          </div>
         </div>
 
         {/* Instructions indicator for range mode */}

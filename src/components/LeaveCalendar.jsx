@@ -680,6 +680,7 @@ export default function LeaveCalendar({
       }}
       onPrev={prevMonth}
       onNext={nextMonth}
+      onYear={(step) => setYear((y) => y + step)}
       isLoading={isLoading}
       eventsByDate={eventsByDate}
       holidaysMap={holidaysMap}

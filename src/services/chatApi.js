@@ -29,11 +29,9 @@ export async function streamChat(message, conversationId, onEvent) {
   });
 
   if (!response.ok) {
-    const errorText = await response.text();
-    onEvent({
-      type: "error",
-      message: `Request failed: ${response.status} ${errorText}`,
-    });
+    // The server explains a refused question in `detail`; anything else is not for the reader.
+    const { detail } = await response.json().catch(() => ({}));
+    onEvent({ type: "error", detail: typeof detail === "string" ? detail : null });
     return;
   }
 

@@ -8,6 +8,7 @@ import {
   CalendarCheck,
   Calendar,
   CalendarCheck2,
+  CalendarClock,
   Target,
   ClipboardList,
   IndianRupee,
@@ -40,6 +41,7 @@ export const pmNavigationGroups = [
     title: "Workforce",
     items: [
       { name: "My Team", href: "/pm/my-team", icon: Users2 },
+      { name: "Internships", href: "/pm/internships", icon: CalendarClock },
       { name: "Allocations", href: "/pm/allocations", icon: Workflow },
       { name: "Team Check-ins", href: "/pm/team-checkins", icon: CalendarCheck },
       { name: "Team Leaves", href: "/pm/leaves", icon: Calendar },

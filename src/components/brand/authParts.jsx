@@ -1,6 +1,6 @@
 /* eslint-disable react/prop-types, react-refresh/only-export-components */
 // Pieces shared by the sign-in and request-access pages.
-import Logo from "../ui/Logo";
+import Logo, { Wordmark } from "../ui/Logo";
 
 // Sizes are written for a 1536 x 862 window and follow the window from there, so
 // a short one keeps the same proportions. --f is the form (it stays readable),
@@ -34,6 +34,6 @@ export const InputField = ({ id, label, icon: Icon, invalid, children, ...input 
 export const AuthLogo = () => (
   <div className="flex items-center gap-[calc(10*var(--f))]">
     <Logo size={35} className="h-[calc(35*var(--f))] w-[calc(35*var(--f))]" />
-    <strong className="text-[length:calc(18.5*var(--f))] font-bold tracking-[-0.03em]">Autonex</strong>
+    <Wordmark className="h-[calc(15.2*var(--f))]" />
   </div>
 );

@@ -93,9 +93,9 @@ export default function Dashboard() {
   });
 
   const projects = paginatedProjectsData?.items || [];
-  const totalProjects = dashboardKpis?.projects?.total ?? paginatedProjectsData?.total ?? 121;
-  const archivedProjects = dashboardKpis?.projects?.archived ?? 49;
-  const activeProjects = dashboardKpis?.projects?.active ?? 72;
+  const totalProjects = dashboardKpis?.projects?.total ?? paginatedProjectsData?.total ?? 0;
+  const archivedProjects = dashboardKpis?.projects?.archived ?? 0;
+  const activeProjects = dashboardKpis?.projects?.active ?? 0;
 
   // 3. Autonex Overview & KPIs (Encord Activity)
   const { data: autonexOverview } = useQuery({
@@ -161,7 +161,7 @@ export default function Dashboard() {
     staleTime: 30000,
   });
   const pendingSignupCount =
-    signupCounts?.pending ?? dashboardKpis?.signups?.pending_count ?? 4;
+    signupCounts?.pending ?? dashboardKpis?.signups?.pending_count ?? 0;
 
   const { data: pendingSignupsData } = useQuery({
     queryKey: ["signup-requests-pending-list"],
@@ -185,7 +185,7 @@ export default function Dashboard() {
     checkinPulse?.pending_count ??
     checkinPulse?.attention_badge_count ??
     dashboardKpis?.checkins?.pending ??
-    34;
+    0;
 
   const checkinsList = useMemo(() => {
     const raw = checkinAttention?.not_checked_in_no_leave?.employees || [];
@@ -219,8 +219,8 @@ export default function Dashboard() {
     );
     const allPending = [...timing.today, ...timing.future, ...timing.past];
     return {
-      pendingCount: kpi.to_review || 75,
-      todayCount: kpi.on_leave || 12,
+      pendingCount: kpi.to_review || 0,
+      todayCount: kpi.on_leave || 0,
       timing,
       allPending,
     };
@@ -240,8 +240,8 @@ export default function Dashboard() {
     );
     const allPending = [...timing.today, ...timing.future, ...timing.past];
     return {
-      pendingCount: kpi.to_review || 98,
-      todayCount: kpi.on_wfh || 20,
+      pendingCount: kpi.to_review || 0,
+      todayCount: kpi.on_wfh || 0,
       timing,
       allPending,
     };
@@ -259,9 +259,9 @@ export default function Dashboard() {
   }, [dashboardKpis]);
 
   const workforce = useMemo(() => ({
-    onRoster: { length: dashboardKpis?.employees?.total || 378 },
-    active: { length: dashboardKpis?.employees?.active || 349 },
-    inactive: { length: dashboardKpis?.employees?.inactive || 29 },
+    onRoster: { length: dashboardKpis?.employees?.total || 0 },
+    active: { length: dashboardKpis?.employees?.active || 0 },
+    inactive: { length: dashboardKpis?.employees?.inactive || 0 },
     idle: { length: dashboardKpis?.employees?.idle || 0 },
   }), [dashboardKpis]);
 

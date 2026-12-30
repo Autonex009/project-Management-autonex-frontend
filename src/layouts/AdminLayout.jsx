@@ -120,7 +120,6 @@ const AdminLayout = () => {
       homeHref="/admin/dashboard"
       filterDashboardCrumb
       normalizeLightMode
-      chatRole="admin"
     />
   );
 };

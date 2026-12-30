@@ -27,6 +27,7 @@ const ChangeLogPage = lazy(() => import("./pages/ChangeLogPage"));
 const SubProjectsPage = lazy(() => import("./pages/ProjectsPage"));
 const AllocationsPage = lazy(() => import("./pages/AllocationsPage"));
 const LeavesPage = lazy(() => import("./pages/LeavesPage"));
+const InternshipsPage = lazy(() => import("./pages/InternshipsPage"));
 const ProjectsPage = lazy(() => import("./pages/ParentProjectsPage"));
 
 // Employee & PM Dashboards
@@ -267,6 +268,7 @@ function App() {
                 <Route path="sub-projects" element={<SubProjectsPage />} />
                 <Route path="allocations" element={<AllocationsPage />} />
                 <Route path="leaves" element={<LeavesPage />} />
+                <Route path="internships" element={<InternshipsPage />} />
                 <Route path="checkins" element={<AdminCheckInsPage />} />
                 <Route path="performance" element={<AdminPerformancePage />} />
                 <Route path="signup-requests" element={<SignupRequestsPage />} />
@@ -310,6 +312,7 @@ function App() {
                 <Route path="signup-requests" element={<SignupRequestsPage />} />
                 <Route path="employees" element={<EmployeesPage />} />
                 <Route path="leaves" element={<LeavesPage />} />
+                <Route path="internships" element={<InternshipsPage />} />
                 <Route path="performance" element={<AdminPerformancePage />} />
                 <Route
                   path="weekly-compensation"
@@ -397,6 +400,7 @@ function App() {
                 <Route path="self-evaluation" element={<SelfEvaluationPage />} />
                 <Route path="leaves" element={<LeavesPage />} />
                 <Route path="my-leaves" element={<PMMyLeavesPage />} />
+                <Route path="internships" element={<InternshipsPage readOnly />} />
                 <Route path="side-projects" element={<SideProjectsPage />} />
                 <Route path="guidelines" element={<GuidelinesPage />} />
                 <Route path="referrals" element={<EmployeeReferralsPage />} />
